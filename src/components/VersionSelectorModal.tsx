@@ -164,21 +164,17 @@ export function VersionSelectorModal({
       <AnimatePresence>
         {isOpen && (
           <div className="absolute inset-0 z-40 flex items-center justify-center p-2.5 sm:p-4 overflow-hidden">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.14 }}
+            <div
               onClick={onClose}
-              className="absolute inset-0 bg-black/75"
+              className="absolute inset-0 overlay-scrim"
             />
 
             <motion.div
-              initial={{ opacity: 0, scale: 0.97, y: 8 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.97, y: 6 }}
-              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-              className="relative w-full max-w-full h-full max-h-full flex flex-col glass-panel-strong text-ghost-100 z-10 overflow-hidden"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 4 }}
+              transition={{ duration: 0.14 }}
+              className="relative w-full max-w-full h-full max-h-full flex flex-col workbench-panel text-ghost-100 z-10 overflow-hidden"
             >
               <div className="relative overflow-hidden border-b glass-divider px-5 py-3.5 flex items-center justify-between gap-4 shrink-0">
                 <div className="flex items-center gap-3 min-w-0">
@@ -211,10 +207,10 @@ export function VersionSelectorModal({
                     <h2 className="heading-display text-xl sm:text-2xl font-extrabold text-ghost-50 truncate">
                       {hit.title}
                     </h2>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full accent-pill-tint border uppercase font-semibold">
+                    <span className="text-[10px] px-2 py-0.5 rounded-lg accent-pill-tint border uppercase font-semibold">
                       {hit.project_type}
                     </span>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full glass-control text-ghost-300 uppercase">
+                    <span className="text-[10px] px-2 py-0.5 rounded-lg glass-control text-ghost-300 uppercase">
                       {providerLabel}
                     </span>
                   </div>
@@ -229,7 +225,7 @@ export function VersionSelectorModal({
                 <button
                   type="button"
                   onClick={() => api.openExternalUrl(externalPageUrl)}
-                  className="btn-tactile px-2.5 py-1.5 glass-control text-xs font-mono flex items-center gap-1.5 text-ghost-200 hover:text-ghost-50"
+                  className="btn-tactile px-2.5 py-1.5 glass-control text-xs flex items-center gap-1.5 text-ghost-200 hover:text-ghost-50"
                   title={`Abrir página oficial en ${providerLabel}`}
                 >
                   <span>Abrir en {providerLabel}</span>
@@ -362,7 +358,7 @@ export function VersionSelectorModal({
               </div>
             ) : (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-2 border-b glass-divider text-xs font-mono shrink-0">
+                <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-2 border-b glass-divider text-xs shrink-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <GlassSelect
                       value={loaderFilter}
@@ -456,12 +452,12 @@ export function VersionSelectorModal({
                               <span className="font-semibold text-xs text-ghost-50 truncate">
                                 {ver.name || ver.version_number}
                               </span>
-                              <span className="text-[10px] font-mono text-ghost-400 tabular-nums">
+                              <span className="text-[10px] text-ghost-400 tabular-nums">
                                 v{ver.version_number}
                               </span>
                             </div>
 
-                            <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-ghost-400 tabular-nums">
+                            <div className="flex flex-wrap items-center gap-2 text-[10px] text-ghost-400 tabular-nums">
                               {ver.date_published && (
                                 <>
                                   <span className="flex items-center gap-1">

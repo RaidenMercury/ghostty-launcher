@@ -1,13 +1,18 @@
 use crate::accounts::{AccountManager, DeviceCodeResponse};
 use crate::capes::Cape;
+use crate::diagnostics::{CrashAnalysisResult, ModAuditResult};
 use crate::discord::DiscordRpcManager;
 use crate::engine::GameEngine;
+use crate::horizon::{HorizonManager, HorizonStatus};
 use crate::instances::{ensure_supported_loader, InstanceManager};
 use crate::java::JavaDetector;
 use crate::launcher::LauncherManager;
 use crate::models::{Account, Instance, LauncherConfig, ModFileInfo, MojangManifest, SystemJavaInfo};
 use crate::modpack::ModpackEngine;
-use crate::modrinth::{ModrinthClient, ModrinthSearchResponse, ModrinthVersion};
+use crate::modrinth::{
+    ContentUpdateApplyResult, ContentUpdateCheckResult, ModrinthClient, ModrinthSearchResponse,
+    ModrinthVersion,
+};
 use crate::versions::VersionFetcher;
 use std::path::Path;
 use std::process::Command;
@@ -68,16 +73,7 @@ pub fn delete_instance(id: String) -> Result<Vec<Instance>, String> {
 
 #[tauri::command]
 pub fn update_instance(instance: Instance) -> Result<Vec<Instance>, String> {
-    let mut instances = LauncherManager::load_instances()?;
-    if let Some(idx) = instances.iter().position(|i| i.id == instance.id) {
-        // Cambiar a un loader sin motor dejaría una instancia que arranca vanilla.
-        if !instances[idx].loader.eq_ignore_ascii_case(&instance.loader) {
-            ensure_supported_loader(&instance.loader)?;
-        }
-        instances[idx] = instance;
-        LauncherManager::save_instances(&instances)?;
-    }
-    Ok(instances)
+    InstanceManager::update_instance(instance)
 }
 
 #[tauri::command]
@@ -196,6 +192,11 @@ pub async fn esperar_autorizacion_microsoft(
     interval: u64,
 ) -> Result<Account, String> {
     AccountManager::esperar_autorizacion_microsoft(&device_code, interval).await
+}
+
+#[tauri::command]
+pub async fn refresh_account_session(account_id: String) -> Result<Vec<Account>, String> {
+    AccountManager::refresh_account_session(&account_id).await
 }
 
 #[tauri::command]
@@ -377,6 +378,10 @@ pub async fn launch_instance(app: AppHandle, instance_id: String) -> Result<Stri
     ensure_supported_loader(&target.loader)?;
 
     let loader = target.loader.to_ascii_lowercase();
+    if loader == "horizon" {
+        return HorizonManager::launch_instance(app, target).await;
+    }
+
     if loader == "forge" || loader == "neoforge" {
         let version = target.loader_version.clone().unwrap_or_default();
         let id = if loader == "forge" {
@@ -450,6 +455,25 @@ pub async fn install_modrinth_mod(
         version_id.as_deref(),
     )
     .await
+}
+
+#[tauri::command]
+pub async fn check_content_updates(
+    instance_id: String,
+    kind: String,
+) -> Result<ContentUpdateCheckResult, String> {
+    ModrinthClient::check_content_updates(&instance_id, &kind).await
+}
+
+#[tauri::command]
+pub async fn update_content_item(
+    instance_id: String,
+    kind: String,
+    current_filename: String,
+    target_version_id: String,
+) -> Result<ContentUpdateApplyResult, String> {
+    ModrinthClient::update_content_item(&instance_id, &kind, &current_filename, &target_version_id)
+        .await
 }
 
 #[tauri::command]
@@ -535,4 +559,90 @@ pub fn set_discord_selection(
         &loader,
     );
     Ok(())
+}
+
+#[tauri::command]
+pub fn get_pinned_content(instance_id: String, kind: Option<String>) -> Result<Vec<String>, String> {
+    ModrinthClient::get_pinned_content(&instance_id, kind.as_deref().unwrap_or("mods"))
+}
+
+#[tauri::command]
+pub fn toggle_content_pin(
+    instance_id: String,
+    filename: String,
+    kind: Option<String>,
+) -> Result<Vec<String>, String> {
+    ModrinthClient::toggle_content_pin(&instance_id, kind.as_deref().unwrap_or("mods"), &filename)
+}
+
+#[tauri::command]
+pub async fn fetch_horizon_status() -> Result<HorizonStatus, String> {
+    Ok(HorizonManager::fetch_status().await)
+}
+
+#[tauri::command]
+pub async fn prepare_horizon_runtime(
+    app: AppHandle,
+    allow_java_install: Option<bool>,
+    force_update: Option<bool>,
+) -> Result<HorizonStatus, String> {
+    HorizonManager::prepare_runtime(
+        &app,
+        allow_java_install.unwrap_or(false),
+        force_update.unwrap_or(false),
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn analyze_instance_crash(instance_id: String) -> Result<CrashAnalysisResult, String> {
+    tokio::task::spawn_blocking(move || crate::diagnostics::analyze_instance_crash(&instance_id))
+        .await
+        .map_err(|e| format!("Error ejecutando diagnóstico: {e}"))?
+}
+
+#[tauri::command]
+pub async fn audit_instance_mods(instance_id: String) -> Result<ModAuditResult, String> {
+    tokio::task::spawn_blocking(move || crate::diagnostics::audit_instance_mods(&instance_id))
+        .await
+        .map_err(|e| format!("Error ejecutando auditoría de mods: {e}"))?
+}
+
+#[tauri::command]
+pub fn get_linux_render_mode() -> String {
+    crate::read_linux_render_mode()
+}
+
+#[tauri::command]
+pub fn set_linux_render_mode(
+    app: AppHandle,
+    mode: String,
+    relaunch: Option<bool>,
+) -> Result<String, String> {
+    let saved = crate::save_linux_render_mode(&mode)?;
+    if relaunch.unwrap_or(false) {
+        #[cfg(target_os = "linux")]
+        {
+            if let Some(appimage_path) = std::env::var_os("APPIMAGE") {
+                let p = std::path::PathBuf::from(&appimage_path);
+                if p.exists() {
+                    let mut cmd = std::process::Command::new(&p);
+                    cmd.env_remove("WEBKIT_SKIA_ENABLE_CPU_RENDERING")
+                        .env_remove("WEBKIT_DISABLE_DMABUF_RENDERER")
+                        .env_remove("WEBKIT_DISABLE_DMABUF_ATLAS")
+                        .env_remove("WEBKIT_DMABUF_RENDERER_FORCE_SHM")
+                        .env_remove("WEBKIT_USE_SKIA_FOR_COMPOSITION")
+                        .env_remove("WEBKIT_SKIA_CPU_PAINTING_THREADS")
+                        .env_remove("WEBKIT_SKIA_GPU_PAINTING_THREADS")
+                        .env_remove("MALLOC_ARENA_MAX");
+                    if cmd.spawn().is_ok() {
+                        app.exit(0);
+                        return Ok(saved);
+                    }
+                }
+            }
+        }
+        app.restart();
+    }
+    Ok(saved)
 }

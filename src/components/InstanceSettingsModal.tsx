@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence } from 'framer-motion';
 import {
   X,
   FolderOpen,
@@ -17,6 +17,7 @@ import { Instance } from '../types';
 import { api } from '../services/api';
 import { InstanceIcon, hasCustomPackIcon } from './InstanceIcon';
 import { JavaDownloadModal } from './JavaDownloadModal';
+import { OverlayLayer } from './OverlayLayer';
 import { useI18n } from '../utils/i18n';
 
 export const MINECRAFT_PRESET_ICONS = [
@@ -72,6 +73,10 @@ interface InstanceSettingsModalProps {
 
 type SettingsTab = 'general' | 'iconos' | 'java' | 'display';
 
+interface InstanceSettingsModalInnerProps extends Omit<InstanceSettingsModalProps, 'instance'> {
+  instance: Instance;
+}
+
 export function InstanceSettingsModal({
   isOpen,
   instance,
@@ -80,10 +85,32 @@ export function InstanceSettingsModal({
   onShowToast,
   initialTab,
 }: InstanceSettingsModalProps) {
-  const { t } = useI18n();
   if (!instance) return null;
 
-  const [activeTab, setActiveTab] = useState<SettingsTab>('general');
+  return (
+    <InstanceSettingsModalInner
+      key={instance.id}
+      isOpen={isOpen}
+      instance={instance}
+      onClose={onClose}
+      onUpdate={onUpdate}
+      onShowToast={onShowToast}
+      initialTab={initialTab}
+    />
+  );
+}
+
+function InstanceSettingsModalInner({
+  isOpen,
+  instance,
+  onClose,
+  onUpdate,
+  onShowToast,
+  initialTab,
+}: InstanceSettingsModalInnerProps) {
+  const { t } = useI18n();
+
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab || 'general');
   const [isJavaModalOpen, setIsJavaModalOpen] = useState(false);
   const [name, setName] = useState(instance.name);
   const [selectedIcon, setSelectedIcon] = useState(instance.icon);
@@ -202,18 +229,13 @@ export function InstanceSettingsModal({
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            onClick={onClose}
-            className="fixed inset-0 modal-scrim"
-          />
-
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.16, ease: 'easeOut' }}
-            className="relative w-full max-w-2xl h-[min(88vh,720px)] flex flex-col glass-panel-strong text-ghost-100 z-10 overflow-hidden"
-          >
+        <OverlayLayer
+          onClose={onClose}
+          tier="modal"
+          maxWidthClass="max-w-2xl"
+          ariaLabel={instance.name}
+          className="h-[min(88vh,720px)] flex flex-col text-ghost-100 overflow-hidden"
+        >
             <div className="relative overflow-hidden border-b glass-divider">
               {isPackArt && (
                 <div
@@ -238,7 +260,7 @@ export function InstanceSettingsModal({
                         {instance.name}
                       </h2>
                     </div>
-                    <p className="text-[11px] text-ghost-400 font-mono truncate flex items-center gap-2">
+                    <p className="text-[11px] text-ghost-400 truncate flex items-center gap-2">
                       <span className="uppercase">{instance.loader}</span>
                       <span className="opacity-40">·</span>
                       <span>{instance.mc_version}</span>
@@ -268,7 +290,7 @@ export function InstanceSettingsModal({
             </div>
 
             {/* Sub-Tabs de configuración */}
-            <div className="flex px-6 border-b glass-divider gap-2 pt-2 text-xs font-mono">
+            <div className="flex px-6 border-b glass-divider gap-2 pt-2 text-xs">
               {(
                 [
                   { id: 'general', label: t.inst_settings_tab_general, icon: Sliders },
@@ -400,6 +422,11 @@ export function InstanceSettingsModal({
 
               {activeTab === 'java' && (
                 <div className="space-y-5">
+                  {instance.loader === 'horizon' && (
+                    <div className="p-3 rounded-control border border-amber-500/25 bg-amber-500/10 text-xs text-amber-200 leading-relaxed">
+                      <strong>Motor Horizon Rust:</strong> esta instancia ejecuta el cliente nativo en Rust (<code className="font-mono">horizon-client</code>), por lo que no depende de la JVM para el gameplay. Java 25 solo se utiliza para preparar y sincronizar recursos base.
+                    </div>
+                  )}
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label className="text-[11px] font-mono text-ghost-300">
@@ -606,9 +633,8 @@ export function InstanceSettingsModal({
                 <span>{isSaving ? t.inst_settings_saving : t.inst_settings_save}</span>
               </button>
             </div>
-          </motion.div>
-        </div>
-      )}
+          </OverlayLayer>
+        )}
 
       <JavaDownloadModal
         isOpen={isJavaModalOpen}

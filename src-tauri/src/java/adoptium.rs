@@ -49,6 +49,14 @@ pub async fn available_releases() -> Result<Vec<u32>, String> {
 }
 
 pub async fn install(major: u32) -> Result<SystemJavaInfo, String> {
+    install_kind(major, "jre").await
+}
+
+pub async fn install_jdk(major: u32) -> Result<SystemJavaInfo, String> {
+    install_kind(major, "jdk").await
+}
+
+async fn install_kind(major: u32, image_type: &str) -> Result<SystemJavaInfo, String> {
     let os = if cfg!(windows) {
         "windows"
     } else if cfg!(target_os = "macos") {
@@ -64,7 +72,7 @@ pub async fn install(major: u32) -> Result<SystemJavaInfo, String> {
 
     let api = format!(
         "https://api.adoptium.net/v3/assets/latest/{major}/hotspot\
-         ?architecture={arch}&image_type=jre&os={os}&vendor=eclipse"
+         ?architecture={arch}&image_type={image_type}&os={os}&vendor=eclipse"
     );
     let client = reqwest::Client::builder()
         .user_agent("GhosttyLauncher/0.1.0 (adoptium-download)")

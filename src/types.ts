@@ -132,6 +132,92 @@ export interface ModFileInfo {
   icon?: string | null;
 }
 
+export interface ContentUpdateInfo {
+  filename: string;
+  project_id: string;
+  current_version_id?: string | null;
+  current_version_number?: string | null;
+  latest_version_id: string;
+  latest_version_number: string;
+  latest_version_name: string;
+  new_filename: string;
+  date_published: string;
+  pinned?: boolean;
+}
+
+export interface HorizonStatus {
+  ready_state: 'ready' | 'needs_download' | 'error';
+  installed: boolean;
+  release_tag: string;
+  published_at?: string | null;
+  update_available: boolean;
+  target_mc_version: string;
+  required_java_major: number;
+  platform_asset?: string | null;
+  cached_local_sha256?: string | null;
+  remote_sha256?: string | null;
+  java_installed_path?: string | null;
+  offline: boolean;
+  warning?: string | null;
+}
+
+export interface CrashDiagnosis {
+  id: string;
+  score: number;
+  severity: 'critical' | 'warning' | 'info';
+  title: string;
+  summary: string;
+  evidence: string;
+  action_kind: 'switch_java' | 'install_java' | 'bump_ram_capped' | 'open_mods' | 'none';
+  action_label?: string | null;
+  action_payload?: string | null;
+}
+
+export interface CrashAnalysisResult {
+  supported: boolean;
+  reason_if_unsupported?: string | null;
+  source_file?: string | null;
+  mc_version: string;
+  loader: string;
+  diagnoses: CrashDiagnosis[];
+}
+
+export interface ModAuditIssue {
+  severity: 'error' | 'warning' | 'info';
+  kind: 'corrupt' | 'duplicate' | 'missing_dependency' | 'loader_mismatch' | 'pinned_lock';
+  filename: string;
+  mod_id?: string | null;
+  detail: string;
+  suggestion: string;
+}
+
+export interface ModAuditResult {
+  supported: boolean;
+  reason_if_unsupported?: string | null;
+  scanned_files: number;
+  enabled_files: number;
+  pinned_count: number;
+  error_count: number;
+  warning_count: number;
+  issues: ModAuditIssue[];
+}
+
+export interface ContentUpdateCheckResult {
+  updates: ContentUpdateInfo[];
+  unverified_files: string[];
+  checked_count: number;
+  total_files: number;
+}
+
+export interface ContentUpdateApplyResult {
+  updated_file: ModFileInfo;
+  previous_filename: string;
+  project_id: string;
+  version_id: string;
+  version_number: string;
+  missing_dependencies: string[];
+}
+
 export interface ImportedContentItem {
   filename: string;
   category: string;

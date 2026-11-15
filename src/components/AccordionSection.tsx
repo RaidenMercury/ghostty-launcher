@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown } from 'lucide-react';
+import { useMotionEngine, WORKBENCH_EASE } from '../motion/MotionEngine';
 
 interface AccordionSectionProps {
   title: string;
@@ -20,6 +21,7 @@ export const AccordionSection: React.FC<AccordionSectionProps> = ({
   children,
 }) => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
+  const { reduced } = useMotionEngine();
 
   return (
     <div className="border-t glass-divider first:border-t-0">
@@ -40,7 +42,7 @@ export const AccordionSection: React.FC<AccordionSectionProps> = ({
                 {title}
               </span>
               {badge && (
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full glass-control text-ghost-300 tabular-nums">
+                <span className="text-[10px] font-medium px-2 py-0.5 rounded-sm glass-control text-ghost-300 tabular-nums">
                   {badge}
                 </span>
               )}
@@ -64,7 +66,7 @@ export const AccordionSection: React.FC<AccordionSectionProps> = ({
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+            transition={{ duration: reduced ? 0.08 : 0.18, ease: WORKBENCH_EASE }}
             className="overflow-hidden"
           >
             <div className="pb-4 pt-1 px-1 space-y-3">{children}</div>

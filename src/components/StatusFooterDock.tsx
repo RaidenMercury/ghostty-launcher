@@ -1,113 +1,140 @@
-import React from 'react';
-import { Cpu, ShieldCheck, FolderOpen, Sliders, Terminal } from 'lucide-react';
-import { Instance, Account } from '../types';
-import { InstanceIcon } from './InstanceIcon';
+import React, { useState, useEffect } from 'react';
+import { CircleDot, Cpu, HardDrive, RefreshCw, ShieldCheck } from 'lucide-react';
+import { Account, Instance } from '../types';
 import { useI18n } from '../utils/i18n';
 
 interface StatusFooterDockProps {
   activeInstance: Instance | null;
   activeAccount: Account | null;
-  instancesCount: number;
-  onOpenInstanceSettings: (inst: Instance) => void;
-  onOpenInstanceFolder: (id: string) => void;
-  onOpenAccounts: () => void;
-  onOpenLogs?: () => void;
-  discordEnabled?: boolean;
+  isGameRunning: boolean;
+  onOpenAccountModal: () => void;
+  onRefreshSession?: () => Promise<void>;
+  onOpenLogs: () => void;
 }
 
 export const StatusFooterDock: React.FC<StatusFooterDockProps> = ({
   activeInstance,
   activeAccount,
-  instancesCount,
-  onOpenInstanceSettings,
-  onOpenInstanceFolder,
-  onOpenAccounts,
+  isGameRunning,
+  onOpenAccountModal,
+  onRefreshSession,
   onOpenLogs,
-  discordEnabled = true,
 }) => {
-  const { t, language } = useI18n();
+  const { language } = useI18n();
+  const [pulseState, setPulseState] = useState<'ok' | 'idle' | 'warn'>('idle');
+  const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    if (isGameRunning) {
+      setPulseState('ok');
+    } else if (activeAccount) {
+      setPulseState('idle');
+    } else {
+      setPulseState('warn');
+    }
+  }, [isGameRunning, activeAccount]);
+
+  const isHorizon = activeInstance?.loader?.toLowerCase() === 'horizon';
+
   return (
-    <footer className="relative z-30 w-full px-6 py-2 bg-[var(--glass-surface-strong)] border-t glass-divider flex items-center justify-between text-xs font-mono text-ghost-400 select-none">
-      <div className="flex items-center gap-4">
-        <div className="flex items-center gap-2">
+    <footer className="relative z-30 w-full px-6 py-2 bg-[var(--bg-surface)] border-t border-white/[0.08] flex items-center justify-between text-xs text-ghost-400 select-none">
+      <div className="flex items-center gap-4 min-w-0">
+        <button
+          onClick={onOpenLogs}
+          className="flex items-center gap-2 hover:text-ghost-100 transition-colors shrink-0"
+        >
           <span
             className={`w-2 h-2 rounded-full ${
-              discordEnabled ? 'bg-spectral-mint animate-pulse' : 'bg-ghost-500'
+              pulseState === 'ok'
+                ? 'bg-emerald-400'
+                : pulseState === 'warn'
+                ? 'bg-amber-400'
+                : 'bg-[var(--accent)]'
             }`}
           />
-          <span className="text-ghost-200 font-medium text-[11px]">
-            {discordEnabled ? t.status_discord_active : t.status_discord_off}
+          <span className="font-medium">
+            {isGameRunning
+              ? language === 'es'
+                ? 'Sesión en ejecución'
+                : 'Running session'
+              : activeInstance
+              ? `${activeInstance.name} · ${activeInstance.mc_version}`
+              : language === 'es'
+              ? 'Sin instancia activa'
+              : 'No active instance'}
           </span>
-        </div>
+        </button>
 
-        <span className="opacity-30">•</span>
-
-        <div className="flex items-center gap-1.5 text-[11px] tabular-nums">
-          <Cpu className="w-3.5 h-3.5 text-ghost-300" />
-          <span>RAM:</span>
-          <span className="text-ghost-100 font-semibold">
-            {activeInstance ? `${((activeInstance.memory_max_mb || 4096) / 1024).toFixed(1)} GB` : '4.0 GB'}
-          </span>
-        </div>
-
-        <span className="opacity-30 hidden md:inline">•</span>
-
-        <div className="hidden md:flex items-center gap-1.5 text-[11px] tabular-nums">
-          <ShieldCheck className="w-3.5 h-3.5 text-ghost-300" />
-          <span>{t.status_profiles_count}:</span>
-          <span className="text-ghost-100 font-semibold">{instancesCount}</span>
-        </div>
+        {activeInstance && (
+          <div className="hidden sm:flex items-center gap-3 text-ghost-400 border-l border-white/[0.08] pl-4 tabular-nums">
+            <span className="flex items-center gap-1 capitalize">
+              <Cpu className="w-3 h-3 text-[var(--accent)]" />
+              {isHorizon ? 'Horizon (Rust)' : activeInstance.loader}
+            </span>
+            {!isHorizon && (
+              <span className="flex items-center gap-1">
+                <HardDrive className="w-3 h-3" />
+                {Math.round(activeInstance.memory_max_mb / 1024)} GB RAM
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
-      <div className="flex items-center gap-3">
-        {activeAccount && (
+      <div className="flex items-center gap-3 shrink-0">
+        {onRefreshSession && (
           <button
-            onClick={onOpenAccounts}
-            className="hover:text-ghost-100 transition-colors text-[11px] truncate max-w-[120px]"
+            type="button"
+            disabled={refreshing}
+            onClick={async () => {
+              if (refreshing) return;
+              setRefreshing(true);
+              try {
+                await onRefreshSession();
+              } finally {
+                setRefreshing(false);
+              }
+            }}
+            className="btn-tactile flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/[0.05] hover:bg-white/[0.11] text-[11px] text-ghost-300 hover:text-[var(--accent)] disabled:opacity-50"
+            title={
+              language === 'es'
+                ? 'Recargar sesión manualmente (renueva el token sin reiniciar el launcher)'
+                : 'Reload session manually'
+            }
           >
-            @{activeAccount.username}
+            <RefreshCw className={`w-3 h-3 ${refreshing ? 'animate-spin text-[var(--accent)]' : ''}`} />
+            <span className="hidden sm:inline">
+              {refreshing ? 'Recargando' : 'Recargar sesión'}
+            </span>
           </button>
         )}
 
-        {activeInstance && (
-          <div className="flex items-center gap-2.5 border-l glass-divider pl-3">
-            <div className="w-4 h-4 rounded overflow-hidden shrink-0">
-              <InstanceIcon icon={activeInstance.icon} />
-            </div>
-            <span className="text-ghost-200 font-medium text-[11px] truncate max-w-[140px]">
-              {activeInstance.name}
+        <button
+          onClick={onOpenAccountModal}
+          className="flex items-center gap-1.5 hover:text-ghost-100 transition-colors"
+        >
+          {activeAccount?.account_type === 'Microsoft' ? (
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+          ) : (
+            <CircleDot className="w-3.5 h-3.5 text-[var(--accent)]" />
+          )}
+          <span className="text-ghost-200 font-medium">
+            {activeAccount
+              ? activeAccount.username
+              : language === 'es'
+              ? 'Sin cuenta activa'
+              : 'No active account'}
+          </span>
+          {activeAccount && (
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/[0.06] text-ghost-400">
+              {activeAccount.account_type}
             </span>
-            <span className="text-[10px] px-1.5 py-0.5 rounded glass-control text-ghost-300 uppercase tabular-nums">
-              {activeInstance.loader} {activeInstance.mc_version}
-            </span>
+          )}
+        </button>
 
-            <div className="flex items-center gap-1">
-              {onOpenLogs && (
-                <button
-                  onClick={onOpenLogs}
-                  className="btn-tactile p-1 rounded hover:bg-white/10 text-ghost-400 hover:text-ghost-100"
-                  title={language === 'es' ? 'Ver consola de salida' : 'View output console'}
-                >
-                  <Terminal className="w-3.5 h-3.5" />
-                </button>
-              )}
-              <button
-                onClick={() => onOpenInstanceFolder(activeInstance.id)}
-                className="btn-tactile p-1 rounded hover:bg-white/10 text-ghost-400 hover:text-ghost-100"
-                title={language === 'es' ? 'Abrir directorio de la estancia' : 'Open instance folder'}
-              >
-                <FolderOpen className="w-3.5 h-3.5" />
-              </button>
-              <button
-                onClick={() => onOpenInstanceSettings(activeInstance)}
-                className="btn-tactile p-1 rounded hover:bg-white/10 text-ghost-400 hover:text-ghost-100"
-                title={language === 'es' ? 'Ajustes de la estancia' : 'Instance settings'}
-              >
-                <Sliders className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        )}
+        <span className="text-ghost-400 hidden md:inline tabular-nums">
+          Ghostty {language === 'es' ? 'v0.1.2' : '0.1.2'}
+        </span>
       </div>
     </footer>
   );

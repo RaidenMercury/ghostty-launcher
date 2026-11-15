@@ -1174,6 +1174,7 @@ dependencies = [
  "tokio",
  "uuid",
  "walkdir",
+ "webkit2gtk",
  "zip",
 ]
 

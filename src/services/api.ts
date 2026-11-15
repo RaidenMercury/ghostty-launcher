@@ -7,11 +7,16 @@ import {
   ModrinthSearchHit,
   ModrinthVersion,
   ModFileInfo,
+  ContentUpdateCheckResult,
+  ContentUpdateApplyResult,
   ImportedContentItem,
   SystemJavaInfo,
   Cape,
   ModContentType,
   ModProvider,
+  HorizonStatus,
+  CrashAnalysisResult,
+  ModAuditResult,
 } from '../types';
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -112,6 +117,10 @@ export const api = {
     await invokeTauri<unknown>('set_active_account', { id: accountId, accountId });
   },
 
+  async refreshAccountSession(accountId: string): Promise<Account[]> {
+    return invokeTauri<Account[]>('refresh_account_session', { accountId });
+  },
+
   async deleteAccount(accountId: string): Promise<void> {
     await invokeTauri<unknown>('remove_account', { id: accountId, accountId });
   },
@@ -151,8 +160,8 @@ export const api = {
     });
   },
 
-  async updateInstance(instance: Instance): Promise<void> {
-    await invokeTauri<unknown>('update_instance', { instance });
+  async updateInstance(instance: Instance): Promise<Instance[]> {
+    return invokeTauri<Instance[]>('update_instance', { instance });
   },
 
   async deleteInstance(instanceId: string): Promise<void> {
@@ -611,6 +620,36 @@ export const api = {
     return invokeTauri<ImportedContentItem[]>('import_local_content', { instanceId, paths });
   },
 
+  async checkContentUpdates(
+    instanceId: string,
+    kind: string = 'mods'
+  ): Promise<ContentUpdateCheckResult> {
+    if (useMock) {
+      const files = mockMods[instanceId] || [];
+      return {
+        updates: [],
+        unverified_files: files.map((f) => f.filename),
+        checked_count: 0,
+        total_files: files.length,
+      };
+    }
+    return invokeTauri<ContentUpdateCheckResult>('check_content_updates', { instanceId, kind });
+  },
+
+  async updateContentItem(
+    instanceId: string,
+    kind: string,
+    currentFilename: string,
+    targetVersionId: string
+  ): Promise<ContentUpdateApplyResult> {
+    return invokeTauri<ContentUpdateApplyResult>('update_content_item', {
+      instanceId,
+      kind,
+      currentFilename,
+      targetVersionId,
+    });
+  },
+
   async launchGame(instance: Instance, username: string, uuid: string): Promise<string> {
     return invokeTauri<string>('launch_instance', {
       instanceId: instance.id,
@@ -622,6 +661,53 @@ export const api = {
 
   async stopGame(): Promise<string> {
     return invokeTauri<string>('stop_instance');
+  },
+
+  async getPinnedContent(instanceId: string, kind: string = 'mods'): Promise<string[]> {
+    return invokeTauri<string[]>('get_pinned_content', { instanceId, kind });
+  },
+
+  async toggleContentPin(
+    instanceId: string,
+    filename: string,
+    kind: string = 'mods'
+  ): Promise<string[]> {
+    return invokeTauri<string[]>('toggle_content_pin', { instanceId, filename, kind });
+  },
+
+  async fetchHorizonStatus(): Promise<HorizonStatus> {
+    return invokeTauri<HorizonStatus>('fetch_horizon_status');
+  },
+
+  async prepareHorizonRuntime(
+    allowJavaInstall: boolean = false,
+    forceUpdate: boolean = false
+  ): Promise<HorizonStatus> {
+    return invokeTauri<HorizonStatus>('prepare_horizon_runtime', {
+      allowJavaInstall,
+      forceUpdate,
+    });
+  },
+
+  async analyzeInstanceCrash(instanceId: string): Promise<CrashAnalysisResult> {
+    return invokeTauri<CrashAnalysisResult>('analyze_instance_crash', { instanceId });
+  },
+
+  async auditInstanceMods(instanceId: string): Promise<ModAuditResult> {
+    return invokeTauri<ModAuditResult>('audit_instance_mods', { instanceId });
+  },
+
+  async getLinuxRenderMode(): Promise<'zero_vram' | 'dmabuf_balanced' | 'gpu_full'> {
+    if (!isTauri) return 'gpu_full';
+    return invokeTauri<'zero_vram' | 'dmabuf_balanced' | 'gpu_full'>('get_linux_render_mode');
+  },
+
+  async setLinuxRenderMode(
+    mode: 'zero_vram' | 'dmabuf_balanced' | 'gpu_full',
+    relaunch: boolean = false
+  ): Promise<string> {
+    if (!isTauri) return mode;
+    return invokeTauri<string>('set_linux_render_mode', { mode, relaunch });
   },
 };
 
@@ -1128,6 +1214,7 @@ async function mockInvoke<T>(cmd: string, args: Record<string, unknown>): Promis
 
   switch (cmd) {
     case 'get_accounts':
+    case 'refresh_account_session':
       return [...mockAccounts] as unknown as T;
 
     case 'add_offline_account': {
@@ -1448,6 +1535,66 @@ async function mockInvoke<T>(cmd: string, args: Record<string, unknown>): Promis
 
     case 'stop_instance':
       return 'Proceso de Minecraft detenido.' as unknown as T;
+
+    case 'get_pinned_content':
+    case 'toggle_content_pin':
+      return [] as unknown as T;
+
+    case 'fetch_horizon_status':
+      return {
+        ready_state: 'needs_download',
+        installed: false,
+        release_tag: 'nightly',
+        published_at: null,
+        update_available: true,
+        target_mc_version: '26.3',
+        required_java_major: 25,
+        platform_asset: 'horizon-linux-x86_64.tar.gz',
+        cached_local_sha256: null,
+        remote_sha256: null,
+        java_installed_path: null,
+        offline: false,
+        warning: null,
+      } as unknown as T;
+
+    case 'prepare_horizon_runtime':
+      return {
+        ready_state: 'ready',
+        installed: true,
+        release_tag: 'nightly',
+        published_at: new Date().toISOString(),
+        update_available: false,
+        target_mc_version: '26.3',
+        required_java_major: 25,
+        platform_asset: 'horizon-linux-x86_64.tar.gz',
+        cached_local_sha256: 'mock',
+        remote_sha256: 'mock',
+        java_installed_path: '/usr/lib/jvm/java-25/bin/java',
+        offline: false,
+        warning: null,
+      } as unknown as T;
+
+    case 'analyze_instance_crash':
+      return {
+        supported: true,
+        reason_if_unsupported: null,
+        source_file: null,
+        mc_version: '1.21.4',
+        loader: 'fabric',
+        diagnoses: [],
+      } as unknown as T;
+
+    case 'audit_instance_mods':
+      return {
+        supported: true,
+        reason_if_unsupported: null,
+        scanned_files: 0,
+        enabled_files: 0,
+        pinned_count: 0,
+        error_count: 0,
+        warning_count: 0,
+        issues: [],
+      } as unknown as T;
 
     default:
       return null as unknown as T;

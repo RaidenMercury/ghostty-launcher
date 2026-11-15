@@ -31,6 +31,8 @@ export const SkinViewer3D: React.FC<SkinViewer3DProps> = ({
       canvas: canvasRef.current,
       width,
       height,
+      pixelRatio: 1,
+      renderPaused: document.hidden || !document.hasFocus(),
     });
     viewer.animation = new IdleAnimation();
     viewer.autoRotate = true;
@@ -41,7 +43,17 @@ export const SkinViewer3D: React.FC<SkinViewer3DProps> = ({
     viewer.controls.enableDamping = true;
     viewerRef.current = viewer;
 
+    const syncRenderPaused = () => {
+      viewer.renderPaused = document.hidden || !document.hasFocus();
+    };
+    window.addEventListener('blur', syncRenderPaused);
+    window.addEventListener('focus', syncRenderPaused);
+    document.addEventListener('visibilitychange', syncRenderPaused);
+
     return () => {
+      window.removeEventListener('blur', syncRenderPaused);
+      window.removeEventListener('focus', syncRenderPaused);
+      document.removeEventListener('visibilitychange', syncRenderPaused);
       try {
         const gl =
           canvasRef.current?.getContext('webgl2') ||

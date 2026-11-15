@@ -47,7 +47,7 @@ struct AssetObject {
 pub struct GameEngine;
 
 impl GameEngine {
-    fn emit_progress(app: &AppHandle, stage: &str, current: usize, total: usize, detail: &str) {
+    pub(crate) fn emit_progress(app: &AppHandle, stage: &str, current: usize, total: usize, detail: &str) {
         let _ = app.emit(
             "launch-progress",
             LaunchProgressEvent {
@@ -59,7 +59,7 @@ impl GameEngine {
         );
     }
 
-    fn emit_log(app: &AppHandle, line: &str, level: &str) {
+    pub(crate) fn emit_log(app: &AppHandle, line: &str, level: &str) {
         let _ = app.emit(
             "game-log",
             GameLogEvent {
@@ -69,7 +69,7 @@ impl GameEngine {
         );
     }
 
-    fn verify_sha1(path: &Path, expected_sha1: &str) -> bool {
+    pub(crate) fn verify_sha1(path: &Path, expected_sha1: &str) -> bool {
         if expected_sha1.is_empty() {
             return path.exists();
         }
@@ -82,7 +82,7 @@ impl GameEngine {
         false
     }
 
-    async fn download_if_needed(
+    pub(crate) async fn download_if_needed(
         client: &reqwest::Client,
         url: &str,
         dest: &Path,
@@ -189,15 +189,188 @@ impl GameEngine {
         }
     }
 
-    pub async fn launch_game_real(app: AppHandle, instance: Instance) -> Result<String, String> {
-        {
-            let mut guard = RUNNING_GAME.lock().map_err(|e| e.to_string())?;
-            if let Some(ref mut child) = *guard {
-                if let Ok(None) = child.try_wait() {
-                    return Err("Ya hay una instancia de Minecraft en ejecución.".to_string());
+    pub(crate) async fn download_libraries(
+        app: &AppHandle,
+        client: &reqwest::Client,
+        all_libraries: &[Value],
+        libraries_dir: &Path,
+        natives_dir: Option<&Path>,
+    ) -> Result<Vec<PathBuf>, String> {
+        let mut classpath_entries: Vec<PathBuf> = Vec::new();
+        let total_libs = all_libraries.len();
+
+        for (idx, lib) in all_libraries.iter().enumerate() {
+            if !Self::is_library_allowed(lib) {
+                continue;
+            }
+
+            let lib_name = lib
+                .get("name")
+                .and_then(|n| n.as_str())
+                .unwrap_or("unknown");
+            Self::emit_progress(
+                app,
+                "Descargando librerías",
+                idx + 1,
+                total_libs,
+                lib_name,
+            );
+
+            if let Some(artifact) = lib.get("downloads").and_then(|d| d.get("artifact")) {
+                let path_str = artifact.get("path").and_then(|p| p.as_str()).unwrap_or("");
+                let url = artifact.get("url").and_then(|u| u.as_str()).unwrap_or("");
+                let sha1 = artifact.get("sha1").and_then(|s| s.as_str());
+
+                if !path_str.is_empty() {
+                    let dest = libraries_dir.join(path_str);
+
+                    if !url.is_empty() {
+                        Self::download_if_needed(client, url, &dest, sha1).await?;
+                    } else if !dest.exists() {
+                        Self::emit_log(
+                            app,
+                            &format!(
+                                "[GhosttyEngine] Falta la librería local {}; reinstala el loader.",
+                                dest.display()
+                            ),
+                            "ERROR",
+                        );
+                    }
+
+                    if dest.exists() {
+                        if let Some(nat_dir) = natives_dir {
+                            if lib_name.contains(":natives-") {
+                                Self::extract_native_jar(&dest, nat_dir);
+                            }
+                        }
+                        classpath_entries.push(dest);
+                    }
+                }
+            } else if let Some((rel_path, _)) = Self::maven_to_path(lib_name) {
+                let base_url = lib
+                    .get("url")
+                    .and_then(|u| u.as_str())
+                    .unwrap_or("https://libraries.minecraft.net/");
+                let full_url = format!("{}{}", base_url.trim_end_matches('/'), format!("/{}", rel_path));
+                let dest = libraries_dir.join(&rel_path);
+                Self::download_if_needed(client, &full_url, &dest, None).await?;
+                classpath_entries.push(dest);
+            }
+
+            if let Some(nat_dir) = natives_dir {
+                let os_key = format!("natives-{}", Self::current_os_name());
+                if let Some(classifier_obj) = lib
+                    .get("downloads")
+                    .and_then(|d| d.get("classifiers"))
+                    .and_then(|c| c.get(&os_key))
+                {
+                    let path_str = classifier_obj
+                        .get("path")
+                        .and_then(|p| p.as_str())
+                        .unwrap_or("");
+                    let url = classifier_obj
+                        .get("url")
+                        .and_then(|u| u.as_str())
+                        .unwrap_or("");
+                    let sha1 = classifier_obj.get("sha1").and_then(|s| s.as_str());
+                    if !path_str.is_empty() && !url.is_empty() {
+                        let dest = libraries_dir.join(path_str);
+                        Self::download_if_needed(client, url, &dest, sha1).await?;
+                        Self::extract_native_jar(&dest, nat_dir);
+                        classpath_entries.push(dest);
+                    }
                 }
             }
         }
+
+        Ok(classpath_entries)
+    }
+
+    pub(crate) async fn download_vanilla_assets(
+        app: &AppHandle,
+        client: &reqwest::Client,
+        vanilla_json: &Value,
+        assets_dir: &Path,
+        fallback_id: &str,
+    ) -> Result<String, String> {
+        let mut asset_index_id = fallback_id.to_string();
+        if let Some(asset_idx) = vanilla_json.get("assetIndex") {
+            asset_index_id = asset_idx
+                .get("id")
+                .and_then(|i| i.as_str())
+                .unwrap_or(fallback_id)
+                .to_string();
+            let idx_url = asset_idx.get("url").and_then(|u| u.as_str()).unwrap_or("");
+            let idx_sha1 = asset_idx.get("sha1").and_then(|s| s.as_str());
+
+            if !idx_url.is_empty() {
+                let idx_dest = assets_dir
+                    .join("indexes")
+                    .join(format!("{}.json", asset_index_id));
+                Self::download_if_needed(client, idx_url, &idx_dest, idx_sha1).await?;
+
+                if let Ok(idx_content) = fs::read_to_string(&idx_dest) {
+                    if let Ok(parsed_idx) = serde_json::from_str::<AssetIndexFile>(&idx_content) {
+                        let objects_dir = assets_dir.join("objects");
+                        let missing: Vec<(String, AssetObject)> = parsed_idx
+                            .objects
+                            .into_iter()
+                            .filter(|(_, obj)| {
+                                let prefix = &obj.hash[0..2];
+                                !objects_dir.join(prefix).join(&obj.hash).exists()
+                            })
+                            .collect();
+
+                        if !missing.is_empty() {
+                            Self::emit_log(
+                                app,
+                                &format!(
+                                    "[GhosttyEngine] Descargando {} assets faltantes en paralelo...",
+                                    missing.len()
+                                ),
+                                "INFO",
+                            );
+                            let total_missing = missing.len();
+                            let chunk_size = 24;
+                            for (chunk_idx, chunk) in missing.chunks(chunk_size).enumerate() {
+                                let current_done =
+                                    std::cmp::min((chunk_idx + 1) * chunk_size, total_missing);
+                                Self::emit_progress(
+                                    app,
+                                    "Descargando Assets de recursos",
+                                    current_done,
+                                    total_missing,
+                                    &format!("{}/{} objetos", current_done, total_missing),
+                                );
+
+                                let mut tasks = Vec::new();
+                                for (_name, obj) in chunk {
+                                    let prefix = obj.hash[0..2].to_string();
+                                    let hash = obj.hash.clone();
+                                    let url = format!(
+                                        "https://resources.download.minecraft.net/{}/{}",
+                                        prefix, hash
+                                    );
+                                    let dest = objects_dir.join(&prefix).join(&hash);
+                                    let c = client.clone();
+                                    tasks.push(tokio::spawn(async move {
+                                        let _ = Self::download_if_needed(&c, &url, &dest, None).await;
+                                    }));
+                                }
+                                for t in tasks {
+                                    let _ = t.await;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Ok(asset_index_id)
+    }
+
+    pub async fn launch_game_real(app: AppHandle, instance: Instance) -> Result<String, String> {
+        Self::ensure_no_running_game()?;
 
         let root_dir = LauncherManager::get_root_dir()?;
         let config = LauncherManager::load_config()?;
@@ -445,166 +618,24 @@ impl GameEngine {
             }
         }
 
-        let mut classpath_entries: Vec<PathBuf> = Vec::new();
-        let total_libs = all_libraries.len();
-
-        for (idx, lib) in all_libraries.iter().enumerate() {
-            if !Self::is_library_allowed(lib) {
-                continue;
-            }
-
-            let lib_name = lib
-                .get("name")
-                .and_then(|n| n.as_str())
-                .unwrap_or("unknown");
-            Self::emit_progress(
-                &app,
-                "Descargando librerías",
-                idx + 1,
-                total_libs,
-                lib_name,
-            );
-
-            if let Some(artifact) = lib.get("downloads").and_then(|d| d.get("artifact")) {
-                let path_str = artifact.get("path").and_then(|p| p.as_str()).unwrap_or("");
-                let url = artifact.get("url").and_then(|u| u.as_str()).unwrap_or("");
-                let sha1 = artifact.get("sha1").and_then(|s| s.as_str());
-
-                if !path_str.is_empty() {
-                    let dest = libraries_dir.join(path_str);
-
-                    if !url.is_empty() {
-                        Self::download_if_needed(&client, url, &dest, sha1).await?;
-                    } else if !dest.exists() {
-                        // Librería generada por el instalador (p. ej. el jar cliente
-                        // parcheado de Forge): sin URL, pero debe estar en disco.
-                        Self::emit_log(
-                            &app,
-                            &format!(
-                                "[GhosttyEngine] Falta la librería local {}; reinstala el loader.",
-                                dest.display()
-                            ),
-                            "ERROR",
-                        );
-                    }
-
-                    if dest.exists() {
-                        if lib_name.contains(":natives-") {
-                            Self::extract_native_jar(&dest, &natives_dir);
-                        }
-                        classpath_entries.push(dest);
-                    }
-                }
-            } else if let Some((rel_path, _)) = Self::maven_to_path(lib_name) {
-                let base_url = lib
-                    .get("url")
-                    .and_then(|u| u.as_str())
-                    .unwrap_or("https://libraries.minecraft.net/");
-                let full_url = format!("{}{}", base_url.trim_end_matches('/'), format!("/{}", rel_path));
-                let dest = libraries_dir.join(&rel_path);
-                Self::download_if_needed(&client, &full_url, &dest, None).await?;
-                classpath_entries.push(dest);
-            }
-
-            let os_key = format!("natives-{}", Self::current_os_name());
-            if let Some(classifier_obj) = lib
-                .get("downloads")
-                .and_then(|d| d.get("classifiers"))
-                .and_then(|c| c.get(&os_key))
-            {
-                let path_str = classifier_obj
-                    .get("path")
-                    .and_then(|p| p.as_str())
-                    .unwrap_or("");
-                let url = classifier_obj
-                    .get("url")
-                    .and_then(|u| u.as_str())
-                    .unwrap_or("");
-                let sha1 = classifier_obj.get("sha1").and_then(|s| s.as_str());
-                if !path_str.is_empty() && !url.is_empty() {
-                    let dest = libraries_dir.join(path_str);
-                    Self::download_if_needed(&client, url, &dest, sha1).await?;
-                    Self::extract_native_jar(&dest, &natives_dir);
-                    classpath_entries.push(dest);
-                }
-            }
-        }
-
+        let mut classpath_entries = Self::download_libraries(
+            &app,
+            &client,
+            &all_libraries,
+            &libraries_dir,
+            Some(&natives_dir),
+        )
+        .await?;
         classpath_entries.push(client_jar_path.clone());
 
-        let mut asset_index_id = instance.mc_version.clone();
-        if let Some(asset_idx) = vanilla_json.get("assetIndex") {
-            asset_index_id = asset_idx
-                .get("id")
-                .and_then(|i| i.as_str())
-                .unwrap_or(&instance.mc_version)
-                .to_string();
-            let idx_url = asset_idx.get("url").and_then(|u| u.as_str()).unwrap_or("");
-            let idx_sha1 = asset_idx.get("sha1").and_then(|s| s.as_str());
-
-            if !idx_url.is_empty() {
-                let idx_dest = assets_dir
-                    .join("indexes")
-                    .join(format!("{}.json", asset_index_id));
-                Self::download_if_needed(&client, idx_url, &idx_dest, idx_sha1).await?;
-
-                if let Ok(idx_content) = fs::read_to_string(&idx_dest) {
-                    if let Ok(parsed_idx) = serde_json::from_str::<AssetIndexFile>(&idx_content) {
-                        let objects_dir = assets_dir.join("objects");
-                        let missing: Vec<(String, AssetObject)> = parsed_idx
-                            .objects
-                            .into_iter()
-                            .filter(|(_, obj)| {
-                                let prefix = &obj.hash[0..2];
-                                !objects_dir.join(prefix).join(&obj.hash).exists()
-                            })
-                            .collect();
-
-                        if !missing.is_empty() {
-                            Self::emit_log(
-                                &app,
-                                &format!(
-                                    "[GhosttyEngine] Descargando {} assets faltantes en paralelo...",
-                                    missing.len()
-                                ),
-                                "INFO",
-                            );
-                            let total_missing = missing.len();
-                            let chunk_size = 24;
-                            for (chunk_idx, chunk) in missing.chunks(chunk_size).enumerate() {
-                                let current_done =
-                                    std::cmp::min((chunk_idx + 1) * chunk_size, total_missing);
-                                Self::emit_progress(
-                                    &app,
-                                    "Descargando Assets de recursos",
-                                    current_done,
-                                    total_missing,
-                                    &format!("{}/{} objetos", current_done, total_missing),
-                                );
-
-                                let mut tasks = Vec::new();
-                                for (_name, obj) in chunk {
-                                    let prefix = obj.hash[0..2].to_string();
-                                    let hash = obj.hash.clone();
-                                    let url = format!(
-                                        "https://resources.download.minecraft.net/{}/{}",
-                                        prefix, hash
-                                    );
-                                    let dest = objects_dir.join(&prefix).join(&hash);
-                                    let c = client.clone();
-                                    tasks.push(tokio::spawn(async move {
-                                        let _ = Self::download_if_needed(&c, &url, &dest, None).await;
-                                    }));
-                                }
-                                for t in tasks {
-                                    let _ = t.await;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        let asset_index_id = Self::download_vanilla_assets(
+            &app,
+            &client,
+            &vanilla_json,
+            &assets_dir,
+            &instance.mc_version,
+        )
+        .await?;
 
         if let Some(ref pre_hook) = instance.pre_launch_hook {
             if !pre_hook.trim().is_empty() {
@@ -925,13 +956,32 @@ impl GameEngine {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
 
-        let mut child = cmd.spawn().map_err(|e| {
+        let child = cmd.spawn().map_err(|e| {
             format!(
                 "No se pudo iniciar Java ('{}'). Verifica que tengas Java 17/21 instalado. Error: {}",
                 java_bin, e
             )
         })?;
 
+        Self::attach_and_track_child(app, &instance, instance_dir, child)
+    }
+
+    pub(crate) fn ensure_no_running_game() -> Result<(), String> {
+        let mut guard = RUNNING_GAME.lock().map_err(|e| e.to_string())?;
+        if let Some(ref mut child) = *guard {
+            if let Ok(None) = child.try_wait() {
+                return Err("Ya hay una instancia de Minecraft en ejecución.".to_string());
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn attach_and_track_child(
+        app: AppHandle,
+        instance: &Instance,
+        instance_dir: PathBuf,
+        mut child: Child,
+    ) -> Result<String, String> {
         let pid = child.id();
         crate::discord::DiscordRpcManager::set_playing_instance(
             &instance.name,
@@ -941,8 +991,8 @@ impl GameEngine {
         Self::emit_log(
             &app,
             &format!(
-                "[GhosttyEngine] Proceso de Minecraft iniciado con PID: {}",
-                pid
+                "[GhosttyEngine] Proceso iniciado ({}) con PID: {}",
+                instance.loader, pid
             ),
             "INFO",
         );
@@ -954,7 +1004,7 @@ impl GameEngine {
                 for line in reader.lines().flatten() {
                     let level = if line.contains("WARN") {
                         "WARN"
-                    } else if line.contains("ERROR") || line.contains("Exception") {
+                    } else if line.contains("ERROR") || line.contains("Exception") || line.contains("PANIC") {
                         "ERROR"
                     } else {
                         "INFO"
@@ -965,7 +1015,7 @@ impl GameEngine {
         }
 
         let post_exit = instance.post_exit_command.clone();
-        let inst_dir_for_exit = instance_dir.clone();
+        let inst_dir_for_exit = instance_dir;
         if let Some(stderr) = child.stderr.take() {
             let app_clone = app.clone();
             std::thread::spawn(move || {
@@ -990,6 +1040,8 @@ impl GameEngine {
                     }
                 }
             });
+        } else {
+            // Si algún runtime redirige stderr o falla el pipe, aún debemos emitir game-exited al terminar
         }
 
         {

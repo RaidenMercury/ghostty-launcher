@@ -19,8 +19,6 @@ import {
 import { ModrinthSearchHit, Instance, MojangManifest, ModProvider } from '../types';
 import { api } from '../services/api';
 import { VersionSelectorModal } from '../components/VersionSelectorModal';
-import { triggerInstallSuccessConfetti } from '../utils/confetti';
-import { SpotlightCard } from '../components/SpotlightCard';
 import { GhosttyMascot } from '../components/GhosttyMascot';
 import { GlassSelect } from '../components/GlassSelect';
 import { useI18n } from '../utils/i18n';
@@ -154,7 +152,6 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
           hit.title,
           hit.icon_url || undefined
         );
-        triggerInstallSuccessConfetti();
         onShowToast('success', 'Modpack Instalado', `Se creó la estancia "${newInst.name}".`);
         onModpackInstalled(newInst);
       } else {
@@ -177,7 +174,6 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
 
         const primaryFile = match.files.find((f) => f.primary) || match.files[0];
         await api.installModrinthMod(activeInstance.id, primaryFile.url, primaryFile.filename, match.id);
-        triggerInstallSuccessConfetti();
         onShowToast('success', 'Recurso Instalado', `${hit.title} añadido con éxito.`);
       }
     } catch (e: any) {
@@ -209,7 +205,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
       <div className="px-6 pt-4 pb-3.5 border-b glass-divider space-y-3 shrink-0">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 p-1 rounded-full glass-control">
+            <div className="flex items-center gap-1 p-0.5 rounded-xl glass-control">
               {providers.map((p) => {
                 const active = provider === p.id;
                 return (
@@ -217,7 +213,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                     key={p.id}
                     type="button"
                     onClick={() => setProvider(p.id)}
-                    className={`btn-tactile px-3 py-1 rounded-full text-xs font-mono flex items-center gap-1.5 ${
+                    className={`btn-tactile px-2.5 py-1 rounded-lg text-[11px] font-medium flex items-center gap-1.5 ${
                       active
                         ? 'accent-bg text-white font-semibold'
                         : 'text-ghost-300 hover:text-ghost-50'
@@ -230,7 +226,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
               })}
             </div>
 
-            <div className="flex items-center gap-1 p-1 rounded-full glass-control">
+            <div className="flex items-center gap-1 p-0.5 rounded-xl glass-control">
               {categories.map((cat) => {
                 const Icon = cat.icon;
                 const active = projectType === cat.id;
@@ -239,7 +235,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                     key={cat.id}
                     type="button"
                     onClick={() => setProjectType(cat.id)}
-                    className={`btn-tactile px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1.5 ${
+                    className={`btn-tactile px-2.5 py-1 rounded-lg text-[11px] font-medium flex items-center gap-1.5 ${
                       active ? 'accent-bg text-white font-semibold' : 'text-ghost-300 hover:text-ghost-50'
                     }`}
                   >
@@ -277,7 +273,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
         </div>
 
         {filtersExpanded && (
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5 text-xs font-mono">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5 text-xs">
             <div className="flex flex-wrap items-center gap-2.5">
               <div className="flex items-center gap-1.5">
                 <span className="text-ghost-400 text-[10px] uppercase">Loader:</span>
@@ -384,38 +380,38 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                     <Sparkles className="w-4 h-4 accent-text" />
                     <span>{t.disc_featured} {provider.toUpperCase()}</span>
                   </h3>
-                  <span className="text-[11px] font-mono text-ghost-400">
+                  <span className="text-[11px] text-ghost-400">
                     {language === 'es' ? 'Haz clic en un proyecto para ver su página completa' : 'Click on a project to view full page'}
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   {featuredHits.map((hit) => (
-                    <SpotlightCard
+                    <div
                       key={hit.project_id}
-                      className="glass-card p-4 flex flex-col justify-between min-h-[155px]"
+                      className="rounded-xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.05] p-4 flex flex-col justify-between min-h-[148px] transition-all duration-200 hover:-translate-y-0.5"
                     >
                       <div
-                        className="relative z-10 cursor-pointer"
+                        className="cursor-pointer"
                         onClick={() => openHitModal(hit, 'details')}
                       >
                         <div className="flex items-center gap-3 mb-2">
-                          <div className="w-11 h-11 rounded-control bg-black/30 border border-[var(--glass-border)] overflow-hidden p-1 shrink-0 flex items-center justify-center">
+                          <div className="w-10 h-10 rounded-lg bg-black/25 overflow-hidden p-1 shrink-0 flex items-center justify-center">
                             {hit.icon_url ? (
                               <img
                                 src={hit.icon_url}
                                 alt={hit.title}
-                                className="w-full h-full object-cover rounded-[8px]"
+                                className="w-full h-full object-cover rounded-[4px]"
                               />
                             ) : (
-                              <Box className="w-5 h-5 accent-text" />
+                              <Box className="w-5 h-5 text-[var(--accent)]" />
                             )}
                           </div>
                           <div className="min-w-0">
-                            <h4 className="heading-display text-lg font-bold text-ghost-50 truncate hover:accent-text transition-colors">
+                            <h4 className="heading-display text-base font-bold text-ghost-50 truncate hover:text-[var(--accent)] transition-colors">
                               {hit.title}
                             </h4>
-                            <span className="text-[10px] font-mono text-ghost-300 block truncate">
+                            <span className="text-[11px] text-ghost-400 block truncate">
                               {language === 'es' ? 'por' : 'by'} {hit.author}
                             </span>
                           </div>
@@ -426,8 +422,8 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                         </p>
                       </div>
 
-                      <div className="relative z-10 mt-3 pt-2.5 border-t glass-divider flex items-center justify-between text-[11px] font-mono gap-2">
-                        <span className="text-ghost-300 tabular-nums truncate">
+                      <div className="mt-3 pt-2.5 border-t border-white/[0.08] flex items-center justify-between text-[11px] gap-2">
+                        <span className="text-ghost-400 tabular-nums truncate">
                           {(hit.downloads / 1000).toFixed(0)}k {t.disc_downloads}
                         </span>
 
@@ -435,15 +431,15 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                           <button
                             type="button"
                             onClick={() => openHitModal(hit, 'details')}
-                            className="btn-tactile p-1.5 rounded-control glass-control flex items-center justify-center text-ghost-200 hover:text-ghost-50"
+                            className="p-1.5 btn-ghost flex items-center justify-center text-ghost-200"
                             title={language === 'es' ? 'Ver página del proyecto' : 'View project page'}
                           >
-                            <FileText className="w-3.5 h-3.5 accent-text" />
+                            <FileText className="w-3.5 h-3.5 text-[var(--accent)]" />
                           </button>
                           <button
                             type="button"
                             onClick={() => openHitModal(hit, 'versions')}
-                            className="btn-tactile p-1.5 rounded-control glass-control flex items-center justify-center text-ghost-300 hover:text-ghost-50"
+                            className="p-1.5 btn-ghost flex items-center justify-center text-ghost-300"
                             title={language === 'es' ? 'Seleccionar versión específica' : 'Select specific version'}
                           >
                             <Eye className="w-3.5 h-3.5" />
@@ -451,7 +447,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                           <button
                             type="button"
                             onClick={() => handleInstallLatest(hit)}
-                            className="btn-tactile px-2.5 py-1 rounded-control accent-bg text-white font-semibold flex items-center gap-1 shrink-0"
+                            className="px-2.5 py-1 glass-button-primary font-semibold flex items-center gap-1 shrink-0"
                             title={hit.project_type === 'modpack' ? (language === 'es' ? 'Crear estancia' : 'Create instance') : (language === 'es' ? 'Instalar última versión' : 'Install latest version')}
                           >
                             <Download className="w-3 h-3" />
@@ -459,7 +455,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                           </button>
                         </div>
                       </div>
-                    </SpotlightCard>
+                    </div>
                   ))}
                 </div>
               </section>
@@ -471,7 +467,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                   {query.trim() ? `${language === 'es' ? 'RESULTADOS PARA' : 'RESULTS FOR'} "${query.toUpperCase()}"` : t.disc_catalog}
                 </h3>
                 {activeInstance && projectType !== 'modpack' && (
-                  <span className="text-[11px] font-mono text-ghost-300">
+                  <span className="text-[11px] text-ghost-300">
                     {language === 'es' ? 'Destino:' : 'Target:'} <strong className="text-ghost-50">{activeInstance.name}</strong>
                   </span>
                 )}
@@ -485,13 +481,13 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                     initial={{ opacity: 0, y: 4 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: Math.min(index * 0.01, 0.4), duration: 0.16 }}
-                    className="row-deferred py-2.5 px-3.5 flex items-center justify-between gap-4 bg-[var(--glass-subtle)] hover:bg-[var(--glass-hover)] transition-colors rounded-control"
+                    className="row-deferred py-2.5 px-3.5 flex items-center justify-between gap-4 bg-white/[0.025] hover:bg-white/[0.06] transition-colors rounded-xl"
                   >
                     <div
                       onClick={() => openHitModal(hit, 'details')}
                       className="flex items-center gap-3.5 min-w-0 flex-1 cursor-pointer group"
                     >
-                      <div className="w-10 h-10 rounded-control bg-black/25 border border-[var(--glass-border)] overflow-hidden p-1 shrink-0 flex items-center justify-center">
+                      <div className="w-10 h-10 rounded-lg bg-black/25 overflow-hidden p-1 shrink-0 flex items-center justify-center">
                         {hit.icon_url ? (
                           <img
                             src={hit.icon_url}
@@ -508,7 +504,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                           <h4 className="text-sm font-semibold text-ghost-50 truncate group-hover:accent-text transition-colors">
                             {hit.title}
                           </h4>
-                          <span className="text-[10px] font-mono text-ghost-400">
+                          <span className="text-[11px] text-ghost-400">
                             por {hit.author}
                           </span>
                         </div>
@@ -518,7 +514,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0 font-mono text-xs">
+                    <div className="flex items-center gap-2 shrink-0 text-xs">
                       <span className="text-[11px] text-ghost-400 tabular-nums hidden sm:inline">
                         {(hit.downloads / 1000).toFixed(1)}k
                       </span>
@@ -564,7 +560,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                     type="button"
                     onClick={handleLoadMore}
                     disabled={loadingMore}
-                    className="btn-tactile px-6 py-2.5 rounded-control glass-control hover:border-[var(--accent)] text-xs font-mono font-semibold flex items-center gap-2 text-ghost-200 hover:text-ghost-50"
+                    className="btn-tactile px-6 py-2.5 rounded-control glass-control hover:border-[var(--accent)] text-xs font-semibold flex items-center gap-2 text-ghost-200 hover:text-ghost-50"
                   >
                     {loadingMore ? (
                       <RefreshCw className="w-4 h-4 animate-spin accent-text" />
@@ -600,7 +596,6 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                 hit.title,
                 hit.icon_url || undefined
               );
-              triggerInstallSuccessConfetti();
               onShowToast('success', 'Modpack Creado', `Se creó "${newInst.name}".`);
               onModpackInstalled(newInst);
             } else {
@@ -609,7 +604,6 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                 return;
               }
               await api.installModrinthMod(activeInstance.id, file.url, file.filename, version.id);
-              triggerInstallSuccessConfetti();
               onShowToast(
                 'success',
                 'Versión Instalada',

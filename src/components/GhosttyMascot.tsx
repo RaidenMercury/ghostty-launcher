@@ -145,14 +145,12 @@ export const GhosttyMascot: React.FC<GhosttyMascotProps> = ({
           {(() => {
             const seasonalBadge = getSeasonalBadge();
             return seasonalBadge ? (
-              <motion.span
-                className="absolute -top-1.5 -right-1 p-0.5 rounded-full bg-obsidian-900/90 border border-white/20 select-none pointer-events-none flex items-center justify-center shadow-md backdrop-blur-sm"
-                animate={{ y: [0, -2, 0] }}
-                transition={{ repeat: Infinity, duration: 2.4, ease: 'easeInOut' }}
+              <span
+                className="absolute -top-1.5 -right-1 p-0.5 rounded-full bg-obsidian-900/95 border border-white/20 select-none pointer-events-none flex items-center justify-center shadow-md animate-mascot-float"
                 aria-hidden
               >
                 {seasonalBadge}
-              </motion.span>
+              </span>
             ) : null;
           })()}
 

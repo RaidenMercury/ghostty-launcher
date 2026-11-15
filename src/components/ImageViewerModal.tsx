@@ -126,15 +126,10 @@ export const ImageViewerModal: React.FC<ImageViewerModalProps> = ({
     <AnimatePresence>
       {isOpen && images.length > 0 && currentImg && (
         <div className="fixed inset-0 z-[9999] pointer-events-none">
-          {/* Layer 1: Island Blur Backdrop with 75% dark scrim */}
-          <motion.div
-            key="viewer-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
+          {/* Layer 1: Unified Overlay Backdrop (static scrim to avoid simultaneous filter+opacity cost) */}
+          <div
             onClick={onClose}
-            className="fixed inset-0 pointer-events-auto island-backdrop bg-black/75 cursor-pointer"
+            className="fixed inset-0 pointer-events-auto overlay-scrim cursor-pointer"
           />
 
           {/* Layer 2: Floating Foreground Stage */}

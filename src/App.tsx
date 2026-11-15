@@ -1,26 +1,25 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { PackageOpen, FolderInput } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { MotionProvider, getOverlayTransition, WORKBENCH_EASE } from './motion/MotionEngine';
+import { OverlayLayer } from './components/OverlayLayer';
+import {
+  MinecraftParticlesCanvas,
+  triggerMinecraftBurst,
+} from './components/MinecraftParticlesCanvas';
 import {
   DynamicIslandHeader,
   MainTabId,
   LiveActivityInfo,
 } from './components/DynamicIslandHeader';
 import { StatusFooterDock } from './components/StatusFooterDock';
-import { ParticleBackground } from './components/ParticleBackground';
 import { InstancesView } from './views/InstancesView';
-import { DiscoverView } from './views/DiscoverView';
-import { ModsManagerView } from './views/ModsManagerView';
-import { SettingsView } from './views/SettingsView';
-import { CreateInstanceModal } from './components/CreateInstanceModal';
-import { AccountModal } from './components/AccountModal';
-import { InstanceSettingsModal } from './components/InstanceSettingsModal';
-import { GameLogsModal } from './components/GameLogsModal';
+import { ModalErrorBoundary } from './components/ModalErrorBoundary';
 import { ConfirmModal } from './components/ConfirmModal';
 import { ContextMenu, ContextMenuState } from './components/ContextMenu';
 import { ToastContainer, ToastMessage } from './components/Toast';
 import { MascotMood } from './components/GhosttyMascot';
-import { Account, Instance, CreateInstancePayload, MojangManifest } from './types';
+import { Account, CrashDiagnosis, Instance, CreateInstancePayload, MojangManifest } from './types';
 import { api } from './services/api';
 import {
   ThemeSettings,
@@ -29,12 +28,30 @@ import {
   saveThemeSettings,
   applyThemeToDocument,
 } from './utils/theme';
-import {
-  triggerInstallSuccessConfetti,
-  triggerAscendingStarlight,
-} from './utils/confetti';
 
-const THEME_CYCLE_ORDER: ThemePresetId[] = ['obsidian', 'midnight', 'graphite', 'light'];
+const DiscoverView = lazy(() =>
+  import('./views/DiscoverView').then((m) => ({ default: m.DiscoverView }))
+);
+const ModsManagerView = lazy(() =>
+  import('./views/ModsManagerView').then((m) => ({ default: m.ModsManagerView }))
+);
+const SettingsView = lazy(() =>
+  import('./views/SettingsView').then((m) => ({ default: m.SettingsView }))
+);
+const CreateInstanceModal = lazy(() =>
+  import('./components/CreateInstanceModal').then((m) => ({ default: m.CreateInstanceModal }))
+);
+const AccountModal = lazy(() =>
+  import('./components/AccountModal').then((m) => ({ default: m.AccountModal }))
+);
+const InstanceSettingsModal = lazy(() =>
+  import('./components/InstanceSettingsModal').then((m) => ({ default: m.InstanceSettingsModal }))
+);
+const GameLogsModal = lazy(() =>
+  import('./components/GameLogsModal').then((m) => ({ default: m.GameLogsModal }))
+);
+
+const THEME_CYCLE_ORDER: ThemePresetId[] = ['obsidian', 'cobalt', 'ember', 'crimson', 'teal'];
 
 export function App() {
   const [currentTab, setCurrentTab] = useState<MainTabId>('instances');
@@ -49,11 +66,18 @@ export function App() {
   const [instances, setInstances] = useState<Instance[]>([]);
   const [activeInstance, setActiveInstance] = useState<Instance | null>(null);
   const [manifest, setManifest] = useState<MojangManifest | null>(null);
+  const [linuxRenderMode, setLinuxRenderMode] = useState<'gpu_full' | 'dmabuf_balanced' | 'zero_vram'>('dmabuf_balanced');
 
   const [selectedInstanceForSettings, setSelectedInstanceForSettings] = useState<Instance | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isAccountOpen, setIsAccountOpen] = useState(false);
   const [isLogsOpen, setIsLogsOpen] = useState(false);
+  const [visitedModals, setVisitedModals] = useState({
+    create: false,
+    account: false,
+    settings: false,
+    logs: false,
+  });
   const [isLaunching, setIsLaunching] = useState(false);
   const [confirmModal, setConfirmModal] = useState<{
     isOpen: boolean;
@@ -72,7 +96,6 @@ export function App() {
 
   const [menuContext, setMenuContext] = useState<'instance' | 'group' | 'empty'>('instance');
   const [menuGroup, setMenuGroup] = useState<string | null>(null);
-  const [discordEnabled, setDiscordEnabled] = useState(true);
   const [settingsTab, setSettingsTab] = useState<'general' | 'iconos' | 'java' | 'display'>('general');
   const [contextMenu, setContextMenu] = useState<ContextMenuState>({
     isOpen: false,
@@ -95,7 +118,6 @@ export function App() {
   const [isDraggingContent, setIsDraggingContent] = useState(false);
   const [contentRefreshKey, setContentRefreshKey] = useState(0);
   const [isGroupPickerOpen, setIsGroupPickerOpen] = useState(false);
-  const [overlayBlur, setOverlayBlur] = useState(false);
   const [groupOptions, setGroupOptions] = useState<string[]>([]);
   const dragImportRef = useRef<((fileOrPath: File | string) => void) | null>(null);
   const dragContextRef = useRef({ currentTab, activeInstance });
@@ -106,8 +128,24 @@ export function App() {
   }, [currentTab, activeInstance]);
 
   useEffect(() => {
-    applyThemeToDocument(themeSettings);
-  }, [themeSettings]);
+    applyThemeToDocument(themeSettings, linuxRenderMode);
+  }, [themeSettings, linuxRenderMode]);
+
+  useEffect(() => {
+    const syncBlurState = () => {
+      const inactive = document.hidden || !document.hasFocus();
+      document.documentElement.dataset.windowBlurred = inactive ? 'true' : 'false';
+    };
+    syncBlurState();
+    window.addEventListener('blur', syncBlurState);
+    window.addEventListener('focus', syncBlurState);
+    document.addEventListener('visibilitychange', syncBlurState);
+    return () => {
+      window.removeEventListener('blur', syncBlurState);
+      window.removeEventListener('focus', syncBlurState);
+      document.removeEventListener('visibilitychange', syncBlurState);
+    };
+  }, []);
 
   useEffect(() => {
     loadInitialData();
@@ -314,7 +352,12 @@ export function App() {
   const handleUpdateThemeSettings = (next: ThemeSettings) => {
     setThemeSettings(next);
     saveThemeSettings(next);
+    applyThemeToDocument(next, linuxRenderMode);
   };
+
+  useEffect(() => {
+    applyThemeToDocument(themeSettings, linuxRenderMode);
+  }, []);
 
   const handleCycleTheme = () => {
     const idx = THEME_CYCLE_ORDER.indexOf(themeSettings.preset);
@@ -352,6 +395,7 @@ export function App() {
 
   const loadInitialData = async () => {
     try {
+      api.getLinuxRenderMode().then((mode) => setLinuxRenderMode(mode)).catch(() => {});
       const accs = await api.getAccounts();
       setAccounts(accs);
       const activeAcc = accs.find((a) => a.is_active) || accs[0] || null;
@@ -362,21 +406,109 @@ export function App() {
       if (insts.length > 0) {
         setActiveInstance(insts[0]);
       }
-
-      const man = await api.getMojangManifest();
-      setManifest(man);
     } catch (e: any) {
       addToast('error', 'Error al cargar datos', e.toString());
     }
   };
 
+  useEffect(() => {
+    setVisitedModals((prev) => {
+      const nextCreate = prev.create || isCreateOpen;
+      const nextAccount = prev.account || isAccountOpen;
+      const nextSettings = prev.settings || Boolean(selectedInstanceForSettings);
+      const nextLogs = prev.logs || isLogsOpen;
+      if (
+        nextCreate === prev.create &&
+        nextAccount === prev.account &&
+        nextSettings === prev.settings &&
+        nextLogs === prev.logs
+      ) {
+        return prev;
+      }
+      return {
+        create: nextCreate,
+        account: nextAccount,
+        settings: nextSettings,
+        logs: nextLogs,
+      };
+    });
+  }, [isCreateOpen, isAccountOpen, selectedInstanceForSettings, isLogsOpen]);
+
+  // Desmonta modales cerrados tras completar la animación de salida para liberar estado/listas en WebKit
+  useEffect(() => {
+    const hasPendingUnmount =
+      (visitedModals.create && !isCreateOpen) ||
+      (visitedModals.account && !isAccountOpen) ||
+      (visitedModals.settings && !selectedInstanceForSettings) ||
+      (visitedModals.logs && !isLogsOpen && liveActivity.mode !== 'playing');
+
+    if (!hasPendingUnmount) return;
+
+    const timer = window.setTimeout(() => {
+      setVisitedModals((prev) => ({
+        create: prev.create && isCreateOpen,
+        account: prev.account && isAccountOpen,
+        settings: prev.settings && Boolean(selectedInstanceForSettings),
+        logs: prev.logs && (isLogsOpen || liveActivity.mode === 'playing'),
+      }));
+    }, 240);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    visitedModals.create,
+    visitedModals.account,
+    visitedModals.settings,
+    visitedModals.logs,
+    isCreateOpen,
+    isAccountOpen,
+    selectedInstanceForSettings,
+    isLogsOpen,
+    liveActivity.mode,
+  ]);
+
+  useEffect(() => {
+    if (manifest || (!isCreateOpen && currentTab !== 'discover')) return;
+    let cancelled = false;
+    api
+      .getMojangManifest()
+      .then((man) => {
+        if (!cancelled) setManifest(man);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [manifest, isCreateOpen, currentTab]);
+
+  const syncUpdatedInstanceState = (
+    target: Instance,
+    updatedList: Instance[] | undefined
+  ): Instance => {
+    if (!Array.isArray(updatedList) || updatedList.length === 0) {
+      setInstances((prev) => prev.map((i) => (i.id === target.id ? target : i)));
+      if (activeInstance?.id === target.id) setActiveInstance(target);
+      if (selectedInstanceForSettings?.id === target.id) setSelectedInstanceForSettings(target);
+      return target;
+    }
+    const synced =
+      updatedList.find((i) => i.id === target.id) ||
+      updatedList.find(
+        (i) =>
+          i.name === target.name &&
+          i.mc_version === target.mc_version &&
+          i.loader === target.loader
+      ) ||
+      target;
+    setInstances(updatedList);
+    if (activeInstance?.id === target.id) setActiveInstance(synced);
+    if (selectedInstanceForSettings?.id === target.id) setSelectedInstanceForSettings(synced);
+    return synced;
+  };
+
   const handleUpdateInstance = async (inst: Instance) => {
     try {
-      await api.updateInstance(inst);
-      setInstances((prev) => prev.map((i) => (i.id === inst.id ? inst : i)));
-      if (activeInstance?.id === inst.id) {
-        setActiveInstance(inst);
-      }
+      const updatedList = await api.updateInstance(inst);
+      syncUpdatedInstanceState(inst, updatedList);
     } catch (e: any) {
       addToast('error', 'Error al actualizar', e.toString());
     }
@@ -390,9 +522,7 @@ export function App() {
       }
       setInstances((prev) => [newInst, ...prev]);
       setActiveInstance(newInst);
-      if (themeSettings.launchBurstEnabled) {
-        triggerInstallSuccessConfetti();
-      }
+      triggerMinecraftBurst('install');
       addToast(
         'success',
         'Estancia Creada',
@@ -404,9 +534,8 @@ export function App() {
   };
 
   const persistInstance = async (updated: Instance) => {
-    await api.updateInstance(updated);
-    setInstances((prev) => prev.map((i) => (i.id === updated.id ? updated : i)));
-    if (activeInstance?.id === updated.id) setActiveInstance(updated);
+    const updatedList = await api.updateInstance(updated);
+    syncUpdatedInstanceState(updated, updatedList);
   };
 
   const toggleFavoriteFor = async (target: Instance) => {
@@ -436,17 +565,11 @@ export function App() {
     } catch {
       setGroupOptions([]);
     }
-    // El blur se compone un frame antes de pintar el modal: si ambos cambian en
-    // el mismo frame, WebKitGTK muestra un frame viejo (el "fantasma").
-    setOverlayBlur(true);
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => setIsGroupPickerOpen(true));
-    });
+    setIsGroupPickerOpen(true);
   };
 
   const closeGroupPicker = () => {
     setIsGroupPickerOpen(false);
-    requestAnimationFrame(() => setOverlayBlur(false));
   };
 
   const applyGroup = async (group: string | null) => {
@@ -528,10 +651,8 @@ export function App() {
 
       setInstances((prev) => [inst, ...prev.filter((i) => i.id !== inst.id)]);
       setActiveInstance(inst);
+      triggerMinecraftBurst('install');
 
-      if (themeSettings.launchBurstEnabled) {
-        triggerInstallSuccessConfetti();
-      }
       addToast(
         'success',
         'Modpack Importado con Éxito',
@@ -568,9 +689,6 @@ export function App() {
       if (counts.resourcepacks > 0) summary.push(`${counts.resourcepacks} textura(s)`);
       if (counts.shaderpacks > 0) summary.push(`${counts.shaderpacks} shader(s)`);
 
-      if (themeSettings.launchBurstEnabled) {
-        triggerInstallSuccessConfetti();
-      }
       addToast(
         'success',
         'Contenido importado con éxito',
@@ -736,6 +854,30 @@ export function App() {
     }
   };
 
+  const handleRefreshAccountSession = async (accountId: string) => {
+    try {
+      const updated = await api.refreshAccountSession(accountId);
+      setAccounts(updated);
+      const nextActive = updated.find((a) => a.is_active) || updated.find((a) => a.id === accountId) || null;
+      if (nextActive && activeAccount?.id === nextActive.id) {
+        setActiveAccount(nextActive);
+      } else if (!activeAccount && nextActive) {
+        setActiveAccount(nextActive);
+      }
+      const targetAcc = updated.find((a) => a.id === accountId);
+      addToast(
+        'success',
+        'Sesión actualizada',
+        targetAcc
+          ? `Token renovado correctamente para ${targetAcc.username}.`
+          : 'Sesión renovada correctamente.'
+      );
+    } catch (e: any) {
+      addToast('error', 'No se pudo recargar la sesión', e.toString());
+      throw e;
+    }
+  };
+
   const handleUpdateSkin = async (
     accountId: string,
     skinUrl: string | null,
@@ -786,6 +928,9 @@ export function App() {
       downloadTimerRef.current = null;
     }
     setMascotMood('idle');
+      if (themeSettings.launchBurstEnabled) {
+        triggerMinecraftBurst('install');
+      }
     setLiveActivity((prev) =>
       prev.mode === 'downloading' ? { ...prev, progress: 100 } : prev
     );
@@ -830,13 +975,75 @@ export function App() {
         elapsedSeconds: 0,
       });
 
+      if (themeSettings.launchBurstEnabled) {
+        triggerMinecraftBurst('launch');
+      }
+
       addToast('success', 'Minecraft en Ejecución', `La isla superior muestra ahora el estado en vivo.`);
     } catch (e: any) {
-      setGameLogs((prev) => [...prev, `[ERROR] Fallo de inicio: ${e.toString()}`]);
-      addToast('error', 'Fallo al iniciar juego', e.toString());
+      const msg = e.toString();
+      if (msg.startsWith('JAVA_REQUIRED:') && target.loader.toLowerCase() === 'horizon') {
+        const promptText = msg.split(':').slice(2).join(':');
+        setConfirmModal({
+          isOpen: true,
+          title: 'Java requerido para Horizon',
+          description: promptText,
+          confirmLabel: 'Instalar Java y lanzar',
+          variant: 'warning',
+          onConfirm: async () => {
+            setConfirmModal(null);
+            try {
+              setIsLaunching(true);
+              await api.prepareHorizonRuntime(true, false);
+              await handleLaunch(target);
+            } catch (err: any) {
+              addToast('error', 'Error preparando Horizon', String(err));
+            } finally {
+              setIsLaunching(false);
+            }
+          },
+        });
+      } else {
+        setGameLogs((prev) => [...prev, `[ERROR] Fallo de inicio: ${msg}`]);
+        addToast('error', 'Fallo al iniciar juego', msg);
+      }
     } finally {
       setIsLaunching(false);
       setTimeout(() => setMascotMood('idle'), 1800);
+    }
+  };
+
+  const handleApplyCrashAction = async (diag: CrashDiagnosis) => {
+    if (!activeInstance) return;
+    if (diag.action_kind === 'open_mods') {
+      setIsLogsOpen(false);
+      setCurrentTab('mods');
+      setIsIslandExpanded(true);
+      return;
+    }
+    if (diag.action_kind === 'switch_java' && diag.action_payload) {
+      await persistInstance({ ...activeInstance, java_path: diag.action_payload });
+      addToast('success', 'Java actualizado', `Asignado: ${diag.action_payload}`);
+      return;
+    }
+    if (diag.action_kind === 'install_java' && diag.action_payload) {
+      const major = Number(diag.action_payload);
+      if (!Number.isFinite(major)) return;
+      addToast('info', `Descargando Java ${major}`, 'Instalando runtime Eclipse Temurin...');
+      const info = await api.downloadJavaRuntime('temurin', major);
+      await persistInstance({ ...activeInstance, java_path: info.path });
+      addToast('success', `Java ${major} instalado`, `Configurado en ${activeInstance.name}.`);
+      return;
+    }
+    if (diag.action_kind === 'bump_ram_capped' && diag.action_payload) {
+      const targetMb = Number(diag.action_payload);
+      if (!Number.isFinite(targetMb)) return;
+      await persistInstance({
+        ...activeInstance,
+        memory_max_mb: targetMb,
+        memory_min_mb: Math.min(activeInstance.memory_min_mb || 2048, targetMb),
+      });
+      addToast('success', 'Memoria RAM ajustada', `Nuevo límite asignado: ${targetMb} MB.`);
     }
   };
 
@@ -853,20 +1060,6 @@ export function App() {
     addToast('info', 'Juego Detenido', 'Se cerró la sesión de Minecraft correctamente.');
   };
 
-  // El velo solo aplica a modales: la isla expandida es contenido legible.
-  useEffect(() => {
-    api
-      .getConfig()
-      .then((cfg) => setDiscordEnabled(Boolean(cfg.enable_discord_rpc)))
-      .catch(() => {});
-
-    const onDiscord = (event: Event) => {
-      setDiscordEnabled(Boolean((event as CustomEvent<boolean>).detail));
-    };
-    window.addEventListener('ghostty:discord-changed', onDiscord);
-    return () => window.removeEventListener('ghostty:discord-changed', onDiscord);
-  }, []);
-
   useEffect(() => {
     if (!activeInstance) return;
     api
@@ -874,36 +1067,43 @@ export function App() {
       .catch(() => {});
   }, [activeInstance?.id]);
 
-  const modalOpen =
-    isCreateOpen ||
-    isAccountOpen ||
-    isLogsOpen ||
-    !!selectedInstanceForSettings ||
-    isDraggingPack ||
-    isDraggingContent ||
-    overlayBlur ||
-    !!confirmModal?.isOpen;
-
   return (
-    <div
-      onContextMenu={handleGlobalContextMenu}
-      className="relative flex flex-col h-screen w-screen overflow-hidden text-ghost-100 font-sans select-none"
-    >
-      <input
-        ref={globalImportInputRef}
-        type="file"
-        accept=".mrpack,.zip"
-        className="hidden"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) {
-            handleImportModpack(file);
-            e.target.value = '';
+    <MotionProvider preference={themeSettings.motionMode}>
+      <div
+        onContextMenu={handleGlobalContextMenu}
+        className="relative flex flex-col h-screen w-screen overflow-hidden text-ghost-100 font-sans select-none"
+      >
+        <MinecraftParticlesCanvas
+          enabled={themeSettings.particlesEnabled}
+          idleEnabled={themeSettings.particlesIdleEnabled}
+          pack={themeSettings.particlePack}
+          density={themeSettings.particleDensity}
+          launchBurstEnabled={themeSettings.launchBurstEnabled}
+          isGameRunning={liveActivity.mode === 'playing'}
+          renderMode={linuxRenderMode}
+          paused={
+            Boolean(isIslandExpanded && currentTab !== 'instances') ||
+            isCreateOpen ||
+            isAccountOpen ||
+            isLogsOpen ||
+            Boolean(selectedInstanceForSettings) ||
+            Boolean(confirmModal?.isOpen) ||
+            isGroupPickerOpen
           }
-        }}
-      />
-
-      <ParticleBackground ambientEnabled={themeSettings.particlesEnabled} />
+        />
+        <input
+          ref={globalImportInputRef}
+          type="file"
+          accept=".mrpack,.zip"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) {
+              handleImportModpack(file);
+              e.target.value = '';
+            }
+          }}
+        />
 
       <ContextMenu
         menu={contextMenu}
@@ -954,6 +1154,8 @@ export function App() {
         onTabChange={(tab) => setCurrentTab(tab)}
         activeInstance={activeInstance}
         activeAccount={activeAccount}
+        accounts={accounts}
+        onSelectAccount={handleSetActiveAccount}
         onOpenAccounts={() => setIsAccountOpen(true)}
         onOpenCreateInstance={() => setIsCreateOpen(true)}
         isIslandExpanded={isIslandExpanded}
@@ -964,18 +1166,12 @@ export function App() {
         mascotMood={mascotMood}
         onTriggerMascotReaction={() => {
           pulseMascot('celebrating', 1800);
-          triggerAscendingStarlight('grand');
         }}
       />
 
-      <main
-        className="flex-1 flex overflow-hidden relative z-10"
-        style={{
-          contain: isDraggingPack || isDraggingContent || overlayBlur ? 'paint' : undefined,
-        }}
-      >
+      <main className="flex-1 flex overflow-hidden relative z-10">
         <div
-          className={`scene-layer flex-1 flex overflow-hidden ${modalOpen || (isIslandExpanded && currentTab !== 'instances') ? 'is-blurred' : ''} ${
+          className={`flex-1 flex overflow-hidden ${
             isIslandExpanded && currentTab !== 'instances' ? 'pointer-events-none' : ''
           }`}
         >
@@ -1018,8 +1214,17 @@ export function App() {
             onAssignGroup={assignGroupFor}
             playingInstanceId={liveActivity.mode === 'playing' ? activeInstance?.id ?? null : null}
             isLaunching={isLaunching}
-            launchBurstEnabled={themeSettings.launchBurstEnabled}
             ambientArtworkEnabled={themeSettings.ambientArtworkEnabled}
+            renderMode={linuxRenderMode}
+            isOverlayOpen={
+              Boolean(isIslandExpanded && currentTab !== 'instances') ||
+              isCreateOpen ||
+              isAccountOpen ||
+              isLogsOpen ||
+              Boolean(selectedInstanceForSettings) ||
+              Boolean(confirmModal?.isOpen) ||
+              isGroupPickerOpen
+            }
           />
         </div>
 
@@ -1031,59 +1236,87 @@ export function App() {
                   setIsIslandExpanded(false);
                   setCurrentTab('instances');
                 }}
-                className="absolute inset-0 pointer-events-auto island-backdrop"
+                className="absolute inset-0 pointer-events-auto overlay-scrim"
               />
 
               <div className="absolute inset-0 flex items-start justify-center pt-2 pb-4 px-4 pointer-events-none">
                 <motion.div
-                  initial={{ opacity: 0, y: -6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-                  className="pointer-events-auto relative w-full max-w-[58.75rem] h-full max-h-[82vh] glass-panel-strong island-panel overflow-hidden flex flex-col z-10"
+                  initial={{ opacity: 0, y: -8, scale: 0.985 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.985 }}
+                  transition={getOverlayTransition(themeSettings.motionMode === 'minimal')}
+                  style={{ contain: 'layout style' }}
+                  className="pointer-events-auto relative w-full max-w-[60rem] h-full max-h-[84vh] workbench-panel overflow-hidden flex flex-col z-10"
                 >
-                  <div className="w-full h-full flex flex-col overflow-hidden relative">
-                    {currentTab === 'discover' && (
-                      <DiscoverView
-                        activeInstance={activeInstance}
-                        manifest={manifest}
-                        onShowToast={addToast}
-                        onStartDownloadActivity={startDownloadActivity}
-                        onEndDownloadActivity={endDownloadActivity}
-                        onModpackInstalled={(inst) => {
-                          setInstances((prev) => [inst, ...prev.filter((i) => i.id !== inst.id)]);
-                          setActiveInstance(inst);
-                          setCurrentTab('instances');
-                          setIsIslandExpanded(false);
-                        }}
-                      />
-                    )}
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.div
+                      key={currentTab}
+                      initial={
+                        themeSettings.motionMode === 'minimal'
+                          ? { opacity: 0 }
+                          : { opacity: 0, y: 10, scale: 0.994 }
+                      }
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={
+                        themeSettings.motionMode === 'minimal'
+                          ? { opacity: 0 }
+                          : { opacity: 0, y: -8, scale: 0.994 }
+                      }
+                      transition={{
+                        duration: themeSettings.motionMode === 'minimal' ? 0.08 : 0.2,
+                        ease: WORKBENCH_EASE,
+                      }}
+                      className="w-full h-full flex flex-col overflow-hidden relative"
+                    >
+                      {currentTab === 'discover' && (
+                        <Suspense fallback={null}>
+                          <DiscoverView
+                            activeInstance={activeInstance}
+                            manifest={manifest}
+                            onShowToast={addToast}
+                            onStartDownloadActivity={startDownloadActivity}
+                            onEndDownloadActivity={endDownloadActivity}
+                            onModpackInstalled={(inst) => {
+                              setInstances((prev) => [inst, ...prev.filter((i) => i.id !== inst.id)]);
+                              setActiveInstance(inst);
+                              setCurrentTab('instances');
+                              setIsIslandExpanded(false);
+                            }}
+                          />
+                        </Suspense>
+                      )}
 
-                    {currentTab === 'mods' && (
-                      <ModsManagerView
-                        activeInstance={activeInstance}
-                        refreshKey={contentRefreshKey}
-                        onShowToast={addToast}
-                        onGoDiscover={() => setCurrentTab('discover')}
-                        onImportFiles={(paths) =>
-                          activeInstance ? handleImportContent(activeInstance.id, paths) : Promise.resolve()
-                        }
-                      />
-                    )}
+                      {currentTab === 'mods' && (
+                        <Suspense fallback={null}>
+                          <ModsManagerView
+                            activeInstance={activeInstance}
+                            refreshKey={contentRefreshKey}
+                            onShowToast={addToast}
+                            onGoDiscover={() => setCurrentTab('discover')}
+                            onImportFiles={(paths) =>
+                              activeInstance ? handleImportContent(activeInstance.id, paths) : Promise.resolve()
+                            }
+                          />
+                        </Suspense>
+                      )}
 
-                    {currentTab === 'settings' && (
-                      <SettingsView
-                        activeInstance={activeInstance}
-                        onUpdateInstance={handleUpdateInstance}
-                        onShowToast={addToast}
-                        themeSettings={themeSettings}
-                        onUpdateThemeSettings={handleUpdateThemeSettings}
-                        onClose={() => {
-                          setIsIslandExpanded(false);
-                          setCurrentTab('instances');
-                        }}
-                      />
-                    )}
-                  </div>
+                      {currentTab === 'settings' && (
+                        <Suspense fallback={null}>
+                          <SettingsView
+                            activeInstance={activeInstance}
+                            onUpdateInstance={handleUpdateInstance}
+                            onShowToast={addToast}
+                            themeSettings={themeSettings}
+                            onUpdateThemeSettings={handleUpdateThemeSettings}
+                            onClose={() => {
+                              setIsIslandExpanded(false);
+                              setCurrentTab('instances');
+                            }}
+                          />
+                        </Suspense>
+                      )}
+                    </motion.div>
+                  </AnimatePresence>
                 </motion.div>
               </div>
             </div>
@@ -1092,12 +1325,12 @@ export function App() {
       </main>
 
       {isDraggingPack && (
-        <div className="glass-overlay flex items-center justify-center">
-          <div className="glass-modal glass-panel-strong px-10 py-8 text-center max-w-sm mx-6">
-            <div className="w-14 h-14 mx-auto rounded-full accent-pill-tint flex items-center justify-center mb-3">
-              <PackageOpen className="w-7 h-7 accent-text" />
+        <div className="fixed inset-0 z-[90] overlay-scrim flex items-center justify-center p-4">
+          <div className="workbench-panel px-10 py-8 text-center max-w-sm mx-6">
+            <div className="w-12 h-12 mx-auto rounded-control bg-[var(--accent-soft)] border border-[var(--accent-border)] flex items-center justify-center mb-3">
+              <PackageOpen className="w-6 h-6 text-[var(--accent)]" />
             </div>
-            <h2 className="heading-display text-xl font-bold text-ghost-50">
+            <h2 className="heading-display text-lg font-bold text-ghost-50">
               Suelta el modpack
             </h2>
             <p className="text-xs text-ghost-400 mt-1">
@@ -1108,12 +1341,12 @@ export function App() {
       )}
 
       {isDraggingContent && (
-        <div className="glass-overlay flex items-center justify-center">
-          <div className="glass-modal glass-panel-strong px-10 py-8 text-center max-w-sm mx-6">
-            <div className="w-14 h-14 mx-auto rounded-full accent-pill-tint flex items-center justify-center mb-3">
-              <FolderInput className="w-7 h-7 accent-text" />
+        <div className="fixed inset-0 z-[90] overlay-scrim flex items-center justify-center p-4">
+          <div className="workbench-panel px-10 py-8 text-center max-w-sm mx-6">
+            <div className="w-12 h-12 mx-auto rounded-control bg-[var(--accent-soft)] border border-[var(--accent-border)] flex items-center justify-center mb-3">
+              <FolderInput className="w-6 h-6 text-[var(--accent)]" />
             </div>
-            <h2 className="heading-display text-xl font-bold text-ghost-50">
+            <h2 className="heading-display text-lg font-bold text-ghost-50">
               Añadir a {activeInstance?.name || 'la instancia'}
             </h2>
             <p className="text-xs text-ghost-400 mt-1">
@@ -1123,18 +1356,17 @@ export function App() {
         </div>
       )}
 
-
-      {isGroupPickerOpen && (
-        <div
-          className="glass-overlay flex items-center justify-center"
-          onClick={closeGroupPicker}
-        >
-          <div
-            className="glass-modal glass-panel-strong w-[380px] max-w-[92vw] p-5"
-            onClick={(e) => e.stopPropagation()}
+      <AnimatePresence>
+        {isGroupPickerOpen && (
+          <OverlayLayer
+            onClose={closeGroupPicker}
+            tier="modal"
+            maxWidthClass="max-w-sm"
+            ariaLabel="Mover a grupo"
+            className="p-5"
           >
-            <h3 className="heading-display text-lg font-bold text-ghost-50">Mover a grupo</h3>
-            <p className="text-[11px] text-ghost-400 mb-3 truncate">
+            <h3 className="heading-display text-base font-bold text-ghost-50">Mover a grupo</h3>
+            <p className="text-xs text-ghost-400 mb-3 truncate">
               {activeInstance?.name}
             </p>
 
@@ -1143,7 +1375,9 @@ export function App() {
                 type="button"
                 onClick={() => applyGroup(null)}
                 className={`w-full text-left px-3 py-2 rounded-control text-xs ${
-                  !activeInstance?.group ? 'accent-pill-tint font-semibold' : 'glass-control text-ghost-200'
+                  !activeInstance?.group
+                    ? 'bg-[var(--accent-soft)] border border-[var(--accent-border)] font-semibold text-ghost-50'
+                    : 'workbench-control text-ghost-200'
                 }`}
               >
                 Sin grupo
@@ -1156,8 +1390,8 @@ export function App() {
                   onClick={() => applyGroup(g)}
                   className={`w-full text-left px-3 py-2 rounded-control text-xs ${
                     activeInstance?.group === g
-                      ? 'accent-pill-tint font-semibold'
-                      : 'glass-control text-ghost-200'
+                      ? 'bg-[var(--accent-soft)] border border-[var(--accent-border)] font-semibold text-ghost-50'
+                      : 'workbench-control text-ghost-200'
                   }`}
                 >
                   {g}
@@ -1165,7 +1399,7 @@ export function App() {
               ))}
 
               {groupOptions.length === 0 && (
-                <p className="text-[11px] text-ghost-400 pt-2">
+                <p className="text-xs text-ghost-400 pt-2">
                   No hay grupos todavía. Crea uno con “Grupo” en la barra de arriba.
                 </p>
               )}
@@ -1175,67 +1409,87 @@ export function App() {
               <button
                 type="button"
                 onClick={closeGroupPicker}
-                className="btn-tactile px-4 py-2 rounded-control glass-control text-xs"
+                className="px-4 py-2 btn-ghost text-xs font-medium"
               >
                 Cancelar
               </button>
             </div>
-          </div>
-        </div>
-      )}
-
+          </OverlayLayer>
+        )}
+      </AnimatePresence>
 
       <StatusFooterDock
         activeInstance={activeInstance}
         activeAccount={activeAccount}
-        instancesCount={instances.length}
-        onOpenInstanceSettings={(inst) => setSelectedInstanceForSettings(inst)}
-        onOpenInstanceFolder={handleOpenInstanceFolder}
-        onOpenAccounts={() => setIsAccountOpen(true)}
-        onOpenLogs={() => setIsLogsOpen(true)}
-        discordEnabled={discordEnabled}
-      />
-
-      <CreateInstanceModal
-        isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
-        onCreate={handleCreateInstance}
-        manifest={manifest}
-      />
-
-      <InstanceSettingsModal
-        isOpen={!!selectedInstanceForSettings}
-        instance={selectedInstanceForSettings}
-        onClose={() => setSelectedInstanceForSettings(null)}
-        onUpdate={handleUpdateInstance}
-        onShowToast={addToast}
-        initialTab={settingsTab}
-      />
-
-      <AccountModal
-        isOpen={isAccountOpen}
-        onClose={() => setIsAccountOpen(false)}
-        accounts={accounts}
-        onAddAccount={handleAddAccount}
-        onLoginElyBy={handleLoginElyBy}
-        onLoginMicrosoft={handleLoginMicrosoft}
-        onAccountAuthenticated={(acc) =>
-          syncAccountIntoState(acc, 'Cuenta Microsoft Premium Conectada')
+        isGameRunning={liveActivity.mode === 'playing'}
+        onOpenAccountModal={() => setIsAccountOpen(true)}
+        onRefreshSession={
+          activeAccount && activeAccount.account_type !== 'Offline'
+            ? () => handleRefreshAccountSession(activeAccount.id)
+            : undefined
         }
-        onSetActive={handleSetActiveAccount}
-        onDeleteAccount={handleDeleteAccount}
-        onUpdateSkin={handleUpdateSkin}
+        onOpenLogs={() => setIsLogsOpen(true)}
       />
 
-      <GameLogsModal
-        isOpen={isLogsOpen}
-        instanceName={activeInstance?.name || 'Minecraft'}
-        logs={gameLogs}
-        isRunning={liveActivity.mode === 'playing'}
-        onClose={() => setIsLogsOpen(false)}
-        onClearLogs={() => setGameLogs([])}
-        onStopGame={handleStopGame}
-      />
+      <Suspense fallback={null}>
+        {visitedModals.create && (
+          <CreateInstanceModal
+            isOpen={isCreateOpen}
+            onClose={() => setIsCreateOpen(false)}
+            onCreate={handleCreateInstance}
+            manifest={manifest}
+          />
+        )}
+
+        {visitedModals.settings && (
+          <ModalErrorBoundary
+            fallbackTitle="Error en Ajustes de Estancia"
+            onReset={() => setSelectedInstanceForSettings(null)}
+          >
+            <InstanceSettingsModal
+              isOpen={!!selectedInstanceForSettings}
+              instance={selectedInstanceForSettings}
+              onClose={() => setSelectedInstanceForSettings(null)}
+              onUpdate={handleUpdateInstance}
+              onShowToast={addToast}
+              initialTab={settingsTab}
+            />
+          </ModalErrorBoundary>
+        )}
+
+        {visitedModals.account && (
+          <AccountModal
+            isOpen={isAccountOpen}
+            onClose={() => setIsAccountOpen(false)}
+            accounts={accounts}
+            onAddAccount={handleAddAccount}
+            onLoginElyBy={handleLoginElyBy}
+            onLoginMicrosoft={handleLoginMicrosoft}
+            onAccountAuthenticated={(acc) =>
+              syncAccountIntoState(acc, 'Cuenta Microsoft Premium Conectada')
+            }
+            onSetActive={handleSetActiveAccount}
+            onRefreshSession={handleRefreshAccountSession}
+            onDeleteAccount={handleDeleteAccount}
+            onUpdateSkin={handleUpdateSkin}
+          />
+        )}
+
+        {visitedModals.logs && (
+          <GameLogsModal
+            isOpen={isLogsOpen}
+            instanceId={activeInstance?.id}
+            instanceName={activeInstance?.name || 'Minecraft'}
+            instanceLoader={activeInstance?.loader}
+            logs={gameLogs}
+            isRunning={liveActivity.mode === 'playing'}
+            onClose={() => setIsLogsOpen(false)}
+            onClearLogs={() => setGameLogs([])}
+            onStopGame={handleStopGame}
+            onApplyCrashAction={handleApplyCrashAction}
+          />
+        )}
+      </Suspense>
 
       <ConfirmModal
         isOpen={Boolean(confirmModal?.isOpen)}
@@ -1248,7 +1502,8 @@ export function App() {
         onConfirm={(val) => confirmModal?.onConfirm(val)}
         onClose={() => setConfirmModal(null)}
       />
-    </div>
+      </div>
+    </MotionProvider>
   );
 }
 export default App;

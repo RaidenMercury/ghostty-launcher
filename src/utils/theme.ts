@@ -1,210 +1,249 @@
-export type ThemePresetId = 'obsidian' | 'midnight' | 'graphite' | 'light';
-export type UiScaleSetting = 'auto' | 0.75 | 0.85 | 1 | 1.15;
+import type { MotionPreference } from '../motion/MotionEngine';
+
+export type ThemePresetId = 'obsidian' | 'cobalt' | 'ember' | 'crimson' | 'teal';
+export type UiFontId = 'sans' | 'minecraft' | 'silkscreen' | 'system' | 'custom';
+export type BackdropMode = 'auto' | 'translucent' | 'blur';
+export type EffectiveBackdropMode = 'translucent' | 'blur';
+export type ParticlePackId = 'cherry' | 'crit' | 'potion' | 'enchant' | 'items' | 'all';
+export type ParticleDensity = 'subtle' | 'normal' | 'vivid';
 
 export interface ThemeSettings {
   preset: ThemePresetId;
-  accentHex: string;
-  particlesEnabled: boolean;
-  launchBurstEnabled: boolean;
+  accentColor: string;
+  uiFont: UiFontId;
+  customFontFamily: string;
+  backdropMode: BackdropMode;
+  motionMode: MotionPreference;
   ambientArtworkEnabled: boolean;
-  uiScale?: UiScaleSetting;
+  particlesEnabled: boolean;
+  particlesIdleEnabled: boolean;
+  particlePack: ParticlePackId;
+  particleDensity: ParticleDensity;
+  launchBurstEnabled: boolean;
+  uiScale: number;
 }
 
-export interface ThemePresetMeta {
-  id: ThemePresetId;
-  name: string;
-  description: string;
-  previewBg: string;
-  previewGlass: string;
-  vars: Record<string, string>;
-}
+const STORAGE_KEY = 'ghostty_theme_settings';
 
 export const ACCENT_SWATCHES = [
-  { id: 'amethyst', label: 'Amatista', hex: '#a855f7' },
-  { id: 'violet', label: 'Violeta Real', hex: '#8b5cf6' },
-  { id: 'orchid', label: 'Orquídea', hex: '#d946ef' },
-  { id: 'ghostty', label: 'Cian Ghostty', hex: '#38bdf8' },
   { id: 'emerald', label: 'Esmeralda', hex: '#10b981' },
-  { id: 'crimson', label: 'Carmesí', hex: '#f43f5e' },
+  { id: 'cobalt', label: 'Cobalto', hex: '#3b82f6' },
   { id: 'amber', label: 'Ámbar', hex: '#f59e0b' },
+  { id: 'crimson', label: 'Carmesí', hex: '#ef4444' },
+  { id: 'teal', label: 'Turquesa', hex: '#14b8a6' },
+  { id: 'zinc', label: 'Grafito', hex: '#e4e4e7' },
+] as const;
+
+export const UI_FONT_OPTIONS: Array<{
+  id: UiFontId;
+  label: string;
+  description: string;
+  stack: string;
+}> = [
+  {
+    id: 'sans',
+    label: 'Inter Workbench (Por defecto)',
+    description: 'Legibilidad precisa y densa para gestión de mods e instancias',
+    stack: '"Inter", system-ui, -apple-system, sans-serif',
+  },
+  {
+    id: 'minecraft',
+    label: 'Minecraft Original (OFL)',
+    description: 'Fuente fiel pixel-por-pixel al estilo clásico de Minecraft Java (IdreesInc OFL-1.1)',
+    stack: '"Minecraft", "Silkscreen", "Inter", system-ui, sans-serif',
+  },
+  {
+    id: 'silkscreen',
+    label: 'Arcade Crisp (Silkscreen OFL)',
+    description: 'Bloque pixel clásico de alta nitidez para estética retro',
+    stack: '"Silkscreen", "Minecraft", "Inter", sans-serif',
+  },
+  {
+    id: 'system',
+    label: 'Sistema operativo',
+    description: 'Fuente nativa del escritorio (Segoe UI / San Francisco / Noto Sans)',
+    stack: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+  },
+  {
+    id: 'custom',
+    label: 'Personalizada',
+    description: 'Usa cualquier familia tipográfica instalada en tu sistema',
+    stack: '"Inter", system-ui, sans-serif',
+  },
 ];
 
-export const THEME_PRESETS: Record<ThemePresetId, ThemePresetMeta> = {
+export interface ThemePreset {
+  id: ThemePresetId;
+  label: string;
+  accent: string;
+  bgVoid: string;
+  bgSurface: string;
+  bgCard: string;
+  bgElevated: string;
+}
+
+export const THEME_PRESETS: Record<ThemePresetId, ThemePreset> = {
   obsidian: {
     id: 'obsidian',
-    name: 'Obsidiana',
-    description: 'Vidrio ahumado profundo con matices de obsidiana volcánica',
-    previewBg: '#08060e',
-    previewGlass: 'rgba(20, 15, 34, 0.88)',
-    vars: {
-      '--bg-void': '#08060e',
-      '--bg-elevated': '#110d1d',
-      '--glass-surface': 'rgba(20, 15, 34, 0.88)',
-      '--glass-surface-strong': 'rgba(16, 12, 28, 0.96)',
-      '--glass-subtle': 'rgba(255, 255, 255, 0.045)',
-      '--glass-hover': 'rgba(255, 255, 255, 0.085)',
-      '--glass-border': 'rgba(255, 255, 255, 0.11)',
-      '--glass-highlight': 'rgba(255, 255, 255, 0.18)',
-      '--divider-color': 'rgba(255, 255, 255, 0.075)',
-      '--text-primary': '#f8fafc',
-      '--text-secondary': '#cbd5e1',
-      '--text-muted': '#8b849e',
-      '--select-bg': '#141022',
-      '--select-text': '#f8fafc',
-    },
+    label: 'Obsidian Emerald',
+    accent: '#10b981',
+    bgVoid: '#0c0e12',
+    bgSurface: '#12151b',
+    bgCard: '#171b23',
+    bgElevated: '#1d222c',
   },
-  midnight: {
-    id: 'midnight',
-    name: 'Medianoche',
-    description: 'Cristal abisal azul noche estilo visionOS espacial',
-    previewBg: '#050914',
-    previewGlass: 'rgba(13, 20, 38, 0.88)',
-    vars: {
-      '--bg-void': '#050914',
-      '--bg-elevated': '#0b1326',
-      '--glass-surface': 'rgba(13, 20, 38, 0.88)',
-      '--glass-surface-strong': 'rgba(10, 16, 32, 0.96)',
-      '--glass-subtle': 'rgba(255, 255, 255, 0.045)',
-      '--glass-hover': 'rgba(255, 255, 255, 0.085)',
-      '--glass-border': 'rgba(255, 255, 255, 0.11)',
-      '--glass-highlight': 'rgba(255, 255, 255, 0.19)',
-      '--divider-color': 'rgba(255, 255, 255, 0.075)',
-      '--text-primary': '#f8fafc',
-      '--text-secondary': '#cbd5e1',
-      '--text-muted': '#7e8ba3',
-      '--select-bg': '#0b1326',
-      '--select-text': '#f8fafc',
-    },
+  cobalt: {
+    id: 'cobalt',
+    label: 'Graphite Cobalt',
+    accent: '#3b82f6',
+    bgVoid: '#0b0f14',
+    bgSurface: '#11161f',
+    bgCard: '#161c28',
+    bgElevated: '#1d2534',
   },
-  graphite: {
-    id: 'graphite',
-    name: 'Grafito',
-    description: 'Carbón neutro de estudio sin dominante cromática',
-    previewBg: '#0a0b0e',
-    previewGlass: 'rgba(22, 23, 28, 0.88)',
-    vars: {
-      '--bg-void': '#0a0b0e',
-      '--bg-elevated': '#13151a',
-      '--glass-surface': 'rgba(22, 23, 28, 0.88)',
-      '--glass-surface-strong': 'rgba(17, 18, 23, 0.96)',
-      '--glass-subtle': 'rgba(255, 255, 255, 0.045)',
-      '--glass-hover': 'rgba(255, 255, 255, 0.08)',
-      '--glass-border': 'rgba(255, 255, 255, 0.10)',
-      '--glass-highlight': 'rgba(255, 255, 255, 0.16)',
-      '--divider-color': 'rgba(255, 255, 255, 0.075)',
-      '--text-primary': '#f8fafc',
-      '--text-secondary': '#d1d5db',
-      '--text-muted': '#888e99',
-      '--select-bg': '#15171d',
-      '--select-text': '#f8fafc',
-    },
+  ember: {
+    id: 'ember',
+    label: 'Charcoal Amber',
+    accent: '#f59e0b',
+    bgVoid: '#110f0d',
+    bgSurface: '#171411',
+    bgCard: '#1e1a16',
+    bgElevated: '#26211c',
   },
-  light: {
-    id: 'light',
-    name: 'Claro Esmerilado',
-    description: 'Cristal diurno luminoso con bordes especulares suaves',
-    previewBg: '#dfe4ee',
-    previewGlass: 'rgba(248, 250, 252, 0.92)',
-    vars: {
-      '--bg-void': '#dfe4ee',
-      '--bg-elevated': '#eef1f7',
-      '--glass-surface': 'rgba(248, 250, 252, 0.92)',
-      '--glass-surface-strong': 'rgba(252, 253, 255, 0.97)',
-      '--glass-subtle': 'rgba(15, 23, 42, 0.055)',
-      '--glass-hover': 'rgba(15, 23, 42, 0.09)',
-      '--glass-border': 'rgba(15, 23, 42, 0.13)',
-      '--glass-highlight': 'rgba(255, 255, 255, 0.95)',
-      '--divider-color': 'rgba(15, 23, 42, 0.10)',
-      '--text-primary': '#0f172a',
-      '--text-secondary': '#334155',
-      '--text-muted': '#64748b',
-      '--select-bg': '#ffffff',
-      '--select-text': '#0f172a',
-    },
+  crimson: {
+    id: 'crimson',
+    label: 'Smoked Crimson',
+    accent: '#ef4444',
+    bgVoid: '#110d0f',
+    bgSurface: '#181215',
+    bgCard: '#1f171b',
+    bgElevated: '#271e23',
+  },
+  teal: {
+    id: 'teal',
+    label: 'Abyssal Teal',
+    accent: '#14b8a6',
+    bgVoid: '#0a1011',
+    bgSurface: '#0f1719',
+    bgCard: '#141e21',
+    bgElevated: '#1a272b',
   },
 };
 
-const STORAGE_KEY = 'ghostty_theme_settings_v2';
-
-export const DEFAULT_THEME_SETTINGS: ThemeSettings = {
+export const DEFAULT_THEME: ThemeSettings = {
   preset: 'obsidian',
-  accentHex: '#a855f7',
-  particlesEnabled: true,
-  launchBurstEnabled: true,
+  accentColor: '#10b981',
+  uiFont: 'sans',
+  customFontFamily: '',
+  backdropMode: 'auto',
+  motionMode: 'fluid',
   ambientArtworkEnabled: true,
-  uiScale: 'auto',
+  particlesEnabled: true,
+  particlesIdleEnabled: true,
+  particlePack: 'cherry',
+  particleDensity: 'vivid',
+  launchBurstEnabled: true,
+  uiScale: 1,
 };
 
-export const UI_SCALE_OPTIONS: { id: UiScaleSetting; label: string; ratioText: string }[] = [
-  { id: 'auto', label: 'Auto', ratioText: 'Dinámico' },
-  { id: 0.75, label: '75%', ratioText: 'Ultra compacto (720p)' },
-  { id: 0.85, label: '85%', ratioText: 'Compacto' },
-  { id: 1, label: '100%', ratioText: 'Estándar' },
-  { id: 1.15, label: '115%', ratioText: 'Ampliado' },
-];
-
-export function calculateAutoUiScale(): number {
-  if (typeof window === 'undefined') return 1;
-  const w = window.innerWidth;
-  const h = window.innerHeight;
-  // Resolución base del launcher: 1100x720
-  const ratioW = w / 1100;
-  const ratioH = h / 720;
-  const minRatio = Math.min(ratioW, ratioH);
-
-  if (minRatio < 1) {
-    // Escala descendente suave acotada entre 75% y 100%
-    return Math.max(0.75, Math.round(minRatio * 100) / 100);
+export function resolveEffectiveBackdrop(
+  mode: BackdropMode,
+  linuxRenderMode?: 'gpu_full' | 'dmabuf_balanced' | 'zero_vram'
+): EffectiveBackdropMode {
+  const isLinux =
+    typeof navigator !== 'undefined' && /Linux/i.test(navigator.userAgent);
+  // En Linux con modos CPU/bajo VRAM, backdrop-filter: blur() fuerza Gaussian blur por CPU a <10 FPS.
+  if (isLinux && linuxRenderMode && linuxRenderMode !== 'gpu_full') {
+    return 'translucent';
   }
-  return 1;
-}
-
-export function resolveEffectiveUiScale(setting?: UiScaleSetting): number {
-  if (!setting || setting === 'auto') {
-    return calculateAutoUiScale();
+  if (mode === 'translucent' || mode === 'blur') return mode;
+  if (isLinux) {
+    // WebKitGTK en Linux fuerza raster CPU en varios compositores; translúcido evita tirones.
+    return 'translucent';
   }
-  return typeof setting === 'number' ? setting : 1;
-}
-
-let resizeListenerAttached = false;
-let currentScaleSetting: UiScaleSetting = 'auto';
-
-function ensureScaleResizeListener(): void {
-  if (typeof window === 'undefined' || resizeListenerAttached) return;
-  resizeListenerAttached = true;
-
-  let rAF = 0;
-  window.addEventListener('resize', () => {
-    cancelAnimationFrame(rAF);
-    rAF = requestAnimationFrame(() => {
-      if (currentScaleSetting === 'auto') {
-        const scale = calculateAutoUiScale();
-        document.documentElement.style.setProperty('--ui-scale', scale.toFixed(2));
-      }
-    });
-  });
-}
-
-function hexToRgbString(hex: string): string {
-  const clean = hex.replace('#', '').trim();
-  if (clean.length !== 6) return '168, 85, 247';
-  const r = parseInt(clean.substring(0, 2), 16) || 168;
-  const g = parseInt(clean.substring(2, 4), 16) || 85;
-  const b = parseInt(clean.substring(4, 6), 16) || 247;
-  return `${r}, ${g}, ${b}`;
+  return 'blur';
 }
 
 export function loadThemeSettings(): ThemeSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_THEME_SETTINGS;
+    if (!raw) return DEFAULT_THEME;
     const parsed = JSON.parse(raw);
+
+    const legacyPresetMap: Record<string, ThemePresetId> = {
+      amethyst: 'obsidian',
+      emerald: 'obsidian',
+      crimson: 'crimson',
+      amber: 'ember',
+      abyssal: 'teal',
+      obsidian: 'obsidian',
+      cobalt: 'cobalt',
+      ember: 'ember',
+      teal: 'teal',
+    };
+    const legacyKey = parsed.preset || parsed.presetId;
+    const preset: ThemePresetId = legacyPresetMap[legacyKey] || DEFAULT_THEME.preset;
+
+    // Migración limpia si venía del morado por defecto anterior
+    const rawAccent = typeof parsed.accentColor === 'string' ? parsed.accentColor : '';
+    const isOldDefaultPurple =
+      rawAccent.toLowerCase() === '#a855f7' && legacyKey !== 'crimson' && legacyKey !== 'cobalt';
+    const accentColor =
+      /^#[0-9a-fA-F]{6}$/.test(rawAccent) && !isOldDefaultPurple
+        ? rawAccent
+        : THEME_PRESETS[preset].accent;
+
+    const validFonts: UiFontId[] = ['sans', 'minecraft', 'silkscreen', 'system', 'custom'];
+    const uiFont: UiFontId = validFonts.includes(parsed.uiFont) ? parsed.uiFont : 'sans';
+
+    const validBackdrops: BackdropMode[] = ['auto', 'translucent', 'blur'];
+    const backdropMode: BackdropMode = validBackdrops.includes(parsed.backdropMode)
+      ? parsed.backdropMode
+      : 'auto';
+
+    const validMotions: MotionPreference[] = ['auto', 'fluid', 'minimal'];
+    const motionMode: MotionPreference = validMotions.includes(parsed.motionMode)
+      ? parsed.motionMode
+      : DEFAULT_THEME.motionMode;
+
+    const legacyPackMap: Record<string, ParticlePackId> = {
+      combat: 'crit',
+      gems: 'items',
+      blocks: 'items',
+      orbs: 'potion',
+    };
+    const validPacks: ParticlePackId[] = ['cherry', 'crit', 'potion', 'enchant', 'items', 'all'];
+    const rawPack = typeof parsed.particlePack === 'string' ? parsed.particlePack : '';
+    const particlePack: ParticlePackId = validPacks.includes(rawPack as ParticlePackId)
+      ? (rawPack as ParticlePackId)
+      : legacyPackMap[rawPack] || 'cherry';
+
+    const validDensities: ParticleDensity[] = ['subtle', 'normal', 'vivid'];
+    const particleDensity: ParticleDensity = validDensities.includes(parsed.particleDensity)
+      ? parsed.particleDensity
+      : DEFAULT_THEME.particleDensity;
+
     return {
-      ...DEFAULT_THEME_SETTINGS,
-      ...parsed,
+      preset,
+      accentColor,
+      uiFont,
+      customFontFamily: typeof parsed.customFontFamily === 'string' ? parsed.customFontFamily : '',
+      backdropMode,
+      motionMode,
+      ambientArtworkEnabled:
+        typeof parsed.ambientArtworkEnabled === 'boolean' ? parsed.ambientArtworkEnabled : true,
+      particlesEnabled:
+        typeof parsed.particlesEnabled === 'boolean' ? parsed.particlesEnabled : true,
+      particlesIdleEnabled:
+        typeof parsed.particlesIdleEnabled === 'boolean' ? parsed.particlesIdleEnabled : true,
+      particlePack,
+      particleDensity,
+      launchBurstEnabled:
+        typeof parsed.launchBurstEnabled === 'boolean' ? parsed.launchBurstEnabled : true,
+      uiScale: [0.9, 1, 1.08, 1.15].includes(parsed.uiScale) ? parsed.uiScale : 1,
     };
   } catch {
-    return DEFAULT_THEME_SETTINGS;
+    return DEFAULT_THEME;
   }
 }
 
@@ -212,28 +251,66 @@ export function saveThemeSettings(settings: ThemeSettings): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
   } catch {}
-  applyThemeToDocument(settings);
 }
 
-export function applyThemeToDocument(settings: ThemeSettings): void {
-  if (typeof document === 'undefined') return;
+function hexToRgbTuple(hex: string): { r: number; g: number; b: number } {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return { r: 16, g: 185, b: 129 };
+  const n = parseInt(clean, 16);
+  if (Number.isNaN(n)) return { r: 16, g: 185, b: 129 };
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+
+function resolveFontStack(settings: ThemeSettings): string {
+  if (settings.uiFont === 'custom' && settings.customFontFamily.trim()) {
+    const safeName = settings.customFontFamily
+      .replace(/[^a-zA-Z0-9 _.-]/g, '')
+      .trim()
+      .slice(0, 64);
+    if (safeName) {
+      return `"${safeName}", "Inter", system-ui, sans-serif`;
+    }
+  }
+  const found = UI_FONT_OPTIONS.find((f) => f.id === settings.uiFont);
+  return found ? found.stack : UI_FONT_OPTIONS[0].stack;
+}
+
+export function applyThemeToDocument(
+  settings: ThemeSettings,
+  linuxRenderMode?: 'gpu_full' | 'dmabuf_balanced' | 'zero_vram'
+): void {
   const root = document.documentElement;
   const preset = THEME_PRESETS[settings.preset] || THEME_PRESETS.obsidian;
+  const { r, g, b } = hexToRgbTuple(settings.accentColor || preset.accent);
+  const voidRgb = hexToRgbTuple(preset.bgVoid);
+  const surfaceRgb = hexToRgbTuple(preset.bgSurface);
+  const cardRgb = hexToRgbTuple(preset.bgCard);
+  const elevatedRgb = hexToRgbTuple(preset.bgElevated);
 
-  Object.entries(preset.vars).forEach(([k, v]) => {
-    root.style.setProperty(k, v);
-  });
+  const luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  const accentFg = luma > 0.62 ? '#0b0e12' : '#ffffff';
 
-  const rgb = hexToRgbString(settings.accentHex);
-  root.style.setProperty('--accent', settings.accentHex);
-  root.style.setProperty('--accent-rgb', rgb);
-  root.dataset.theme = settings.preset;
-  root.style.colorScheme = settings.preset === 'light' ? 'light' : 'dark';
-  root.classList.toggle('dark', settings.preset !== 'light');
+  root.style.setProperty('--bg-void', preset.bgVoid);
+  root.style.setProperty('--bg-surface', preset.bgSurface);
+  root.style.setProperty('--bg-card', preset.bgCard);
+  root.style.setProperty('--bg-elevated', preset.bgElevated);
+  root.style.setProperty('--bg-void-rgb', `${voidRgb.r}, ${voidRgb.g}, ${voidRgb.b}`);
+  root.style.setProperty('--bg-surface-rgb', `${surfaceRgb.r}, ${surfaceRgb.g}, ${surfaceRgb.b}`);
+  root.style.setProperty('--bg-card-rgb', `${cardRgb.r}, ${cardRgb.g}, ${cardRgb.b}`);
+  root.style.setProperty('--bg-elevated-rgb', `${elevatedRgb.r}, ${elevatedRgb.g}, ${elevatedRgb.b}`);
+  root.style.setProperty('--accent', settings.accentColor || preset.accent);
+  root.style.setProperty('--accent-rgb', `${r}, ${g}, ${b}`);
+  root.style.setProperty('--accent-fg', accentFg);
+  root.style.setProperty('--accent-soft', `rgba(${r}, ${g}, ${b}, 0.14)`);
+  root.style.setProperty('--accent-border', `rgba(${r}, ${g}, ${b}, 0.40)`);
+  root.style.setProperty('--accent-glow', `rgba(${r}, ${g}, ${b}, 0.20)`);
 
-  // Aplicar escalado responsivo de UI
-  currentScaleSetting = settings.uiScale ?? 'auto';
-  ensureScaleResizeListener();
-  const effectiveScale = resolveEffectiveUiScale(currentScaleSetting);
-  root.style.setProperty('--ui-scale', effectiveScale.toFixed(2));
+  const fontStack = resolveFontStack(settings);
+  root.style.setProperty('--font-ui', fontStack);
+  root.dataset.uiFont = settings.uiFont;
+
+  const effectiveBackdrop = resolveEffectiveBackdrop(settings.backdropMode, linuxRenderMode);
+  root.dataset.backdrop = effectiveBackdrop;
+
+  root.style.fontSize = `${16 * settings.uiScale}px`;
 }

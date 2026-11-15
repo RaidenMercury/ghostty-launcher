@@ -5,8 +5,14 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex as StdMutex};
 use std::time::Duration;
 use uuid::Uuid;
+
+static MSA_REFRESH_LOCK: LazyLock<tokio::sync::Mutex<()>> =
+    LazyLock::new(|| tokio::sync::Mutex::new(()));
+static LAST_MSA_EXCHANGE: LazyLock<StdMutex<HashMap<String, i64>>> =
+    LazyLock::new(|| StdMutex::new(HashMap::new()));
 
 pub const GHOSTTY_MSA_CLIENT_ID: &str = "1b857661-eaf1-4c25-a00f-be80204fb059";
 
@@ -228,6 +234,142 @@ impl AccountManager {
         Self::token_for(account_id, false).await
     }
 
+    /// Fuerza la renovación manual completa de la sesión y sincroniza `accounts.json`.
+    pub async fn refresh_account_session(account_id: &str) -> Result<Vec<Account>, String> {
+        let accounts = Self::load_accounts()?;
+        let prev_active_id = accounts.iter().find(|a| a.is_active).map(|a| a.id.clone());
+        let account = accounts
+            .iter()
+            .find(|a| a.id == account_id)
+            .cloned()
+            .ok_or_else(|| "La cuenta seleccionada ya no existe.".to_string())?;
+
+        if account.account_type.eq_ignore_ascii_case("Microsoft") {
+            let _refresh_guard = MSA_REFRESH_LOCK.lock().await;
+            let now = chrono::Utc::now().timestamp();
+            let entry = Self::load_token_entries()?
+                .get(account_id)
+                .cloned()
+                .unwrap_or_default();
+
+            let recent_exchange = LAST_MSA_EXCHANGE
+                .lock()
+                .ok()
+                .and_then(|map| map.get(account_id).copied())
+                .is_some_and(|ts| now - ts < 45);
+
+            // Verifica primero si el JWT actual sigue vivo en Mojang antes de golpear /login_with_xbox
+            if let Some(current_mc) = entry.access.as_deref().filter(|t| !t.is_empty()) {
+                let not_expiring_soon = entry.expires_at.is_some_and(|exp| exp - 300 > now);
+                if recent_exchange || not_expiring_soon {
+                    if let Ok(live_name) = Self::verify_mc_profile_token(current_mc).await {
+                        let mut updated = Self::load_accounts()?;
+                        if let Some(target) = updated.iter_mut().find(|a| a.id == account_id) {
+                            target.access_token = Some(current_mc.to_string());
+                            if let Some(name) = live_name {
+                                target.username = name.clone();
+                                target.skin_url = Some(format!("mc-user:{}", name));
+                            }
+                        }
+                        if let Some(prev_id) = prev_active_id {
+                            if prev_id != account_id {
+                                for acc in &mut updated {
+                                    acc.is_active = acc.id == prev_id;
+                                }
+                            }
+                        }
+                        Self::save_accounts(&updated)?;
+                        return Ok(updated);
+                    }
+                }
+            }
+
+            let fresh_mc_token = Self::refresh_access_token(account_id).await?;
+            if let Ok(mut map) = LAST_MSA_EXCHANGE.lock() {
+                map.insert(account_id.to_string(), chrono::Utc::now().timestamp());
+            }
+            let mut updated = Self::load_accounts()?;
+            if let Some(target) = updated.iter_mut().find(|a| a.id == account_id) {
+                target.access_token = Some(fresh_mc_token);
+            }
+            if let Some(prev_id) = prev_active_id {
+                if prev_id != account_id {
+                    for acc in &mut updated {
+                        acc.is_active = acc.id == prev_id;
+                    }
+                }
+            }
+            Self::save_accounts(&updated)?;
+            return Ok(updated);
+        }
+
+        if account.account_type.eq_ignore_ascii_case("ElyBy") {
+            let current_token = Self::load_token_entries()?
+                .get(account_id)
+                .and_then(|e| e.access.clone())
+                .or(account.access_token.clone())
+                .filter(|t| !t.is_empty())
+                .ok_or_else(|| "La cuenta Ely.by no tiene token activo; inicia sesión nuevamente.".to_string())?;
+
+            let client = reqwest::Client::builder()
+                .user_agent("GhosttyLauncher/0.1.2")
+                .timeout(Duration::from_secs(15))
+                .build()
+                .map_err(|e| e.to_string())?;
+
+            let payload = serde_json::json!({
+                "accessToken": current_token,
+                "clientToken": "ghosttylauncher",
+            });
+            let resp = client
+                .post("https://authserver.ely.by/auth/refresh")
+                .json(&payload)
+                .send()
+                .await
+                .map_err(|e| format!("Error de red refrescando Ely.by: {e}"))?;
+            if !resp.status().is_success() {
+                return Err("Ely.by rechazó la renovación; inicia sesión de nuevo con tu contraseña.".to_string());
+            }
+            let data: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;
+            let next_token = data
+                .get("accessToken")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| "Ely.by no devolvió un nuevo token de sesión.".to_string())?
+                .to_string();
+
+            Self::store_tokens(account_id, Some(next_token.clone()), None, None)?;
+            let mut updated = Self::load_accounts()?;
+            if let Some(target) = updated.iter_mut().find(|a| a.id == account_id) {
+                target.access_token = Some(next_token);
+            }
+            Self::save_accounts(&updated)?;
+            return Ok(updated);
+        }
+
+        Err("Las cuentas Offline usan un perfil local y no utilizan sesión en línea.".to_string())
+    }
+
+    /// Comprueba ligeramente si el JWT de Minecraft sigue activo sin disparar un nuevo intercambio Xbox/Mojang.
+    async fn verify_mc_profile_token(mc_access_token: &str) -> Result<Option<String>, String> {
+        let client = reqwest::Client::builder()
+            .user_agent("GhosttyLauncher/0.1.2")
+            .timeout(Duration::from_secs(12))
+            .build()
+            .map_err(|e| e.to_string())?;
+        let resp = client
+            .get("https://api.minecraftservices.com/minecraft/profile")
+            .bearer_auth(mc_access_token)
+            .send()
+            .await
+            .map_err(|e| e.to_string())?;
+        if !resp.status().is_success() {
+            return Err(format!("HTTP {}", resp.status().as_u16()));
+        }
+        let body: Value = resp.json().await.map_err(|e| e.to_string())?;
+        Ok(body.get("name").and_then(|n| n.as_str()).map(|s| s.to_string()))
+    }
+
     /// Fuerza la renovación (p. ej. tras un 401 del servicio).
     pub async fn refresh_access_token(account_id: &str) -> Result<String, String> {
         Self::token_for(account_id, true).await
@@ -264,11 +406,13 @@ impl AccountManager {
         // Cuentas vinculadas con un token pegado no tienen refresh: se usa el token
         // tal cual y, si el servicio lo rechaza, el 401 pedirá volver a iniciar sesión.
         let Some(refresh) = entry.refresh.clone() else {
-            if let Some(access) = entry.access.clone().filter(|a| !a.is_empty()) {
-                return Ok(access);
+            if !force {
+                if let Some(access) = entry.access.clone().filter(|a| !a.is_empty()) {
+                    return Ok(access);
+                }
             }
             return Err(
-                "La sesión de Microsoft expiró; vuelve a iniciar sesión para gestionar capas."
+                "Esta cuenta no posee token de actualización OAuth; inicia sesión nuevamente con Microsoft."
                     .to_string(),
             );
         };
@@ -552,16 +696,43 @@ impl AccountManager {
             "identityToken": format!("XBL3.0 x={};{}", uhs, xsts_token)
         });
 
-        let mc_resp = client
-            .post("https://api.minecraftservices.com/authentication/login_with_xbox")
-            .json(&mc_login_payload)
-            .send()
-            .await
-            .map_err(|e| format!("Error conectando con Minecraft Services Auth: {}", e))?;
+        let mut mc_resp = None;
+        for attempt in 0..3u64 {
+            let resp = client
+                .post("https://api.minecraftservices.com/authentication/login_with_xbox")
+                .json(&mc_login_payload)
+                .send()
+                .await
+                .map_err(|e| format!("Error conectando con Minecraft Services Auth: {}", e))?;
+
+            let code = resp.status().as_u16();
+            if (code == 409 || code == 429) && attempt < 2 {
+                let retry_secs = resp
+                    .headers()
+                    .get("retry-after")
+                    .and_then(|v| v.to_str().ok())
+                    .and_then(|s| s.parse::<u64>().ok())
+                    .unwrap_or(attempt + 1)
+                    .clamp(1, 5);
+                tokio::time::sleep(Duration::from_secs(retry_secs)).await;
+                continue;
+            }
+            mc_resp = Some(resp);
+            break;
+        }
+
+        let mc_resp = mc_resp
+            .ok_or_else(|| "No se obtuvo respuesta de Minecraft Services Auth.".to_string())?;
 
         let mc_status = mc_resp.status();
         let mc_text = mc_resp.text().await.unwrap_or_default();
         if !mc_status.is_success() {
+            if mc_status.as_u16() == 409 || mc_status.as_u16() == 429 {
+                return Err(format!(
+                    "Mojang/Xbox limitó temporalmente las solicitudes de renovación (HTTP {}). Espera unos segundos antes de volver a pulsar Recargar Sesión.",
+                    mc_status.as_u16()
+                ));
+            }
             if mc_status.as_u16() == 403 || mc_text.contains("aka.ms/AppRegInfo") || mc_text.contains("Invalid app registration") {
                 return Err(format!(
                     "Mojang rechazó el Client ID '{}' (HTTP 403). Mojang exige registrar aplicaciones en https://aka.ms/AppRegInfo antes de autorizar el acceso.",

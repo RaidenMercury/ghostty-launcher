@@ -4,11 +4,17 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
-use uuid::Uuid;
 
 /// Forge y NeoForge no tienen instalador todavía: mejor un error claro que una
 /// instancia que arranca vanilla y crashea (ver PLAN_REPARACION F2).
-pub const SUPPORTED_LOADERS: [&str; 5] = ["vanilla", "fabric", "quilt", "forge", "neoforge"];
+pub const SUPPORTED_LOADERS: [&str; 6] = [
+    "vanilla",
+    "fabric",
+    "quilt",
+    "forge",
+    "neoforge",
+    "horizon",
+];
 
 pub fn ensure_supported_loader(loader: &str) -> Result<(), String> {
     if SUPPORTED_LOADERS.contains(&loader.to_ascii_lowercase().as_str()) {
@@ -30,7 +36,80 @@ pub fn is_valid_instance_id(id: &str) -> bool {
         && clean.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
-fn safe_content_path(mods_dir: &Path, filename: &str) -> Result<PathBuf, String> {
+/// Convierte un nombre legible de instancia en un slug seguro para nombre de directorio.
+pub fn sanitize_instance_folder_slug(name: &str) -> String {
+    let mut slug = String::with_capacity(name.len());
+    let mut last_dash = false;
+
+    for ch in name.trim().chars() {
+        let mapped = match ch {
+            'á' | 'à' | 'ä' | 'â' | 'Á' | 'À' | 'Ä' | 'Â' => 'a',
+            'é' | 'è' | 'ë' | 'ê' | 'É' | 'È' | 'Ë' | 'Ê' => 'e',
+            'í' | 'ì' | 'ï' | 'î' | 'Í' | 'Ì' | 'Ï' | 'Î' => 'i',
+            'ó' | 'ò' | 'ö' | 'ô' | 'Ó' | 'Ò' | 'Ö' | 'Ô' => 'o',
+            'ú' | 'ù' | 'ü' | 'û' | 'Ú' | 'Ù' | 'Ü' | 'Û' => 'u',
+            'ñ' | 'Ñ' => 'n',
+            c if c.is_ascii_alphanumeric() => c,
+            '_' => '_',
+            _ => '-',
+        };
+
+        if mapped == '-' {
+            if !last_dash && !slug.is_empty() {
+                slug.push('-');
+                last_dash = true;
+            }
+        } else {
+            slug.push(mapped);
+            last_dash = false;
+        }
+    }
+
+    let trimmed = slug.trim_matches(|c| c == '-' || c == '_');
+    let shortened: String = trimmed.chars().take(48).collect();
+    let final_slug = shortened.trim_matches(|c| c == '-' || c == '_');
+    if final_slug.is_empty() {
+        "instance".to_string()
+    } else {
+        final_slug.to_string()
+    }
+}
+
+/// Genera un ID / nombre de carpeta legible y único para una instancia sin colisionar en memoria ni en disco.
+pub fn allocate_instance_id(
+    name: &str,
+    existing: &[Instance],
+    instances_root: Option<&Path>,
+    exclude_id: Option<&str>,
+) -> String {
+    let base = sanitize_instance_folder_slug(name);
+    for n in 1..=999usize {
+        let candidate = if n == 1 {
+            base.clone()
+        } else {
+            let suffix = format!("-{}", n);
+            let max_prefix = 64usize.saturating_sub(suffix.len());
+            let prefix: String = base.chars().take(max_prefix).collect();
+            let prefix = prefix.trim_end_matches(|c| c == '-' || c == '_');
+            format!("{}{}", if prefix.is_empty() { "instance" } else { prefix }, suffix)
+        };
+
+        let in_list = existing.iter().any(|inst| {
+            Some(inst.id.as_str()) != exclude_id && inst.id.eq_ignore_ascii_case(&candidate)
+        });
+        let on_disk = instances_root.is_some_and(|root| {
+            exclude_id.is_none_or(|ex| !ex.eq_ignore_ascii_case(&candidate))
+                && root.join(&candidate).exists()
+        });
+
+        if !in_list && !on_disk && is_valid_instance_id(&candidate) {
+            return candidate;
+        }
+    }
+    format!("{}-{}", base, chrono::Utc::now().timestamp_millis())
+}
+
+pub(crate) fn safe_content_path(mods_dir: &Path, filename: &str) -> Result<PathBuf, String> {
     let clean = filename.trim();
     if clean.is_empty() || clean.contains('/') || clean.contains('\\') || clean.contains("..") {
         return Err("Nombre de archivo no válido o sospechoso".to_string());
@@ -49,12 +128,15 @@ fn safe_content_path(mods_dir: &Path, filename: &str) -> Result<PathBuf, String>
 }
 
 impl InstanceManager {
+    fn get_instances_root() -> Result<PathBuf, String> {
+        Ok(LauncherManager::get_root_dir()?.join("instances"))
+    }
+
     pub fn get_instance_dir(instance_id: &str) -> Result<PathBuf, String> {
         if !is_valid_instance_id(instance_id) {
             return Err(format!("Identificador de instancia inválido: '{}'", instance_id));
         }
-        let root = LauncherManager::get_root_dir()?;
-        let instances_root = root.join("instances");
+        let instances_root = Self::get_instances_root()?;
         let dir = instances_root.join(instance_id);
         if !dir.starts_with(&instances_root) {
             return Err("Ruta de instancia fuera de los límites permitidos".to_string());
@@ -88,7 +170,8 @@ impl InstanceManager {
         ensure_supported_loader(&loader)?;
 
         let mut instances = LauncherManager::load_instances()?;
-        let id = Uuid::new_v4().to_string();
+        let instances_root = Self::get_instances_root().ok();
+        let id = allocate_instance_id(&name, &instances, instances_root.as_deref(), None);
 
         let new_instance = Instance {
             id: id.clone(),
@@ -146,8 +229,9 @@ impl InstanceManager {
             .iter()
             .filter(|i| i.name.starts_with(&format!("{} (copia", source.name)))
             .count();
-        let new_id = Uuid::new_v4().to_string();
         let new_name = format!("{} (copia {})", source.name, copies + 2);
+        let instances_root = Self::get_instances_root().ok();
+        let new_id = allocate_instance_id(&new_name, &instances, instances_root.as_deref(), None);
 
         let new_instance = Instance {
             id: new_id.clone(),
@@ -191,6 +275,61 @@ impl InstanceManager {
         Ok(new_instance)
     }
 
+    pub fn update_instance(mut instance: Instance) -> Result<Vec<Instance>, String> {
+        let mut instances = LauncherManager::load_instances()?;
+        let Some(idx) = instances.iter().position(|i| i.id == instance.id) else {
+            return Ok(instances);
+        };
+
+        if !instances[idx].loader.eq_ignore_ascii_case(&instance.loader) {
+            ensure_supported_loader(&instance.loader)?;
+        }
+
+        let name_changed = instances[idx].name.trim() != instance.name.trim();
+        let game_is_running = crate::engine::RUNNING_GAME
+            .lock()
+            .ok()
+            .and_then(|mut guard| {
+                guard
+                    .as_mut()
+                    .and_then(|child| child.try_wait().ok())
+                    .map(|status| status.is_none())
+            })
+            .unwrap_or(false);
+
+        if name_changed && !game_is_running {
+            let instances_root = Self::get_instances_root().ok();
+            let candidate_id = allocate_instance_id(
+                &instance.name,
+                &instances,
+                instances_root.as_deref(),
+                Some(&instance.id),
+            );
+            if candidate_id != instance.id {
+                let old_dir = Self::get_instance_dir(&instance.id)?;
+                let new_dir = Self::get_instance_dir(&candidate_id)?;
+                if old_dir.exists() && !new_dir.exists() {
+                    if let Err(err) = fs::rename(&old_dir, &new_dir) {
+                        log::warn!(
+                            "No se pudo renombrar carpeta de instancia {:?} -> {:?}: {}",
+                            old_dir,
+                            new_dir,
+                            err
+                        );
+                    } else {
+                        instance.id = candidate_id;
+                    }
+                } else if !old_dir.exists() {
+                    instance.id = candidate_id;
+                }
+            }
+        }
+
+        instances[idx] = instance;
+        LauncherManager::save_instances(&instances)?;
+        Ok(instances)
+    }
+
     pub fn delete_instance(id: &str) -> Result<Vec<Instance>, String> {
         if !is_valid_instance_id(id) {
             return Err(format!("Identificador de instancia inválido: '{}'", id));
@@ -209,7 +348,7 @@ impl InstanceManager {
         Ok(instances)
     }
 
-    fn content_dir(instance_id: &str, kind: &str) -> Result<std::path::PathBuf, String> {
+    pub(crate) fn content_dir(instance_id: &str, kind: &str) -> Result<std::path::PathBuf, String> {
         let inst = Self::get_instance_dir(instance_id)?;
         let dir = inst.join(match kind {
             "resourcepacks" => "resourcepacks",
@@ -465,5 +604,45 @@ mod tests {
         assert!(safe_content_path(&base, "sub/mod.jar").is_err());
         assert!(safe_content_path(&base, "sub\\mod.jar").is_err());
         assert!(safe_content_path(&base, "").is_err());
+    }
+
+    #[test]
+    fn generates_human_readable_instance_folder_ids() {
+        assert_eq!(sanitize_instance_folder_slug("1.21.11 Cherry Blossom (1.0.0)"), "1-21-11-Cherry-Blossom-1-0-0");
+        assert_eq!(sanitize_instance_folder_slug("Fabric / Optimizadísimo ✨"), "Fabric-Optimizadisimo");
+        assert_eq!(sanitize_instance_folder_slug("   ...   "), "instance");
+
+        let mut existing = Vec::new();
+        let first = allocate_instance_id("Cherry Blossom", &existing, None, None);
+        assert_eq!(first, "Cherry-Blossom");
+        assert!(is_valid_instance_id(&first));
+
+        existing.push(Instance {
+            id: first.clone(),
+            name: "Cherry Blossom".into(),
+            mc_version: "1.21.11".into(),
+            loader: "fabric".into(),
+            loader_version: None,
+            icon: None,
+            created_at: String::new(),
+            last_played: None,
+            play_time_minutes: 0,
+            java_path: "java".into(),
+            custom_jvm_args: String::new(),
+            env_vars: HashMap::new(),
+            min_ram_mb: None,
+            max_ram_mb: None,
+            pre_launch_hook: None,
+            post_exit_command: None,
+            wrapper_command: None,
+            resolution: None,
+            server_auto_connect: None,
+            favorite: false,
+            group: None,
+        });
+
+        let second = allocate_instance_id("Cherry Blossom", &existing, None, None);
+        assert_eq!(second, "Cherry-Blossom-2");
+        assert!(is_valid_instance_id(&second));
     }
 }

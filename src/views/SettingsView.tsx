@@ -14,6 +14,7 @@ import {
   Trash2,
   Download,
   X,
+  Sparkles,
 } from 'lucide-react';
 import { Instance, SystemJavaInfo } from '../types';
 import { api } from '../services/api';
@@ -21,9 +22,15 @@ import {
   ThemeSettings,
   THEME_PRESETS,
   ACCENT_SWATCHES,
+  UI_FONT_OPTIONS,
   ThemePresetId,
-  UI_SCALE_OPTIONS,
+  BackdropMode,
+  ParticlePackId,
+  ParticleDensity,
+  resolveEffectiveBackdrop,
 } from '../utils/theme';
+import { triggerMinecraftBurst } from '../components/MinecraftParticlesCanvas';
+import type { MotionPreference } from '../motion/MotionEngine';
 import { AccordionSection } from '../components/AccordionSection';
 import { JavaDownloadModal } from '../components/JavaDownloadModal';
 import { GlassSelect } from '../components/GlassSelect';
@@ -73,12 +80,25 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [launcherBehavior, setLauncherBehavior] = useState<'keep' | 'minimize' | 'close'>('keep');
 
   const [discordEnabled, setDiscordEnabled] = useState(true);
+  const [linuxRenderMode, setLinuxRenderMode] = useState<'zero_vram' | 'dmabuf_balanced' | 'gpu_full'>('gpu_full');
+  const [savedLinuxRenderMode, setSavedLinuxRenderMode] = useState<'zero_vram' | 'dmabuf_balanced' | 'gpu_full'>('gpu_full');
+  const isLinuxClient =
+    typeof navigator !== 'undefined' && navigator.userAgent.toLowerCase().includes('linux');
 
   React.useEffect(() => {
     api
       .getConfig()
       .then((cfg) => setDiscordEnabled(Boolean(cfg.enable_discord_rpc)))
       .catch(() => {});
+    if (isLinuxClient) {
+      api
+        .getLinuxRenderMode()
+        .then((mode) => {
+          setLinuxRenderMode(mode);
+          setSavedLinuxRenderMode(mode);
+        })
+        .catch(() => {});
+    }
   }, []);
   const [discordDetails, setDiscordDetails] = useState('Jugando en GhosttyLauncher');
   const [discordState, setDiscordState] = useState(
@@ -215,20 +235,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <h2 className="heading-display text-2xl font-extrabold text-ghost-50 tracking-wide">
             {t.settings_title}
           </h2>
-          <p className="text-xs text-ghost-400 font-mono">
+          <p className="text-xs text-ghost-400">
             {activeInstance
               ? `Perfil vinculado: ${activeInstance.name} (${activeInstance.loader} ${activeInstance.mc_version})`
               : 'Ajustes globales predeterminados'}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={handleSaveAll}
             disabled={isSaving}
-            className="btn-tactile flex items-center gap-2 px-5 py-2 rounded-control accent-bg text-white font-semibold text-xs shadow-md disabled:opacity-50"
+            className="btn-tactile flex items-center gap-1.5 px-3.5 py-2 rounded-control accent-bg text-white font-semibold text-xs shadow-md disabled:opacity-50 whitespace-nowrap shrink-0"
           >
-            <Save className="w-3.5 h-3.5" />
+            <Save className="w-3.5 h-3.5 shrink-0" />
             <span>{isSaving ? t.settings_saving : t.settings_save}</span>
           </button>
           {onClose && (
@@ -272,7 +292,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <button
             type="button"
             onClick={handleOpenRootFolder}
-            className="btn-tactile w-full px-3 py-2 glass-control text-xs font-mono text-ghost-300 hover:text-ghost-50 flex items-center gap-2 justify-center"
+            className="btn-tactile w-full px-3 py-2 glass-control text-xs font-medium text-ghost-300 hover:text-ghost-50 flex items-center gap-2 justify-center"
             title="Abrir directorio raíz de datos de GhosttyLauncher"
           >
             <FolderOpen className="w-3.5 h-3.5" />
@@ -297,25 +317,25 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
                 <div className="grid grid-cols-2 gap-4 max-w-md">
                   <div>
-                    <label className="block text-[11px] font-mono text-ghost-300 mb-1">
+                    <label className="block text-[11px] font-medium text-ghost-300 mb-1">
                       {t.settings_res_width}
                     </label>
                     <input
                       type="number"
                       value={resWidth}
                       onChange={(e) => setResWidth(Number(e.target.value) || 1280)}
-                      className="w-full px-3 py-2 glass-control text-xs font-mono tabular-nums"
+                      className="w-full px-3 py-2 glass-control text-xs tabular-nums"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-mono text-ghost-300 mb-1">
+                    <label className="block text-[11px] font-medium text-ghost-300 mb-1">
                       {t.settings_res_height}
                     </label>
                     <input
                       type="number"
                       value={resHeight}
                       onChange={(e) => setResHeight(Number(e.target.value) || 720)}
-                      className="w-full px-3 py-2 glass-control text-xs font-mono tabular-nums"
+                      className="w-full px-3 py-2 glass-control text-xs tabular-nums"
                     />
                   </div>
                 </div>
@@ -345,7 +365,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
 
                 <div className="max-w-md">
-                  <label className="block text-[11px] font-mono text-ghost-300 mb-1">
+                  <label className="block text-[11px] font-medium text-ghost-300 mb-1">
                     {t.settings_connect_server}
                   </label>
                   <input
@@ -358,7 +378,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
 
                 <div className="max-w-md">
-                  <label className="block text-[11px] font-mono text-ghost-300 mb-1.5">
+                  <label className="block text-[11px] font-medium text-ghost-300 mb-1.5">
                     {t.settings_behavior_launch}
                   </label>
                   <div className="flex items-center gap-2">
@@ -422,7 +442,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <button
                     type="button"
                     onClick={scanJavaRuntimes}
-                    className="btn-tactile px-3 py-1.5 glass-control text-xs font-mono flex items-center gap-1.5 text-ghost-200"
+                    className="btn-tactile px-3 py-1.5 glass-control text-xs font-medium flex items-center gap-1.5 text-ghost-200"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isScanningJava ? 'animate-spin' : ''}`} />
                     <span>{t.settings_java_scan_btn}</span>
@@ -431,7 +451,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-[11px] font-mono text-ghost-300 mb-1">
+                    <label className="block text-[11px] font-medium text-ghost-300 mb-1">
                       {t.settings_java_detected_count} ({detectedRuntimes.length})
                     </label>
                     <GlassSelect
@@ -456,7 +476,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-mono text-ghost-300 mb-1">
+                    <label className="block text-[11px] font-medium text-ghost-300 mb-1">
                       {t.settings_java_binary_path}
                     </label>
                     <input
@@ -505,12 +525,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       {t.settings_mem_desc}
                     </p>
                   </div>
-                  <span className="text-sm font-mono font-bold accent-text tabular-nums">
+                  <span className="text-sm font-semibold accent-text tabular-nums">
                     {(minRamMb / 1024).toFixed(1)} GB – {(maxRamMb / 1024).toFixed(1)} GB
                   </span>
                 </div>
 
-                <div className="w-full h-2.5 rounded-full bg-black/35 overflow-hidden border border-white/10">
+                <div className="w-full h-2 rounded-full bg-black/35 overflow-hidden border border-white/10">
                   <div
                     style={{ width: `${Math.min(100, (maxRamMb / 32768) * 100)}%` }}
                     className="h-full accent-bg transition-all duration-150"
@@ -519,7 +539,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-1">
                   <div>
-                    <div className="flex justify-between text-xs font-mono mb-1.5 tabular-nums">
+                    <div className="flex justify-between text-xs mb-1.5 tabular-nums">
                       <span className="text-ghost-300">{t.settings_mem_min}</span>
                       <span className="text-ghost-50 font-semibold">{minRamMb} MB</span>
                     </div>
@@ -535,7 +555,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </div>
 
                   <div>
-                    <div className="flex justify-between text-xs font-mono mb-1.5 tabular-nums">
+                    <div className="flex justify-between text-xs mb-1.5 tabular-nums">
                       <span className="text-ghost-300">{t.settings_mem_max}</span>
                       <span className="text-ghost-50 font-semibold">{maxRamMb} MB</span>
                     </div>
@@ -570,7 +590,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         '-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC'
                       )
                     }
-                    className="btn-tactile px-3 py-1.5 glass-control text-xs font-mono"
+                    className="btn-tactile px-3 py-1.5 glass-control text-xs font-medium"
                   >
                     G1GC (Aikar Standard)
                   </button>
@@ -579,14 +599,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     onClick={() =>
                       setJvmArgs('-XX:+UseShenandoahGC -XX:+UnlockExperimentalVMOptions -XX:+AlwaysPreTouch')
                     }
-                    className="btn-tactile px-3 py-1.5 glass-control text-xs font-mono"
+                    className="btn-tactile px-3 py-1.5 glass-control text-xs font-medium"
                   >
                     Shenandoah (Baja Latencia)
                   </button>
                   <button
                     type="button"
                     onClick={() => setJvmArgs('-XX:+UseZGC -XX:+ZGenerational -XX:+AlwaysPreTouch')}
-                    className="btn-tactile px-3 py-1.5 glass-control text-xs font-mono"
+                    className="btn-tactile px-3 py-1.5 glass-control text-xs font-medium"
                   >
                     ZGC Generacional (Java 21+)
                   </button>
@@ -639,7 +659,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[11px] font-mono text-ghost-300 mb-1">
+                  <label className="block text-[11px] font-medium text-ghost-300 mb-1">
                     {t.settings_discord_line1}
                   </label>
                   <input
@@ -650,7 +670,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-mono text-ghost-300 mb-1">
+                  <label className="block text-[11px] font-medium text-ghost-300 mb-1">
                     {t.settings_discord_line2}
                   </label>
                   <input
@@ -671,12 +691,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <div className="text-[10px] uppercase font-mono font-bold text-ghost-400 tracking-wider">
+                  <div className="text-[10px] uppercase font-bold text-ghost-400 tracking-wider">
                     {t.settings_discord_preview_title}
                   </div>
                   <div className="text-sm font-bold text-ghost-50 truncate">{discordDetails}</div>
                   <div className="text-xs text-ghost-200 truncate">{discordState}</div>
-                  <div className="text-[11px] text-spectral-mint font-mono mt-0.5 tabular-nums">
+                  <div className="text-[11px] text-spectral-mint mt-0.5 tabular-nums">
                     00:42:18
                   </div>
                 </div>
@@ -727,10 +747,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
               </div>
 
-              {/* Responsive UI Scaling */}
+              {/* Escala de interfaz */}
               <div className="pt-5 space-y-3">
                 <div>
-                  <h3 className="heading-display text-xl font-bold text-ghost-50">
+                  <h3 className="heading-display text-lg font-bold text-ghost-50">
                     {t.settings_ui_scale}
                   </h3>
                   <p className="text-xs text-ghost-400">
@@ -738,28 +758,33 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                  {UI_SCALE_OPTIONS.map((opt) => {
-                    const active = (themeSettings.uiScale ?? 'auto') === opt.id;
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  {[
+                    { value: 0.9, label: 'Compacta', ratioText: '90%' },
+                    { value: 1, label: 'Estándar', ratioText: '100%' },
+                    { value: 1.08, label: 'Cómoda', ratioText: '108%' },
+                    { value: 1.15, label: 'Amplia', ratioText: '115%' },
+                  ].map((opt) => {
+                    const active = Math.abs(themeSettings.uiScale - opt.value) < 0.01;
                     return (
                       <button
-                        key={String(opt.id)}
+                        key={opt.value}
                         type="button"
                         onClick={() =>
-                          onUpdateThemeSettings({ ...themeSettings, uiScale: opt.id })
+                          onUpdateThemeSettings({ ...themeSettings, uiScale: opt.value })
                         }
-                        className={`btn-tactile p-3 rounded-card text-left border transition-all flex flex-col justify-between ${
+                        className={`btn-tactile p-3 rounded-card text-left border transition-colors flex flex-col justify-between ${
                           active
                             ? 'accent-ring border-transparent bg-white/[0.08]'
                             : 'glass-control text-ghost-300 hover:text-ghost-50'
                         }`}
                       >
                         <div className="flex items-center justify-between w-full mb-1">
-                          <span className="text-xs font-bold text-ghost-50">{opt.label}</span>
+                          <span className="text-xs font-semibold text-ghost-50">{opt.label}</span>
                           {active && <Check className="w-3.5 h-3.5 accent-text" />}
                         </div>
-                        <span className="text-[10px] text-ghost-400 font-mono">
-                          {opt.id === 'auto' ? t.settings_ui_scale_auto : opt.ratioText}
+                        <span className="text-[11px] text-ghost-400 tabular-nums">
+                          {opt.ratioText}
                         </span>
                       </button>
                     );
@@ -767,9 +792,75 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
               </div>
 
+              {/* Tipografía de la interfaz (Minecraft / Sistema / Personalizada) */}
               <div className="pt-5 space-y-3">
                 <div>
-                  <h3 className="heading-display text-xl font-bold text-ghost-50">
+                  <h3 className="heading-display text-lg font-bold text-ghost-50">
+                    Tipografía del Launcher
+                  </h3>
+                  <p className="text-xs text-ghost-400">
+                    Elige entre lectura densa estilo workbench, estética Minecraft pixelada (OFL) o una fuente instalada en tu sistema.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {UI_FONT_OPTIONS.map((fontOpt) => {
+                    const active = themeSettings.uiFont === fontOpt.id;
+                    return (
+                      <button
+                        key={fontOpt.id}
+                        type="button"
+                        onClick={() =>
+                          onUpdateThemeSettings({ ...themeSettings, uiFont: fontOpt.id })
+                        }
+                        className={`btn-tactile p-3 rounded-card text-left border transition-colors ${
+                          active
+                            ? 'accent-ring border-transparent bg-white/[0.08]'
+                            : 'glass-control text-ghost-300 hover:text-ghost-50'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-1">
+                          <span
+                            className="text-xs font-semibold text-ghost-50"
+                            style={fontOpt.id !== 'custom' ? { fontFamily: fontOpt.stack } : undefined}
+                          >
+                            {fontOpt.label}
+                          </span>
+                          {active && <Check className="w-3.5 h-3.5 accent-text shrink-0" />}
+                        </div>
+                        <p className="text-[11px] text-ghost-400 leading-relaxed">
+                          {fontOpt.description}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {themeSettings.uiFont === 'custom' && (
+                  <div className="pt-1">
+                    <label className="block text-xs text-ghost-300 mb-1.5">
+                      Nombre exacto de la familia tipográfica del sistema
+                    </label>
+                    <input
+                      type="text"
+                      value={themeSettings.customFontFamily}
+                      onChange={(e) =>
+                        onUpdateThemeSettings({
+                          ...themeSettings,
+                          customFontFamily: e.target.value,
+                        })
+                      }
+                      placeholder="Ej: Mojangles, Segoe UI, Noto Sans, Ubuntu"
+                      className="w-full px-3 py-2 glass-control text-xs text-ghost-50"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Paleta del workspace */}
+              <div className="pt-5 space-y-3">
+                <div>
+                  <h3 className="heading-display text-lg font-bold text-ghost-50">
                     {t.settings_theme_preset}
                   </h3>
                   <p className="text-xs text-ghost-400">
@@ -777,7 +868,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                   {(Object.keys(THEME_PRESETS) as ThemePresetId[]).map((presetKey) => {
                     const meta = THEME_PRESETS[presetKey];
                     const active = themeSettings.preset === presetKey;
@@ -786,26 +877,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         key={presetKey}
                         type="button"
                         onClick={() =>
-                          onUpdateThemeSettings({ ...themeSettings, preset: presetKey })
+                          onUpdateThemeSettings({
+                            ...themeSettings,
+                            preset: presetKey,
+                            accentColor: meta.accent,
+                          })
                         }
-                        className={`btn-tactile p-3 rounded-card text-left border transition-all ${
+                        className={`btn-tactile p-2.5 rounded-card text-left border transition-colors ${
                           active
                             ? 'accent-ring border-transparent bg-white/[0.08]'
                             : 'glass-control'
                         }`}
                       >
                         <div
-                          className="w-full h-10 rounded-lg mb-2.5 border border-white/15 flex items-center justify-end p-1.5"
-                          style={{ background: meta.previewBg }}
+                          className="w-full h-9 rounded-md mb-2 border border-white/10 flex items-center justify-end p-1.5"
+                          style={{ background: meta.bgVoid }}
                         >
                           <div
-                            className="w-1/2 h-full rounded border border-white/20"
-                            style={{ background: meta.previewGlass }}
+                            className="w-1/2 h-full rounded-sm border border-white/15"
+                            style={{ background: meta.bgElevated }}
                           />
                         </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold text-ghost-50">{meta.name}</span>
-                          {active && <Check className="w-3.5 h-3.5 accent-text" />}
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-xs font-semibold text-ghost-50 truncate">{meta.label}</span>
+                          {active && <Check className="w-3.5 h-3.5 accent-text shrink-0" />}
                         </div>
                       </button>
                     );
@@ -813,10 +908,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
               </div>
 
-              {/* Unique accent color */}
+              {/* Color de acento */}
               <div className="pt-5 space-y-3">
                 <div>
-                  <h3 className="heading-display text-xl font-bold text-ghost-50">
+                  <h3 className="heading-display text-lg font-bold text-ghost-50">
                     {t.settings_accent_color}
                   </h3>
                   <p className="text-xs text-ghost-400">
@@ -824,25 +919,25 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
                   {ACCENT_SWATCHES.map((swatch) => {
                     const active =
-                      themeSettings.accentHex.toLowerCase() === swatch.hex.toLowerCase();
+                      themeSettings.accentColor.toLowerCase() === swatch.hex.toLowerCase();
                     return (
                       <button
                         key={swatch.id}
                         type="button"
                         onClick={() =>
-                          onUpdateThemeSettings({ ...themeSettings, accentHex: swatch.hex })
+                          onUpdateThemeSettings({ ...themeSettings, accentColor: swatch.hex })
                         }
-                        className={`btn-tactile px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-2 border ${
+                        className={`btn-tactile px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-2 border ${
                           active
-                            ? 'border-white text-ghost-50 bg-white/10 font-semibold'
+                            ? 'border-white/40 text-ghost-50 bg-white/10 font-semibold'
                             : 'glass-control text-ghost-300'
                         }`}
                       >
                         <span
-                          className="w-3.5 h-3.5 rounded-full shrink-0"
+                          className="w-3 h-3 rounded-sm shrink-0"
                           style={{ backgroundColor: swatch.hex }}
                         />
                         <span>{swatch.label}</span>
@@ -850,34 +945,225 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     );
                   })}
 
-                  {/* Custom color picker */}
-                  <label className="btn-tactile px-3 py-1.5 rounded-full glass-control text-xs font-mono flex items-center gap-2 cursor-pointer">
+                  <label className="btn-tactile px-3 py-1.5 rounded-md glass-control text-xs font-mono tabular-nums flex items-center gap-2 cursor-pointer">
                     <input
                       type="color"
-                      value={themeSettings.accentHex}
+                      value={themeSettings.accentColor}
                       onChange={(e) =>
-                        onUpdateThemeSettings({ ...themeSettings, accentHex: e.target.value })
+                        onUpdateThemeSettings({ ...themeSettings, accentColor: e.target.value })
                       }
-                      className="w-4 h-4 rounded border-0 bg-transparent cursor-pointer"
+                      className="w-4 h-4 rounded-sm border-0 bg-transparent cursor-pointer"
                     />
-                    <span>{themeSettings.accentHex.toUpperCase()}</span>
+                    <span>{themeSettings.accentColor.toUpperCase()}</span>
                   </label>
                 </div>
               </div>
 
-              {/* Kinetic particles */}
+              {/* Motor de Superposición y Rendimiento Gráfico */}
               <div className="pt-5 space-y-3">
                 <div>
-                  <h3 className="heading-display text-xl font-bold text-ghost-50">
-                    {t.settings_particles}
+                  <h3 className="heading-display text-lg font-bold text-ghost-50">
+                    Compositor, Capas y Movimiento
                   </h3>
+                  <p className="text-xs text-ghost-400">
+                    Control unificado de desenfoque por capas (WebKitGTK / WebView2 / WKWebView) y presupuesto de animaciones.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <div className="text-xs font-medium text-ghost-200">
+                      Motor de desenfoque en ventanas ({resolveEffectiveBackdrop(themeSettings.backdropMode, linuxRenderMode) === 'blur' ? 'Blur GPU' : 'Translúcido sólido'})
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(
+                        [
+                          { id: 'auto', label: 'Auto' },
+                          { id: 'translucent', label: 'Sin Blur' },
+                          { id: 'blur', label: 'Blur' },
+                        ] as Array<{ id: BackdropMode; label: string }>
+                      ).map((mode) => {
+                        const active = themeSettings.backdropMode === mode.id;
+                        return (
+                          <button
+                            key={mode.id}
+                            type="button"
+                            onClick={() =>
+                              onUpdateThemeSettings({ ...themeSettings, backdropMode: mode.id })
+                            }
+                            className={`btn-tactile px-2.5 py-2 rounded-control text-xs font-medium border ${
+                              active
+                                ? 'accent-ring border-transparent bg-white/[0.08] text-ghost-50'
+                                : 'glass-control text-ghost-300'
+                            }`}
+                          >
+                            {mode.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="text-[11px] text-ghost-400">
+                      En Linux/WebKitGTK, Auto y los modos de bajo VRAM usan capas translúcidas sin blur para mantener la interfaz fluida y evitar tirones de CPU. Blur GPU requiere GPU Completo.
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="text-xs font-medium text-ghost-200">
+                      Motor unificado de animaciones
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(
+                        [
+                          { id: 'auto', label: 'Auto OS' },
+                          { id: 'fluid', label: 'Fluido' },
+                          { id: 'minimal', label: 'Mínimo' },
+                        ] as Array<{ id: MotionPreference; label: string }>
+                      ).map((mode) => {
+                        const active = themeSettings.motionMode === mode.id;
+                        return (
+                          <button
+                            key={mode.id}
+                            type="button"
+                            onClick={() =>
+                              onUpdateThemeSettings({ ...themeSettings, motionMode: mode.id })
+                            }
+                            className={`btn-tactile px-2.5 py-2 rounded-control text-xs font-medium border ${
+                              active
+                                ? 'accent-ring border-transparent bg-white/[0.08] text-ghost-50'
+                                : 'glass-control text-ghost-300'
+                            }`}
+                          >
+                            {mode.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="text-[11px] text-ghost-400">
+                      Las preferencias Fluido o Mínimo reemplazan al ajuste del sistema operativo cuando las seleccionas manualmente.
+                    </p>
+                  </div>
+                </div>
+
+                {isLinuxClient && (
+                  <div className="pt-3 border-t border-white/[0.06] space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-medium text-ghost-100">
+                          Compositor WebKitGTK en Linux (VRAM vs. 240 Hz)
+                        </div>
+                        <p className="text-[11px] text-ghost-400">
+                          Balanceado (~50 MB VRAM, por defecto) usa Skia CPU multihilo con DMA-BUF y control de arenas para mantener baja VRAM y menor RAM. GPU Completo libera WebKit a 240 Hz; Cero VRAM (~4 MB) usa SHM estático.
+                        </p>
+                      </div>
+                      {linuxRenderMode !== savedLinuxRenderMode && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await api.setLinuxRenderMode(linuxRenderMode, true);
+                            } catch (e: any) {
+                              onShowToast('error', 'No se pudo cambiar el compositor', String(e));
+                            }
+                          }}
+                          className="btn-tactile px-3 py-1.5 rounded-control text-xs font-semibold glass-button-primary shrink-0"
+                        >
+                          Aplicar y reiniciar
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {(
+                        [
+                          { id: 'dmabuf_balanced', label: 'Balanceado (~50MB VRAM)' },
+                          { id: 'gpu_full', label: 'GPU Completo (240Hz)' },
+                          { id: 'zero_vram', label: 'Cero VRAM (~4MB)' },
+                        ] as const
+                      ).map((opt) => {
+                        const active = linuxRenderMode === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={async () => {
+                              setLinuxRenderMode(opt.id);
+                              try {
+                                await api.setLinuxRenderMode(opt.id, false);
+                                if (opt.id === savedLinuxRenderMode) return;
+                                onShowToast(
+                                  'info',
+                                  'Modo guardado',
+                                  'Pulsa "Aplicar y reiniciar" para activar el nuevo motor gráfico.'
+                                );
+                              } catch {}
+                            }}
+                            className={`btn-tactile px-2.5 py-2 rounded-control text-xs font-medium border ${
+                              active
+                                ? 'accent-ring border-transparent bg-white/[0.08] text-ghost-50'
+                                : 'glass-control text-ghost-300'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <label className="flex items-center justify-between py-2 cursor-pointer border-t border-white/[0.06] mt-2">
+                  <div>
+                    <span className="text-xs font-medium text-ghost-100 block">
+                      {t.settings_particles_artwork}
+                    </span>
+                    <span className="text-[11px] text-ghost-400">
+                      Tinte ambiental suave en la vista principal según el color de acento.
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={themeSettings.ambientArtworkEnabled}
+                    onChange={(e) =>
+                      onUpdateThemeSettings({
+                        ...themeSettings,
+                        ambientArtworkEnabled: e.target.checked,
+                      })
+                    }
+                    className="w-4 h-4 accent-[var(--accent)] shrink-0 ml-4"
+                  />
+                </label>
+              </div>
+
+              {/* Partículas con Iconos SVG de Minecraft & Efectos Especiales */}
+              <div className="pt-5 space-y-4">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <h3 className="heading-display text-lg font-bold text-ghost-50">
+                      Partículas Minecraft y Efectos Especiales
+                    </h3>
+                    <p className="text-xs text-ghost-400">
+                      Texturas oficiales de Minecraft en capa trasera con ola ascendente suave en zonas vacías y corriente especial al iniciar o instalar instancias.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => triggerMinecraftBurst('preview')}
+                    className="btn-tactile px-3 py-1.5 rounded-lg glass-control text-xs font-medium text-ghost-100 hover:text-[var(--accent)] flex items-center gap-1.5 shrink-0"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
+                    <span>Probar corriente</span>
+                  </button>
                 </div>
 
                 <div className="space-y-2.5">
                   <label className="flex items-center justify-between py-1.5 cursor-pointer">
-                    <span className="text-xs text-ghost-100">
-                      {t.settings_particles_floating}
-                    </span>
+                    <div>
+                      <span className="text-xs font-medium text-ghost-100 block">
+                        Activar sistema de partículas Minecraft
+                      </span>
+                      <span className="text-[11px] text-ghost-400">
+                        Habilita las texturas nativas detrás del launcher (se pausa al jugar o minimizar).
+                      </span>
+                    </div>
                     <input
                       type="checkbox"
                       checked={themeSettings.particlesEnabled}
@@ -887,14 +1173,41 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           particlesEnabled: e.target.checked,
                         })
                       }
-                      className="w-4 h-4 accent-[var(--accent)]"
+                      className="w-4 h-4 accent-[var(--accent)] shrink-0 ml-4"
                     />
                   </label>
 
                   <label className="flex items-center justify-between py-1.5 cursor-pointer">
-                    <span className="text-xs text-ghost-100">
-                      {t.settings_particles_burst}
-                    </span>
+                    <div>
+                      <span className="text-xs font-medium text-ghost-100 block">
+                        Ola ascendente continua en zonas vacías
+                      </span>
+                      <span className="text-[11px] text-ghost-400">
+                        Mantiene partículas ascendiendo suavemente detrás de tarjetas y ventanas cuando el launcher está abierto.
+                      </span>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={themeSettings.particlesIdleEnabled}
+                      onChange={(e) =>
+                        onUpdateThemeSettings({
+                          ...themeSettings,
+                          particlesIdleEnabled: e.target.checked,
+                        })
+                      }
+                      className="w-4 h-4 accent-[var(--accent)] shrink-0 ml-4"
+                    />
+                  </label>
+
+                  <label className="flex items-center justify-between py-1.5 cursor-pointer">
+                    <div>
+                      <span className="text-xs font-medium text-ghost-100 block">
+                        Corriente ascendente al abrir o instalar
+                      </span>
+                      <span className="text-[11px] text-ghost-400">
+                        Lanza una ola de partículas desde abajo al jugar una instancia, crear perfiles o instalar mods.
+                      </span>
+                    </div>
                     <input
                       type="checkbox"
                       checked={themeSettings.launchBurstEnabled}
@@ -904,26 +1217,81 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           launchBurstEnabled: e.target.checked,
                         })
                       }
-                      className="w-4 h-4 accent-[var(--accent)]"
+                      className="w-4 h-4 accent-[var(--accent)] shrink-0 ml-4"
                     />
                   </label>
+                </div>
 
-                  <label className="flex items-center justify-between py-1.5 cursor-pointer">
-                    <span className="text-xs text-ghost-100">
-                      {t.settings_particles_artwork}
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={themeSettings.ambientArtworkEnabled}
-                      onChange={(e) =>
-                        onUpdateThemeSettings({
-                          ...themeSettings,
-                          ambientArtworkEnabled: e.target.checked,
-                        })
-                      }
-                      className="w-4 h-4 accent-[var(--accent)]"
-                    />
-                  </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                  <div className="space-y-2">
+                    <div className="text-xs font-medium text-ghost-200">
+                      Estilo de partículas
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          { id: 'cherry', label: 'Flores de Cerezo' },
+                          { id: 'crit', label: 'Críticos' },
+                          { id: 'potion', label: 'Pociones' },
+                          { id: 'enchant', label: 'Runas de Mesa' },
+                          { id: 'items', label: 'Corazones & Notas' },
+                          { id: 'all', label: 'Mix Minecraft' },
+                        ] as Array<{ id: ParticlePackId; label: string }>
+                      ).map((opt) => {
+                        const active = themeSettings.particlePack === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              onUpdateThemeSettings({ ...themeSettings, particlePack: opt.id });
+                              triggerMinecraftBurst('preview');
+                            }}
+                            className={`btn-tactile px-2.5 py-1 rounded-lg text-xs font-medium border ${
+                              active
+                                ? 'accent-ring border-transparent bg-white/[0.08] text-ghost-50'
+                                : 'glass-control text-ghost-300'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="text-xs font-medium text-ghost-200">
+                      Densidad de explosión
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(
+                        [
+                          { id: 'subtle', label: 'Sutil (22)' },
+                          { id: 'normal', label: 'Normal (34)' },
+                          { id: 'vivid', label: 'Vívido (48)' },
+                        ] as Array<{ id: ParticleDensity; label: string }>
+                      ).map((opt) => {
+                        const active = themeSettings.particleDensity === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() =>
+                              onUpdateThemeSettings({ ...themeSettings, particleDensity: opt.id })
+                            }
+                            className={`btn-tactile px-2.5 py-1 rounded-lg text-xs font-medium border ${
+                              active
+                                ? 'accent-ring border-transparent bg-white/[0.08] text-ghost-50'
+                                : 'glass-control text-ghost-300'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -939,7 +1307,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               >
                 <div className="space-y-3 pt-1">
                   <div>
-                    <label className="block text-[11px] font-mono text-ghost-300 mb-1">
+                    <label className="block text-[11px] font-medium text-ghost-300 mb-1">
                       {t.settings_hooks_pre}
                     </label>
                     <input
@@ -951,7 +1319,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-mono text-ghost-300 mb-1">
+                    <label className="block text-[11px] font-medium text-ghost-300 mb-1">
                       {t.settings_hooks_post}
                     </label>
                     <input
@@ -1028,7 +1396,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 defaultOpen={false}
               >
                 <div className="pt-2 max-w-md">
-                  <div className="flex justify-between text-xs font-mono mb-1.5 tabular-nums">
+                  <div className="flex justify-between text-xs mb-1.5 tabular-nums">
                     <span className="text-ghost-300">Descargas Simultáneas</span>
                     <span className="text-ghost-50 font-bold">{concurrentDownloads}</span>
                   </div>

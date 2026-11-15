@@ -97,6 +97,39 @@ pub struct ModrinthProject {
     pub title: String,
 }
 
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct ContentUpdateInfo {
+    pub filename: String,
+    pub project_id: String,
+    pub current_version_id: Option<String>,
+    pub current_version_number: Option<String>,
+    pub latest_version_id: String,
+    pub latest_version_number: String,
+    pub latest_version_name: String,
+    pub new_filename: String,
+    pub date_published: String,
+    #[serde(default)]
+    pub pinned: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct ContentUpdateCheckResult {
+    pub updates: Vec<ContentUpdateInfo>,
+    pub unverified_files: Vec<String>,
+    pub checked_count: usize,
+    pub total_files: usize,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct ContentUpdateApplyResult {
+    pub updated_file: ModFileInfo,
+    pub previous_filename: String,
+    pub project_id: String,
+    pub version_id: String,
+    pub version_number: String,
+    pub missing_dependencies: Vec<String>,
+}
+
 #[derive(Debug, Serialize, Deserialize, Default)]
 struct InstalledModsManifest {
     #[serde(default)]
@@ -107,6 +140,8 @@ struct InstalledModsManifest {
 struct InstalledModEntry {
     pub filename: String,
     pub version_id: Option<String>,
+    #[serde(default)]
+    pub pinned: bool,
 }
 
 pub struct ModrinthClient;
@@ -496,6 +531,24 @@ impl ModrinthClient {
             .map_err(|e| format!("Error leyendo versiones: {}", e))?;
 
         Ok(versions)
+    }
+
+    pub async fn get_project(project_id: &str) -> Result<ModrinthProject, String> {
+        let client = Self::get_http_client()?;
+        let url = format!("https://api.modrinth.com/v2/project/{}", url_encode(project_id));
+        let res = client
+            .get(&url)
+            .send()
+            .await
+            .map_err(|e| format!("Error consultando proyecto {}: {}", project_id, e))?;
+
+        if !res.status().is_success() {
+            return Err(format!("Modrinth API proyecto {} devolvió estado: {}", project_id, res.status()));
+        }
+
+        res.json::<ModrinthProject>()
+            .await
+            .map_err(|e| format!("Error parseando proyecto de Modrinth: {}", e))
     }
 
     pub async fn get_version(version_id: &str) -> Result<ModrinthVersion, String> {
@@ -1234,12 +1287,14 @@ impl ModrinthClient {
             let (mut manifest, _) = load_and_prune_manifest(&mods_dir);
 
             for (pid, fname, vid) in &installed_records {
+                let prev_pinned = manifest.mods.get(pid).map(|e| e.pinned).unwrap_or(false);
                 manifest.mods.retain(|k, v| k == pid || &v.filename != fname);
                 manifest.mods.insert(
                     pid.clone(),
                     InstalledModEntry {
                         filename: fname.clone(),
                         version_id: vid.clone(),
+                        pinned: prev_pinned,
                     },
                 );
             }
@@ -1296,6 +1351,633 @@ impl ModrinthClient {
             size: final_size,
         })
     }
+
+    pub async fn check_content_updates(
+        instance_id: &str,
+        kind: &str,
+    ) -> Result<ContentUpdateCheckResult, String> {
+        let valid_kind = validate_content_kind(kind)?;
+        let instance = LauncherManager::load_instances()?
+            .into_iter()
+            .find(|i| i.id == instance_id)
+            .ok_or_else(|| format!("Instancia '{}' no encontrada", instance_id))?;
+
+        let content_dir = InstanceManager::content_dir(instance_id, valid_kind)?;
+        let pinned_keys = load_pinned_keys(&content_dir);
+        let content_dir_clone = content_dir.clone();
+        let hashed_files = tokio::task::spawn_blocking(move || scan_and_hash_content(&content_dir_clone))
+            .await
+            .map_err(|e| format!("Error escaneando contenido: {}", e))?;
+
+        let total_files = hashed_files.len();
+        if total_files == 0 {
+            return Ok(ContentUpdateCheckResult {
+                updates: Vec::new(),
+                unverified_files: Vec::new(),
+                checked_count: 0,
+                total_files: 0,
+            });
+        }
+
+        let mut hash_to_filenames: HashMap<String, Vec<String>> = HashMap::new();
+        let mut unverified_files: Vec<String> = Vec::new();
+        let mut all_hashes: Vec<String> = Vec::new();
+
+        for (filename, maybe_sha1) in hashed_files {
+            if let Some(sha1) = maybe_sha1 {
+                hash_to_filenames
+                    .entry(sha1.clone())
+                    .or_default()
+                    .push(filename);
+                if !all_hashes.contains(&sha1) {
+                    all_hashes.push(sha1);
+                }
+            } else {
+                unverified_files.push(filename);
+            }
+        }
+
+        let client = Self::get_http_client()?;
+        let current_by_hash = Self::lookup_versions_by_hashes(&client, &all_hashes).await?;
+
+        let mut verified_hashes: Vec<String> = Vec::new();
+        for (hash, filenames) in &hash_to_filenames {
+            if current_by_hash.contains_key(hash) {
+                verified_hashes.push(hash.clone());
+            } else {
+                unverified_files.extend(filenames.iter().cloned());
+            }
+        }
+        unverified_files.sort_by(|a, b| a.to_lowercase().cmp(&b.to_lowercase()));
+
+        let checked_count = hash_to_filenames
+            .iter()
+            .filter(|(h, _)| current_by_hash.contains_key(*h))
+            .map(|(_, fns)| fns.len())
+            .sum();
+
+        if verified_hashes.is_empty() {
+            return Ok(ContentUpdateCheckResult {
+                updates: Vec::new(),
+                unverified_files,
+                checked_count: 0,
+                total_files,
+            });
+        }
+
+        let loaders = content_loaders_for_update(valid_kind, &instance.loader);
+        let latest_by_hash = Self::lookup_latest_updates_by_hashes(
+            &client,
+            &verified_hashes,
+            &loaders,
+            &instance.mc_version,
+        )
+        .await?;
+
+        let mut updates: Vec<ContentUpdateInfo> = Vec::new();
+        for hash in &verified_hashes {
+            let Some(current_ver) = current_by_hash.get(hash) else {
+                continue;
+            };
+            let Some(latest_ver) = latest_by_hash.get(hash) else {
+                continue;
+            };
+            if latest_ver.id == current_ver.id {
+                continue;
+            }
+            let Some(target_file) = latest_ver
+                .files
+                .iter()
+                .find(|f| f.primary)
+                .or_else(|| latest_ver.files.first())
+            else {
+                continue;
+            };
+            if target_file
+                .hashes
+                .get("sha1")
+                .is_some_and(|h| h.eq_ignore_ascii_case(hash))
+            {
+                continue;
+            }
+
+            if let Some(filenames) = hash_to_filenames.get(hash) {
+                for filename in filenames {
+                    let final_name =
+                        apply_disabled_suffix(&target_file.filename, filename.ends_with(".disabled"));
+                    let is_pinned = pinned_keys.contains(&normalize_pin_key(filename));
+                    updates.push(ContentUpdateInfo {
+                        filename: filename.clone(),
+                        project_id: latest_ver.project_id.clone(),
+                        current_version_id: Some(current_ver.id.clone()),
+                        current_version_number: Some(current_ver.version_number.clone()),
+                        latest_version_id: latest_ver.id.clone(),
+                        latest_version_number: latest_ver.version_number.clone(),
+                        latest_version_name: latest_ver.name.clone(),
+                        new_filename: final_name,
+                        date_published: latest_ver.date_published.clone(),
+                        pinned: is_pinned,
+                    });
+                }
+            }
+        }
+
+        updates.sort_by(|a, b| a.filename.to_lowercase().cmp(&b.filename.to_lowercase()));
+
+        Ok(ContentUpdateCheckResult {
+            updates,
+            unverified_files,
+            checked_count,
+            total_files,
+        })
+    }
+
+    pub async fn update_content_item(
+        instance_id: &str,
+        kind: &str,
+        current_filename: &str,
+        target_version_id: &str,
+    ) -> Result<ContentUpdateApplyResult, String> {
+        let valid_kind = validate_content_kind(kind)?;
+        let instance = LauncherManager::load_instances()?
+            .into_iter()
+            .find(|i| i.id == instance_id)
+            .ok_or_else(|| format!("Instancia '{}' no encontrada", instance_id))?;
+
+        let content_dir = InstanceManager::content_dir(instance_id, valid_kind)?;
+        let current_path = crate::instances::safe_content_path(&content_dir, current_filename)?;
+        if !current_path.is_file() {
+            return Err(format!("El archivo '{}' ya no existe en la estancia", current_filename));
+        }
+
+        let version = Self::get_version(target_version_id).await?;
+        if !version.game_versions.is_empty()
+            && !version.game_versions.iter().any(|v| v == &instance.mc_version)
+        {
+            return Err(format!(
+                "La versión '{}' no es compatible con Minecraft {}",
+                version.version_number, instance.mc_version
+            ));
+        }
+        if valid_kind == "mods"
+            && !instance.loader.eq_ignore_ascii_case("vanilla")
+            && !version.loaders.is_empty()
+            && !version
+                .loaders
+                .iter()
+                .any(|l| l.eq_ignore_ascii_case(&instance.loader))
+        {
+            return Err(format!(
+                "La versión '{}' no es compatible con el loader {}",
+                version.version_number, instance.loader
+            ));
+        }
+
+        let target_file = version
+            .files
+            .iter()
+            .find(|f| f.primary)
+            .or_else(|| version.files.first())
+            .ok_or_else(|| "La versión de Modrinth no contiene archivos descargables".to_string())?;
+
+        if target_file.filename.trim().is_empty() {
+            return Err("Nombre de archivo remoto inválido".to_string());
+        }
+        let _ = crate::instances::safe_content_path(&content_dir, &target_file.filename)?;
+        validate_modrinth_url(&target_file.url)?;
+        if target_file.size > MAX_MOD_FILE_SIZE {
+            return Err(format!(
+                "El archivo excede el tamaño máximo permitido ({} MB)",
+                MAX_MOD_FILE_SIZE / (1024 * 1024)
+            ));
+        }
+
+        let was_disabled = current_filename.ends_with(".disabled");
+        let final_filename = apply_disabled_suffix(&target_file.filename, was_disabled);
+        let final_path = crate::instances::safe_content_path(&content_dir, &final_filename)?;
+
+        let inst_dir = InstanceManager::get_instance_dir(instance_id)?;
+        let staging_root = inst_dir
+            .join(".ghostty-staging")
+            .join(Uuid::new_v4().to_string());
+        fs::create_dir_all(&staging_root).map_err(|e| e.to_string())?;
+
+        let staged_path = staging_root.join("candidate.bin");
+        let client = Self::get_http_client()?;
+        let final_size = match Self::download_file_to(
+            &client,
+            &target_file.url,
+            &staged_path,
+            target_file.size,
+            &target_file.hashes,
+        )
+        .await
+        {
+            Ok(sz) => sz,
+            Err(e) => {
+                let _ = fs::remove_dir_all(&staging_root);
+                return Err(e);
+            }
+        };
+
+        let missing_dependencies = if valid_kind == "mods" {
+            Self::find_missing_required_dependencies(&content_dir, &version).await
+        } else {
+            Vec::new()
+        };
+
+        let backup_dir = staging_root.join("backup");
+        fs::create_dir_all(&backup_dir).map_err(|e| {
+            let _ = fs::remove_dir_all(&staging_root);
+            e.to_string()
+        })?;
+
+        let instance_lock = get_instance_lock(instance_id);
+        let _guard = instance_lock.lock().await;
+
+        if !current_path.is_file() {
+            let _ = fs::remove_dir_all(&staging_root);
+            return Err(format!(
+                "El archivo '{}' fue movido o eliminado durante la descarga",
+                current_filename
+            ));
+        }
+
+        if let Err(e) = swap_staged_content(&current_path, &staged_path, &final_path, &backup_dir) {
+            let _ = fs::remove_dir_all(&staging_root);
+            return Err(e);
+        }
+
+        if valid_kind == "mods" {
+            if let Err(e) = record_manifest_update(
+                &content_dir,
+                current_filename,
+                &version.project_id,
+                &final_filename,
+                &version.id,
+            ) {
+                eprintln!("[modrinth] advertencia actualizando manifiesto de mods: {}", e);
+            }
+        }
+        rename_pin_key_if_present(&content_dir, current_filename, &final_filename);
+
+        let _ = fs::remove_dir_all(&staging_root);
+
+        Ok(ContentUpdateApplyResult {
+            updated_file: ModFileInfo {
+                icon: None,
+                filename: final_filename.clone(),
+                enabled: !final_filename.ends_with(".disabled"),
+                size: final_size,
+            },
+            previous_filename: current_filename.to_string(),
+            project_id: version.project_id,
+            version_id: version.id,
+            version_number: version.version_number,
+            missing_dependencies,
+        })
+    }
+
+    async fn lookup_versions_by_hashes(
+        client: &reqwest::Client,
+        hashes: &[String],
+    ) -> Result<HashMap<String, ModrinthVersion>, String> {
+        let mut out = HashMap::new();
+        for chunk in hashes.chunks(100) {
+            let payload = serde_json::json!({
+                "hashes": chunk,
+                "algorithm": "sha1"
+            });
+            let partial = Self::post_modrinth_hash_map(
+                client,
+                "https://api.modrinth.com/v2/version_files",
+                &payload,
+            )
+            .await?;
+            out.extend(partial);
+        }
+        Ok(out)
+    }
+
+    async fn lookup_latest_updates_by_hashes(
+        client: &reqwest::Client,
+        hashes: &[String],
+        loaders: &[String],
+        mc_version: &str,
+    ) -> Result<HashMap<String, ModrinthVersion>, String> {
+        let mut out = HashMap::new();
+        for chunk in hashes.chunks(100) {
+            let payload = serde_json::json!({
+                "hashes": chunk,
+                "algorithm": "sha1",
+                "loaders": loaders,
+                "game_versions": [mc_version]
+            });
+            let partial = Self::post_modrinth_hash_map(
+                client,
+                "https://api.modrinth.com/v2/version_files/update",
+                &payload,
+            )
+            .await?;
+            out.extend(partial);
+        }
+        Ok(out)
+    }
+
+    async fn post_modrinth_hash_map(
+        client: &reqwest::Client,
+        url: &str,
+        payload: &Value,
+    ) -> Result<HashMap<String, ModrinthVersion>, String> {
+        let mut attempts = 0u8;
+        loop {
+            attempts += 1;
+            let resp = client
+                .post(url)
+                .json(payload)
+                .send()
+                .await
+                .map_err(|e| format!("Error conectando con Modrinth: {}", e))?;
+
+            if resp.status().as_u16() == 429 && attempts <= 2 {
+                let wait_secs = resp
+                    .headers()
+                    .get("retry-after")
+                    .and_then(|v| v.to_str().ok())
+                    .and_then(|s| s.parse::<u64>().ok())
+                    .unwrap_or(2)
+                    .min(5);
+                tokio::time::sleep(std::time::Duration::from_secs(wait_secs)).await;
+                continue;
+            }
+
+            if !resp.status().is_success() {
+                return Err(format!("Error HTTP de Modrinth: {}", resp.status()));
+            }
+
+            return resp
+                .json::<HashMap<String, ModrinthVersion>>()
+                .await
+                .map_err(|e| format!("Error parseando respuesta de Modrinth: {}", e));
+        }
+    }
+
+    async fn find_missing_required_dependencies(
+        mods_dir: &Path,
+        version: &ModrinthVersion,
+    ) -> Vec<String> {
+        let (installed_project_ids, _, _) = collect_installed_identifiers(mods_dir);
+        let mut missing = Vec::new();
+        for dep in &version.dependencies {
+            if dep.dependency_type.eq_ignore_ascii_case("required") {
+                if let Some(pid) = &dep.project_id {
+                    if !installed_project_ids.contains(pid) {
+                        let label = match Self::get_project(pid).await {
+                            Ok(proj) => proj.title,
+                            Err(_) => pid.clone(),
+                        };
+                        if !missing.contains(&label) {
+                            missing.push(label);
+                        }
+                    }
+                }
+            }
+        }
+        missing
+    }
+
+    pub fn get_pinned_content(instance_id: &str, kind: &str) -> Result<Vec<String>, String> {
+        let valid_kind = validate_content_kind(kind)?;
+        let content_dir = InstanceManager::content_dir(instance_id, valid_kind)?;
+        let mut list: Vec<String> = load_pinned_keys(&content_dir).into_iter().collect();
+        list.sort();
+        Ok(list)
+    }
+
+    pub fn toggle_content_pin(
+        instance_id: &str,
+        kind: &str,
+        filename: &str,
+    ) -> Result<Vec<String>, String> {
+        let valid_kind = validate_content_kind(kind)?;
+        let content_dir = InstanceManager::content_dir(instance_id, valid_kind)?;
+        let _ = crate::instances::safe_content_path(&content_dir, filename)?;
+        let key = normalize_pin_key(filename);
+        let mut pins = load_pinned_keys(&content_dir);
+        let now_pinned = if pins.contains(&key) {
+            pins.remove(&key);
+            false
+        } else {
+            pins.insert(key.clone());
+            true
+        };
+        save_pinned_keys(&content_dir, &pins)?;
+
+        if valid_kind == "mods" {
+            let manifest_path = content_dir.join(".ghostty-mods.json");
+            let (mut manifest, _) = load_and_prune_manifest(&content_dir);
+            let mut changed = false;
+            for entry in manifest.mods.values_mut() {
+                if normalize_pin_key(&entry.filename) == key {
+                    entry.pinned = now_pinned;
+                    changed = true;
+                }
+            }
+            if changed {
+                if let Ok(json) = serde_json::to_string_pretty(&manifest) {
+                    let _ = fs::write(&manifest_path, json);
+                }
+            }
+        }
+
+        let mut list: Vec<String> = pins.into_iter().collect();
+        list.sort();
+        Ok(list)
+    }
+}
+
+pub(crate) fn normalize_pin_key(filename: &str) -> String {
+    filename
+        .trim()
+        .strip_suffix(".disabled")
+        .unwrap_or(filename.trim())
+        .to_string()
+}
+
+pub(crate) fn load_pinned_keys(content_dir: &Path) -> HashSet<String> {
+    let path = content_dir.join(".ghostty-pins.json");
+    let raw: Vec<String> = fs::read_to_string(&path)
+        .ok()
+        .and_then(|c| serde_json::from_str(&c).ok())
+        .unwrap_or_default();
+    raw.into_iter().map(|s| normalize_pin_key(&s)).collect()
+}
+
+fn save_pinned_keys(content_dir: &Path, pins: &HashSet<String>) -> Result<(), String> {
+    let path = content_dir.join(".ghostty-pins.json");
+    let mut sorted: Vec<String> = pins.iter().cloned().collect();
+    sorted.sort();
+    let json = serde_json::to_string_pretty(&sorted).map_err(|e| e.to_string())?;
+    let tmp = path.with_extension(format!("tmp.{}", Uuid::new_v4()));
+    fs::write(&tmp, json).map_err(|e| {
+        let _ = fs::remove_file(&tmp);
+        e.to_string()
+    })?;
+    safe_replace_file(&tmp, &path).map_err(|e| {
+        let _ = fs::remove_file(&tmp);
+        e.to_string()
+    })
+}
+
+fn rename_pin_key_if_present(content_dir: &Path, old_filename: &str, new_filename: &str) {
+    let old_key = normalize_pin_key(old_filename);
+    let new_key = normalize_pin_key(new_filename);
+    if old_key == new_key {
+        return;
+    }
+    let mut pins = load_pinned_keys(content_dir);
+    if pins.remove(&old_key) {
+        pins.insert(new_key);
+        let _ = save_pinned_keys(content_dir, &pins);
+    }
+}
+
+fn validate_content_kind(kind: &str) -> Result<&'static str, String> {
+    match kind {
+        "mods" => Ok("mods"),
+        "resourcepacks" => Ok("resourcepacks"),
+        "shaderpacks" => Ok("shaderpacks"),
+        _ => Err(format!("Categoría de contenido no soportada: '{}'", kind)),
+    }
+}
+
+fn content_loaders_for_update(kind: &str, instance_loader: &str) -> Vec<String> {
+    match kind {
+        "resourcepacks" => vec!["minecraft".to_string()],
+        "shaderpacks" => vec![
+            "iris".to_string(),
+            "optifine".to_string(),
+            "canvas".to_string(),
+            "minecraft".to_string(),
+        ],
+        _ => {
+            let lower = instance_loader.trim().to_lowercase();
+            if lower.is_empty() || lower == "vanilla" {
+                vec!["minecraft".to_string()]
+            } else {
+                vec![lower]
+            }
+        }
+    }
+}
+
+fn apply_disabled_suffix(filename: &str, disabled: bool) -> String {
+    let base = filename.strip_suffix(".disabled").unwrap_or(filename);
+    if disabled {
+        format!("{}.disabled", base)
+    } else {
+        base.to_string()
+    }
+}
+
+fn scan_and_hash_content(dir: &Path) -> Vec<(String, Option<String>)> {
+    let mut results = Vec::new();
+    let Ok(entries) = fs::read_dir(dir) else {
+        return results;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let fname = entry.file_name().to_string_lossy().to_string();
+        let is_content = fname.ends_with(".jar")
+            || fname.ends_with(".jar.disabled")
+            || fname.ends_with(".zip")
+            || fname.ends_with(".zip.disabled");
+        if is_content {
+            let sha1 = compute_file_sha1(&path);
+            results.push((fname, sha1));
+        }
+    }
+    results
+}
+
+fn swap_staged_content(
+    current_path: &Path,
+    staged_path: &Path,
+    final_path: &Path,
+    backup_dir: &Path,
+) -> Result<(), String> {
+    let current_backup = backup_dir.join("previous.bin");
+    fs::rename(current_path, &current_backup).map_err(|e| {
+        format!(
+            "No se pudo respaldar '{}': {}",
+            current_path.display(),
+            e
+        )
+    })?;
+
+    let mut collision_backup: Option<PathBuf> = None;
+    if final_path != current_path && final_path.exists() {
+        let cb = backup_dir.join("collision.bin");
+        if let Err(e) = fs::rename(final_path, &cb) {
+            let _ = fs::rename(&current_backup, current_path);
+            return Err(format!(
+                "No se pudo respaldar colisión '{}': {}",
+                final_path.display(),
+                e
+            ));
+        }
+        collision_backup = Some(cb);
+    }
+
+    if let Err(e) = fs::rename(staged_path, final_path) {
+        let _ = fs::rename(&current_backup, current_path);
+        if let Some(cb) = collision_backup {
+            let _ = fs::rename(cb, final_path);
+        }
+        return Err(format!("Error aplicando actualización: {}", e));
+    }
+
+    Ok(())
+}
+
+fn record_manifest_update(
+    mods_dir: &Path,
+    old_filename: &str,
+    project_id: &str,
+    new_filename: &str,
+    version_id: &str,
+) -> Result<(), String> {
+    let manifest_path = mods_dir.join(".ghostty-mods.json");
+    let (mut manifest, _) = load_and_prune_manifest(mods_dir);
+    let pins = load_pinned_keys(mods_dir);
+    let is_pinned = pins.contains(&normalize_pin_key(old_filename))
+        || pins.contains(&normalize_pin_key(new_filename));
+    manifest.mods.retain(|pid, entry| {
+        pid != project_id && entry.filename != old_filename && entry.filename != new_filename
+    });
+    manifest.mods.insert(
+        project_id.to_string(),
+        InstalledModEntry {
+            filename: new_filename.to_string(),
+            version_id: Some(version_id.to_string()),
+            pinned: is_pinned,
+        },
+    );
+    let manifest_json = serde_json::to_string_pretty(&manifest)
+        .map_err(|e| format!("Fallo serializando manifiesto: {}", e))?;
+    let temp_manifest = manifest_path.with_extension(format!("tmp.{}", Uuid::new_v4()));
+    fs::write(&temp_manifest, manifest_json).map_err(|e| {
+        let _ = fs::remove_file(&temp_manifest);
+        e.to_string()
+    })?;
+    safe_replace_file(&temp_manifest, &manifest_path).map_err(|e| {
+        let _ = fs::remove_file(&temp_manifest);
+        e.to_string()
+    })?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -1372,5 +2054,72 @@ mod tests {
         assert_eq!(vers[0].id, "v_release_stable", "Release must come before beta and alpha");
         assert_eq!(vers[1].id, "v_beta_new", "Beta must come before alpha");
         assert_eq!(vers[2].id, "v_alpha");
+    }
+
+    #[test]
+    fn test_apply_disabled_suffix_preserves_without_doubling() {
+        assert_eq!(apply_disabled_suffix("sodium-0.6.0.jar", false), "sodium-0.6.0.jar");
+        assert_eq!(apply_disabled_suffix("sodium-0.6.0.jar", true), "sodium-0.6.0.jar.disabled");
+        assert_eq!(apply_disabled_suffix("sodium-0.6.0.jar.disabled", true), "sodium-0.6.0.jar.disabled");
+        assert_eq!(apply_disabled_suffix("pack.zip.disabled", false), "pack.zip");
+    }
+
+    #[test]
+    fn test_validate_content_kind_and_loaders() {
+        assert_eq!(validate_content_kind("mods").unwrap(), "mods");
+        assert_eq!(validate_content_kind("resourcepacks").unwrap(), "resourcepacks");
+        assert_eq!(validate_content_kind("shaderpacks").unwrap(), "shaderpacks");
+        assert!(validate_content_kind("../mods").is_err());
+
+        assert_eq!(content_loaders_for_update("mods", "Fabric"), vec!["fabric"]);
+        assert_eq!(content_loaders_for_update("resourcepacks", "fabric"), vec!["minecraft"]);
+        assert!(content_loaders_for_update("shaderpacks", "fabric").contains(&"iris".to_string()));
+    }
+
+    #[test]
+    fn test_swap_staged_content_and_rollback() {
+        let base = std::env::temp_dir().join(format!("ghostty_swap_{}", Uuid::new_v4()));
+        let mods_dir = base.join("mods");
+        let backup_dir = base.join("backup");
+        fs::create_dir_all(&mods_dir).unwrap();
+        fs::create_dir_all(&backup_dir).unwrap();
+
+        let old_file = mods_dir.join("mod-1.0.jar.disabled");
+        let new_file = mods_dir.join("mod-2.0.jar.disabled");
+        let staged = base.join("staged.bin");
+        fs::write(&old_file, b"old-bytes").unwrap();
+        fs::write(&staged, b"new-bytes").unwrap();
+
+        swap_staged_content(&old_file, &staged, &new_file, &backup_dir).unwrap();
+        assert!(!old_file.exists());
+        assert_eq!(fs::read(&new_file).unwrap(), b"new-bytes");
+
+        // Rollback check when staged source does not exist
+        let missing_staged = base.join("missing.bin");
+        let target_third = mods_dir.join("mod-3.0.jar.disabled");
+        let err = swap_staged_content(&new_file, &missing_staged, &target_third, &backup_dir);
+        assert!(err.is_err());
+        assert_eq!(fs::read(&new_file).unwrap(), b"new-bytes");
+        assert!(!target_third.exists());
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn test_record_manifest_update_updates_entry() {
+        let base = std::env::temp_dir().join(format!("ghostty_manifest_{}", Uuid::new_v4()));
+        fs::create_dir_all(&base).unwrap();
+        let jar_old = base.join("old.jar");
+        let jar_new = base.join("new.jar");
+        fs::write(&jar_new, b"new").unwrap();
+
+        record_manifest_update(&base, "old.jar", "proj123", "new.jar", "ver999").unwrap();
+        let (_, map) = load_and_prune_manifest(&base);
+        let entry = map.get("proj123").unwrap();
+        assert_eq!(entry.filename, "new.jar");
+        assert_eq!(entry.version_id.as_deref(), Some("ver999"));
+        assert!(!jar_old.exists());
+
+        let _ = fs::remove_dir_all(&base);
     }
 }

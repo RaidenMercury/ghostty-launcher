@@ -12,6 +12,7 @@ import {
 import { SystemJavaInfo } from '../types';
 import { api } from '../services/api';
 import { useI18n } from '../utils/i18n';
+import { OverlayLayer } from './OverlayLayer';
 
 interface JavaDownloadModalProps {
   isOpen: boolean;
@@ -252,16 +253,19 @@ export const JavaDownloadModal: React.FC<JavaDownloadModalProps> = ({
     }
   };
 
-  if (!isOpen) return null;
-
   const currentProviderObj = PROVIDERS.find((p) => p.id === selectedProvider) || PROVIDERS[0];
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div onClick={onClose} className="fixed inset-0 modal-scrim" />
-
-        <div className="relative w-full max-w-4xl h-[560px] glass-panel-strong text-ghost-100 z-10 overflow-hidden flex flex-col rounded-2xl shadow-2xl border border-[var(--glass-border)]">
+      {isOpen && (
+        <OverlayLayer
+          onClose={isDownloading ? undefined : onClose}
+          closeOnBackdrop={!isDownloading}
+          tier="modal"
+          maxWidthClass="max-w-4xl"
+          ariaLabel={t.java_modal_title}
+          className="h-[560px] text-ghost-100 overflow-hidden flex flex-col"
+        >
           {/* Header */}
           <div className="flex items-center justify-between px-6 py-3.5 border-b glass-divider shrink-0">
             <div className="flex items-center gap-3">
@@ -291,7 +295,7 @@ export const JavaDownloadModal: React.FC<JavaDownloadModalProps> = ({
             {/* Column 1: Providers (25% / 3 cols) */}
             <div className="col-span-3 border-r glass-divider p-3 flex flex-col justify-between bg-black/20">
               <div className="space-y-1">
-                <span className="block text-[10px] font-mono uppercase text-ghost-400 px-2 mb-2 font-semibold tracking-wider">
+                <span className="block text-[10px] uppercase text-ghost-400 px-2 mb-2 font-semibold tracking-wider">
                   {t.java_provider}
                 </span>
                 <div className="space-y-1.5">
@@ -328,7 +332,7 @@ export const JavaDownloadModal: React.FC<JavaDownloadModalProps> = ({
 
             {/* Column 2: Versión Principal (25% / 3 cols) */}
             <div className="col-span-3 border-r glass-divider p-3 flex flex-col bg-black/10">
-              <span className="block text-[10px] font-mono uppercase text-ghost-400 px-2 mb-2 font-semibold tracking-wider">
+              <span className="block text-[10px] uppercase text-ghost-400 px-2 mb-2 font-semibold tracking-wider">
                 {t.java_major_version}
               </span>
 
@@ -341,7 +345,7 @@ export const JavaDownloadModal: React.FC<JavaDownloadModalProps> = ({
                       key={major}
                       type="button"
                       onClick={() => setSelectedMajor(major)}
-                      className={`btn-tactile w-full h-9 px-3 rounded-xl text-left flex items-center justify-between text-xs font-mono transition-all border ${
+                      className={`btn-tactile w-full h-9 px-3 rounded-xl text-left flex items-center justify-between text-xs transition-all border ${
                         isSelected
                           ? 'accent-bg text-white font-bold border-transparent shadow-sm'
                           : 'border-transparent hover:bg-white/5 text-ghost-300 hover:text-ghost-100'
@@ -369,16 +373,16 @@ export const JavaDownloadModal: React.FC<JavaDownloadModalProps> = ({
             <div className="col-span-6 p-3 flex flex-col justify-between min-w-0 bg-black/5">
               <div className="flex-1 min-h-0 flex flex-col">
                 <div className="flex items-center justify-between px-1 mb-2">
-                  <span className="text-xs font-mono font-bold text-ghost-200">
+                  <span className="text-xs font-bold text-ghost-200">
                     {currentProviderObj.name}
                   </span>
-                  <span className="text-[10px] font-mono text-ghost-400">
+                  <span className="text-[10px] text-ghost-400 tabular-nums">
                     {tableEntries.length} {t.java_packages_count}
                   </span>
                 </div>
 
                 {/* Table Header */}
-                <div className="grid grid-cols-12 gap-2 px-3 py-1.5 rounded-lg bg-black/30 border border-white/5 text-[10px] font-mono font-bold text-ghost-400 uppercase tracking-wider shrink-0 mb-1.5">
+                <div className="grid grid-cols-12 gap-2 px-3 py-1.5 rounded-lg bg-black/30 border border-white/5 text-[10px] font-bold text-ghost-400 uppercase tracking-wider shrink-0 mb-1.5">
                   <span className="col-span-3">{t.java_col_version}</span>
                   <span className="col-span-5">{t.java_col_name}</span>
                   <span className="col-span-2 text-center">{t.java_col_released}</span>
@@ -393,7 +397,7 @@ export const JavaDownloadModal: React.FC<JavaDownloadModalProps> = ({
                       <div
                         key={row.version}
                         onClick={() => setSelectedRow(row)}
-                        className={`grid grid-cols-12 gap-2 px-3 py-2 rounded-xl text-xs font-mono cursor-pointer transition-all border items-center ${
+                        className={`grid grid-cols-12 gap-2 px-3 py-2 rounded-xl text-xs cursor-pointer transition-all border items-center ${
                           isSelected
                             ? 'accent-pill-tint border-[var(--accent)] font-semibold shadow-sm'
                             : 'border-transparent hover:bg-white/5 text-ghost-300'
@@ -485,8 +489,8 @@ export const JavaDownloadModal: React.FC<JavaDownloadModalProps> = ({
               </button>
             </div>
           </div>
-        </div>
-      </div>
+        </OverlayLayer>
+      )}
     </AnimatePresence>
   );
 };

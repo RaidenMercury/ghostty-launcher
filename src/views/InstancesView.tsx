@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { motion, Reorder, useDragControls } from 'framer-motion';
+import { motion, AnimatePresence, Reorder, useDragControls } from 'framer-motion';
 import {
   Play,
   Sliders,
@@ -21,13 +21,12 @@ import {
   Check,
 } from 'lucide-react';
 import { Instance } from '../types';
-import { triggerLaunchConfetti } from '../utils/confetti';
 import { InstanceIcon } from '../components/InstanceIcon';
-import { SpotlightCard } from '../components/SpotlightCard';
 import { AccordionSection } from '../components/AccordionSection';
 import { GhosttyMascot } from '../components/GhosttyMascot';
 import { HeroMovingCanvas } from '../components/HeroMovingCanvas';
 import { useI18n } from '../utils/i18n';
+import { useMotionEngine } from '../motion/MotionEngine';
 
 interface InstancesViewProps {
   instances: Instance[];
@@ -46,8 +45,9 @@ interface InstancesViewProps {
   onDeleteInstance: (id: string) => void;
   isLaunching: boolean;
   playingInstanceId?: string | null;
-  launchBurstEnabled?: boolean;
   ambientArtworkEnabled?: boolean;
+  renderMode?: 'gpu_full' | 'dmabuf_balanced' | 'zero_vram';
+  isOverlayOpen?: boolean;
 }
 
 function formatPlaytime(secs: number = 0): string {
@@ -90,24 +90,21 @@ const InstanceReorderItem: React.FC<InstanceReorderItemProps> = ({
       dragElastic={0}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
-      transition={{ type: 'spring', stiffness: 500, damping: 38, mass: 0.6 }}
-      style={{ willChange: 'transform' }}
+      transition={{ duration: 0.14 }}
       className={`relative select-none ${isDragging ? 'z-50' : 'z-0'}`}
     >
-      <SpotlightCard
+      <div
         data-instance-id={inst.id}
-        disableScale={isDragging}
         onClick={() => {
           if (isDragging) return;
           onSelectInstance(inst);
         }}
-        isSelected={isSelected && !isDragging}
-        className={`glass-card instance-card p-3.5 cursor-pointer group relative ${
+        className={`instance-card p-3 cursor-pointer group relative ${
           isDragging
-            ? 'shadow-2xl brightness-110 border-white/30 backdrop-blur-none bg-[#161622]'
+            ? 'shadow-2xl border-white/30 bg-[var(--bg-elevated)]'
             : isSelected
-            ? 'ring-2 ring-[var(--accent)]/70 bg-[var(--glass-hover)] shadow-md transition-colors duration-150'
-            : 'hover:border-white/20 transition-colors duration-150'
+            ? 'active'
+            : ''
         }`}
       >
         <div className="flex items-center gap-3 relative z-10">
@@ -146,14 +143,18 @@ const InstanceReorderItem: React.FC<InstanceReorderItemProps> = ({
             </div>
 
             <div className="flex items-center justify-between gap-2 mt-1">
-              <div className="flex items-center gap-1.5 text-[11px] font-mono text-ghost-400 tabular-nums truncate">
+              <div className="flex items-center gap-1.5 text-[11px] text-ghost-400 tabular-nums truncate">
                 <span className="uppercase text-ghost-200 font-medium">
-                  {inst.loader}
+                  {inst.loader === 'horizon' ? 'Horizon' : inst.loader}
                 </span>
-                <span>•</span>
+                <span>·</span>
                 <span>{inst.mc_version}</span>
-                <span>•</span>
-                <span>{inst.memory_max_mb ? (inst.memory_max_mb / 1024).toFixed(0) : '4'}G</span>
+                {inst.loader !== 'horizon' && (
+                  <>
+                    <span>·</span>
+                    <span>{inst.memory_max_mb ? (inst.memory_max_mb / 1024).toFixed(0) : '4'}G</span>
+                  </>
+                )}
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
@@ -187,7 +188,7 @@ const InstanceReorderItem: React.FC<InstanceReorderItemProps> = ({
             </div>
           </div>
         </div>
-      </SpotlightCard>
+      </div>
     </Reorder.Item>
   );
 };
@@ -209,10 +210,12 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
   onDeleteInstance,
   isLaunching,
   playingInstanceId,
-  launchBurstEnabled = true,
   ambientArtworkEnabled = true,
+  renderMode = 'dmabuf_balanced',
+  isOverlayOpen = false,
 }) => {
   const { t } = useI18n();
+  const { reduced } = useMotionEngine();
 
   const getGroupLabel = (name: string): string => {
     const lower = name.toLowerCase();
@@ -412,13 +415,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
     }
   };
 
-  const handleLaunchClick = (e: React.MouseEvent, inst: Instance) => {
-    if (launchBurstEnabled) {
-      const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-      const x = (rect.left + rect.width / 2) / window.innerWidth;
-      const y = (rect.top + rect.height / 2) / window.innerHeight;
-      triggerLaunchConfetti(x, y);
-    }
+  const handleLaunchClick = (_e: React.MouseEvent, inst: Instance) => {
     onLaunch(inst);
   };
 
@@ -522,7 +519,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
           onWheel={(e) => {
             if (tabsRef.current) tabsRef.current.scrollLeft += e.deltaY;
           }}
-          className="flex items-center gap-1.5 overflow-x-auto pb-2.5 mb-1 text-[11px] font-mono overscroll-x-contain"
+          className="flex items-center gap-1.5 overflow-x-auto pb-2.5 mb-1 text-[11px] font-medium overscroll-x-contain"
           style={{ scrollbarWidth: 'thin' }}
         >
           {customGroups.map((g) => {
@@ -543,14 +540,14 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
               <div
                 key={g}
                 data-group-tab={g}
-                className={`relative group/tab shrink-0 rounded-full ${
+                className={`relative group/tab shrink-0 rounded-lg ${
                   dragOverGroup === g ? 'ring-2 ring-[var(--accent)]' : ''
                 }`}
               >
                 <button
                   type="button"
                   onClick={() => setActiveGroup(g)}
-                  className={`btn-tactile px-3 py-1 rounded-full uppercase transition-colors border flex items-center gap-1.5 ${
+                  className={`btn-tactile px-2.5 py-0.5 rounded-lg uppercase transition-colors border flex items-center gap-1.5 text-[10px] ${
                     active
                       ? 'accent-pill-tint font-bold'
                       : 'glass-control text-ghost-300 hover:text-ghost-50'
@@ -567,7 +564,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                       e.stopPropagation();
                       handleDeleteGroup(g);
                     }}
-                    className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-spectral-rose text-white text-[9px] items-center justify-center hidden group-hover/tab:flex font-bold"
+                    className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-md bg-spectral-rose text-white text-[9px] items-center justify-center hidden group-hover/tab:flex font-bold"
                     title={`Eliminar grupo "${getGroupLabel(g)}"`}
                   >
                     ×
@@ -592,12 +589,12 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                     setNewGroupName('');
                   }
                 }}
-                className="w-28 px-2 py-0.5 rounded-full glass-control text-xs font-mono"
+                className="w-28 px-2 py-0.5 rounded-lg glass-control text-xs"
               />
               <button
                 type="button"
                 onClick={handleCreateGroup}
-                className="btn-tactile p-1 rounded-full accent-bg text-white"
+                className="btn-tactile p-1 rounded-lg accent-bg text-white"
                 title="Guardar grupo"
               >
                 <Check className="w-3 h-3" />
@@ -608,7 +605,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                   setIsCreatingGroup(false);
                   setNewGroupName('');
                 }}
-                className="btn-tactile p-1 rounded-full glass-control text-ghost-300"
+                className="btn-tactile p-1 rounded-lg glass-control text-ghost-300"
                 title="Cancelar"
               >
                 <X className="w-3 h-3" />
@@ -618,7 +615,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
             <button
               type="button"
               onClick={() => setIsCreatingGroup(true)}
-              className="btn-tactile px-2.5 py-1 rounded-full border border-dashed border-white/20 text-ghost-400 hover:text-ghost-50 hover:border-white/40 flex items-center gap-1 shrink-0 text-[10px]"
+              className="btn-tactile px-2.5 py-0.5 rounded-lg border border-dashed border-white/20 text-ghost-400 hover:text-ghost-50 hover:border-white/40 flex items-center gap-1 shrink-0 text-[10px]"
               title="Crear nuevo grupo para organizar tus modpacks"
             >
               <FolderPlus className="w-3 h-3" />
@@ -661,63 +658,70 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
         </div>
       </div>
 
-      <div className="flex-1 flex flex-col glass-panel overflow-hidden relative">
+      <div className="flex-1 flex flex-col rounded-2xl bg-[var(--bg-surface)] border border-white/[0.07] overflow-hidden relative">
         {currentHero ? (
-          <>
-            <div className="relative h-64 lg:h-72 w-full overflow-hidden shrink-0 flex flex-col justify-end p-8 border-b glass-divider">
-              {ambientArtworkEnabled && (
-                <div className="absolute inset-0 overflow-hidden pointer-events-none">
-                  <HeroMovingCanvas icon={currentHero.icon} />
-                  <div
-                    className="absolute inset-0 pointer-events-none"
-                    style={{
-                      background:
-                        'radial-gradient(ellipse 70% 60% at 20% 30%, rgba(var(--accent-rgb), 0.22), transparent 70%)',
-                    }}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={currentHero.id}
+              initial={reduced ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduced ? undefined : { opacity: 0, y: -4 }}
+              transition={{ duration: reduced ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+              className="flex-1 flex flex-col overflow-hidden"
+            >
+              <div className="relative h-60 lg:h-64 w-full overflow-hidden shrink-0 flex flex-col justify-end p-8 bg-gradient-to-b from-white/[0.03] to-transparent">
+                {ambientArtworkEnabled && (
+                  <HeroMovingCanvas
+                    icon={currentHero.icon}
+                    isGameRunning={Boolean(playingInstanceId)}
+                    renderMode={renderMode}
+                    paused={isOverlayOpen}
                   />
-                </div>
-              )}
-              <div className="absolute inset-0 smoked-scrim-hero pointer-events-none" />
+                )}
+                <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-[var(--bg-surface)] via-transparent to-transparent" />
 
-              <div className="relative z-10 flex flex-wrap items-end justify-between gap-6">
-                <div className="flex items-center gap-5 min-w-0">
-                  <motion.div
-                    key={currentHero.id}
-                    initial={{ scale: 0.94, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
-                    className="w-20 h-20 lg:w-24 lg:h-24 rounded-card glass-control p-2.5 flex items-center justify-center shadow-2xl shrink-0"
-                  >
-                    <InstanceIcon icon={currentHero.icon} alt={currentHero.name} />
-                  </motion.div>
+                <div className="relative z-10 flex flex-wrap items-end justify-between gap-6">
+                  <div className="flex items-center gap-5 min-w-0">
+                    <div className="w-20 h-20 rounded-xl bg-black/25 p-2.5 flex items-center justify-center shrink-0">
+                      <InstanceIcon icon={currentHero.icon} alt={currentHero.name} />
+                    </div>
 
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-                      <span className="text-[11px] font-mono uppercase px-2.5 py-0.5 rounded-full accent-pill-tint border font-semibold tracking-wider tabular-nums">
-                        {currentHero.loader} {currentHero.mc_version}
+                      <span className="text-[11px] uppercase px-2.5 py-0.5 rounded bg-[var(--accent-soft)] border border-[var(--accent-border)] text-ghost-50 font-semibold tracking-wide tabular-nums">
+                        {currentHero.loader === 'horizon' ? 'Horizon Rust' : currentHero.loader} · {currentHero.mc_version}
                       </span>
                       {currentHeroGroup && (
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full border border-white/15 text-ghost-300 bg-black/25">
+                        <span className="text-[11px] px-2 py-0.5 rounded border border-white/15 text-ghost-300 bg-black/25">
                           {currentHeroGroup}
                         </span>
                       )}
-                      <span className="text-xs font-mono text-ghost-400 tabular-nums">
+                      <span className="text-xs text-ghost-400 tabular-nums">
                         {formatPlaytime((currentHero.play_time_minutes || 0) * 60)}
                       </span>
                     </div>
 
-                    <h2 className="heading-display text-4xl lg:text-5xl font-extrabold text-ghost-50 truncate drop-shadow-sm">
+                    <h2 className="heading-display text-3xl lg:text-4xl font-extrabold text-ghost-50 truncate">
                       {currentHero.name}
                     </h2>
 
-                    <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-ghost-300 mt-2 tabular-nums">
-                      <span className="flex items-center gap-1.5 text-spectral-mint">
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-ghost-300 mt-1.5 tabular-nums">
+                      <span className="flex items-center gap-1.5 text-emerald-400 font-medium">
                         <Clock className="w-3.5 h-3.5" />
                         {t.ready_to_play}
                       </span>
-                      <span className="opacity-40">•</span>
-                      <span>RAM: {currentHero.memory_max_mb ? (currentHero.memory_max_mb / 1024).toFixed(1) : '4.0'} GB</span>
-                      <span className="opacity-40">•</span>
+                      {currentHero.loader !== 'horizon' ? (
+                        <>
+                          <span className="opacity-40">·</span>
+                          <span>RAM: {currentHero.memory_max_mb ? (currentHero.memory_max_mb / 1024).toFixed(1) : '4.0'} GB</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="opacity-40">·</span>
+                          <span>Motor nativo Rust</span>
+                        </>
+                      )}
+                      <span className="opacity-40">·</span>
                       <span>
                         {currentHero.resolution?.width || 1920}×{currentHero.resolution?.height || 1080}
                       </span>
@@ -725,29 +729,24 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                   </div>
                 </div>
 
-                <motion.button
-                  whileHover={{ scale: 1.025, y: -1 }}
-                  whileTap={{ scale: 0.97 }}
-                  transition={{ type: 'spring', stiffness: 450, damping: 28 }}
+                <button
+                  type="button"
                   onClick={(e) => handleLaunchClick(e, currentHero)}
                   disabled={isLaunching || playingInstanceId === currentHero.id}
-                  className="group relative px-9 py-4 rounded-card accent-bg text-white heading-display font-extrabold text-xl tracking-wider shadow-[0_12px_32px_-6px_rgba(var(--accent-rgb),0.55)] flex items-center gap-3 border border-white/25 disabled:opacity-70 overflow-hidden shrink-0 cursor-pointer"
+                  className="px-7 py-3.5 glass-button-primary heading-display font-bold text-lg tracking-wide flex items-center gap-2.5 disabled:opacity-65 shrink-0 cursor-pointer"
                 >
-                  <span className="pointer-events-none absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-out bg-gradient-to-r from-transparent via-white/25 to-transparent skew-x-12" />
                   {playingInstanceId === currentHero.id ? (
                     <>
-                      <Loader2 className="w-5 h-5 relative z-10 animate-spin" />
-                      <span className="relative z-10">{t.in_game}</span>
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                      <span>{t.in_game}</span>
                     </>
                   ) : (
                     <>
-                      <Play className="w-5 h-5 fill-current relative z-10" />
-                      <span className="relative z-10">
-                        {isLaunching ? t.launching : t.play_now}
-                      </span>
+                      <Play className="w-5 h-5 fill-current" />
+                      <span>{isLaunching ? t.launching : t.play_now}</span>
                     </>
                   )}
-                </motion.button>
+                </button>
               </div>
             </div>
 
@@ -846,9 +845,9 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                   icon={<Cpu className="w-4 h-4 accent-text" />}
                   defaultOpen={true}
                 >
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2 text-xs font-mono">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2 text-xs">
                     <div>
-                      <span className="text-[10px] uppercase text-ghost-400 block mb-1">
+                      <span className="text-[10px] uppercase tracking-wider text-ghost-400 block mb-1">
                         {t.inst_java_exec}
                       </span>
                       <span className="text-ghost-100 truncate block">
@@ -857,7 +856,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                     </div>
 
                     <div>
-                      <span className="text-[10px] uppercase text-ghost-400 block mb-1">
+                      <span className="text-[10px] uppercase tracking-wider text-ghost-400 block mb-1">
                         {t.inst_jvm_args}
                       </span>
                       <span className="text-ghost-200 truncate block">
@@ -866,7 +865,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                     </div>
 
                     <div>
-                      <span className="text-[10px] uppercase text-ghost-400 block mb-1">
+                      <span className="text-[10px] uppercase tracking-wider text-ghost-400 block mb-1">
                         {t.inst_resolution}
                       </span>
                       <span className="text-ghost-100 tabular-nums block">
@@ -884,9 +883,9 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                   icon={<Terminal className="w-4 h-4 text-ghost-300" />}
                   defaultOpen={false}
                 >
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 text-xs font-mono">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 text-xs">
                     <div>
-                      <span className="text-[10px] uppercase text-ghost-400 block mb-1">
+                      <span className="text-[10px] uppercase tracking-wider text-ghost-400 block mb-1">
                         {t.settings_hooks_pre}
                       </span>
                       <span className="text-ghost-200 block">
@@ -894,7 +893,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                       </span>
                     </div>
                     <div>
-                      <span className="text-[10px] uppercase text-ghost-400 block mb-1">
+                      <span className="text-[10px] uppercase tracking-wider text-ghost-400 block mb-1">
                         {t.settings_hooks_post}
                       </span>
                       <span className="text-ghost-200 block">
@@ -905,7 +904,8 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                 </AccordionSection>
               </div>
             </div>
-          </>
+            </motion.div>
+          </AnimatePresence>
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center p-12 text-center">
             <GhosttyMascot

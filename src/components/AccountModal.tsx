@@ -12,16 +12,17 @@ import {
   User,
   Shirt,
   KeyRound,
-  Globe,
   ExternalLink,
   Copy,
   Loader2,
+  RefreshCw,
 } from 'lucide-react';
 import { Account, Cape } from '../types';
 import { PlayerHead } from './PlayerHead';
 import { api } from '../services/api';
 import { SkinViewer3D } from './SkinViewer3D';
 import { useI18n } from '../utils/i18n';
+import { OverlayLayer } from './OverlayLayer';
 
 interface AccountModalProps {
   isOpen: boolean;
@@ -32,6 +33,7 @@ interface AccountModalProps {
   onLoginMicrosoft?: (identifier: string) => Promise<void>;
   onAccountAuthenticated?: (account: Account) => void;
   onSetActive: (id: string) => Promise<void>;
+  onRefreshSession?: (id: string) => Promise<void>;
   onDeleteAccount: (id: string) => Promise<void>;
   onUpdateSkin?: (
     accountId: string,
@@ -137,6 +139,7 @@ export function AccountModal({
   onLoginMicrosoft,
   onAccountAuthenticated,
   onSetActive,
+  onRefreshSession,
   onDeleteAccount,
   onUpdateSkin,
 }: AccountModalProps) {
@@ -170,6 +173,17 @@ export function AccountModal({
   const [savingCape, setSavingCape] = useState(false);
   const [capeError, setCapeError] = useState<string | null>(null);
   const [accountSkinUrl, setAccountSkinUrl] = useState<string | null>(null);
+  const [refreshingId, setRefreshingId] = useState<string | null>(null);
+
+  const handleManualRefresh = async (accountId: string) => {
+    if (!onRefreshSession || refreshingId) return;
+    setRefreshingId(accountId);
+    try {
+      await onRefreshSession(accountId);
+    } finally {
+      setRefreshingId(null);
+    }
+  };
 
   useEffect(() => {
     if (activeAccount) {
@@ -380,13 +394,13 @@ export function AccountModal({
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            onClick={onClose}
-            className="fixed inset-0 modal-scrim"
-          />
-
-          <div className="relative w-full max-w-3xl h-[min(86vh,720px)] glass-panel-strong p-6 text-ghost-100 z-10 overflow-hidden flex flex-col">
+        <OverlayLayer
+          onClose={onClose}
+          tier="modal"
+          maxWidthClass="max-w-3xl"
+          ariaLabel={t.acc_modal_title}
+          className="h-[min(86vh,720px)] p-6 text-ghost-100 overflow-hidden flex flex-col"
+        >
             <div className="flex items-center justify-between pb-3.5 border-b glass-divider">
               <div>
                 <h3 className="heading-display text-2xl font-extrabold text-ghost-50">
@@ -460,6 +474,20 @@ export function AccountModal({
                           </div>
 
                           <div className="shrink-0 flex items-center gap-1">
+                            {acc.account_type !== 'Offline' && onRefreshSession && (
+                              <button
+                                type="button"
+                                disabled={refreshingId === acc.id}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleManualRefresh(acc.id);
+                                }}
+                                className="btn-tactile p-1.5 rounded-control text-ghost-300 hover:text-[var(--accent)] disabled:opacity-50"
+                                title={language === 'es' ? 'Recargar sesión manualmente (renueva token sin reiniciar)' : 'Reload session manually'}
+                              >
+                                <RefreshCw className={`w-3.5 h-3.5 ${refreshingId === acc.id ? 'animate-spin accent-text' : ''}`} />
+                              </button>
+                            )}
                             {acc.is_active && (
                               <div className="w-5 h-5 rounded-full accent-bg text-white flex items-center justify-center">
                                 <Check className="w-3 h-3" />
@@ -579,10 +607,19 @@ export function AccountModal({
                                 type="button"
                                 disabled={isAdding || isWaitingDeviceAuth}
                                 onClick={handleStartDeviceOAuth}
-                                className="btn-tactile w-full py-2.5 rounded-control accent-bg text-white text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
+                                className="btn-tactile w-full py-2 px-2.5 rounded-control bg-white/[0.07] hover:bg-white/[0.12] border border-white/[0.14] text-ghost-50 text-[11px] font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
                               >
-                                <Globe className="w-3.5 h-3.5" />
-                                <span>
+                                <svg
+                                  viewBox="0 0 21 21"
+                                  className="w-4 h-4 shrink-0"
+                                  aria-hidden="true"
+                                >
+                                  <rect x="1" y="1" width="9" height="9" fill="#f25022" />
+                                  <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
+                                  <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
+                                  <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
+                                </svg>
+                                <span className="leading-snug text-center">
                                   {isAdding
                                     ? t.acc_msa_requesting
                                     : t.acc_login_msa_btn}
@@ -714,15 +751,35 @@ export function AccountModal({
               </div>
 
               <div className="md:col-span-7 flex flex-col min-h-0 overflow-hidden pr-1">
-                <div className="flex items-center justify-between mb-2 shrink-0">
-                  <div className="flex items-center gap-1.5 text-xs font-mono uppercase text-ghost-300">
-                    <Shirt className="w-3.5 h-3.5 accent-text" />
-                    <span>
+                <div className="flex items-center justify-between gap-2 mb-2 shrink-0">
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-ghost-300 min-w-0">
+                    <Shirt className="w-3.5 h-3.5 accent-text shrink-0" />
+                    <span className="truncate">
                       {t.acc_skin_studio}:{' '}
                       <strong className="text-ghost-50">{activeAccount?.username}</strong>
                     </span>
                   </div>
 
+                  {activeAccount && activeAccount.account_type !== 'Offline' && onRefreshSession && (
+                    <button
+                      type="button"
+                      disabled={refreshingId === activeAccount.id}
+                      onClick={() => handleManualRefresh(activeAccount.id)}
+                      className="btn-tactile px-2.5 py-1 glass-control text-[11px] font-medium text-ghost-100 hover:text-[var(--accent)] flex items-center gap-1.5 shrink-0 disabled:opacity-50"
+                      title="Renueva el token de Microsoft/Ely.by ahora para evitar errores de 'Sesión inválida' al entrar a servidores"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${refreshingId === activeAccount.id ? 'animate-spin accent-text' : ''}`} />
+                      <span>
+                        {refreshingId === activeAccount.id
+                          ? language === 'es'
+                            ? 'Recargando...'
+                            : 'Refreshing...'
+                          : language === 'es'
+                          ? 'Recargar Sesión'
+                          : 'Reload Session'}
+                      </span>
+                    </button>
+                  )}
                 </div>
 
                 {activeAccount && (
@@ -811,18 +868,18 @@ export function AccountModal({
                         <label className="block text-[10px] font-mono uppercase text-ghost-400 mb-1">
                           {t.acc_import_premium}
                         </label>
-                        <div className="flex gap-1.5">
+                        <div className="flex gap-1.5 min-w-0">
                           <input
                             type="text"
                             placeholder={language === 'es' ? 'ej. Technoblade, Notch o URL...' : 'e.g. Technoblade, Notch or URL...'}
                             value={skinInput}
                             onChange={(e) => setSkinInput(e.target.value)}
-                            className="flex-1 px-2.5 py-1.5 glass-control text-xs font-mono"
+                            className="flex-1 min-w-0 px-2.5 py-1.5 glass-control text-xs"
                           />
                           <button
                             type="submit"
                             disabled={!skinInput.trim()}
-                            className="btn-tactile px-3 py-1.5 rounded-control accent-bg text-white text-xs font-semibold disabled:opacity-50"
+                            className="btn-tactile px-3 py-1.5 rounded-control accent-bg text-white text-xs font-semibold disabled:opacity-50 shrink-0 whitespace-nowrap"
                           >
                             {t.acc_apply}
                           </button>
@@ -911,8 +968,7 @@ export function AccountModal({
                 </div>
               </div>
             </div>
-          </div>
-        </div>
+        </OverlayLayer>
       )}
     </AnimatePresence>
   );

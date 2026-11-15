@@ -100,6 +100,14 @@ export interface Translations {
   mods_delete_title: string;
   mods_toggle_on: string;
   mods_toggle_off: string;
+  mods_check_updates: string;
+  mods_checking_updates: string;
+  mods_update_all: string;
+  mods_updating_all: string;
+  mods_update_one: string;
+  mods_updating_one: string;
+  mods_up_to_date: string;
+  mods_unverified: string;
 
   // Account Modal
   acc_modal_title: string;
@@ -304,7 +312,7 @@ const es: Translations = {
   nav_settings: 'Ajustes',
   nav_new_instance: 'Nueva Instancia',
   nav_active_account: 'Cuenta Activa',
-  header_tagline: 'visionOS Glass • Modding Suite',
+  header_tagline: '',
   header_playing: 'Jugando a',
   header_downloading: 'Descargando recurso',
 
@@ -391,6 +399,14 @@ const es: Translations = {
   mods_delete_title: 'Eliminar elemento',
   mods_toggle_on: 'Habilitar',
   mods_toggle_off: 'Deshabilitar',
+  mods_check_updates: 'Buscar actualizaciones',
+  mods_checking_updates: 'Buscando...',
+  mods_update_all: 'Actualizar todos',
+  mods_updating_all: 'Actualizando...',
+  mods_update_one: 'Actualizar',
+  mods_updating_one: 'Actualizando...',
+  mods_up_to_date: 'Al día',
+  mods_unverified: 'No verificable (local / externo)',
 
   acc_modal_title: 'ADMINISTRACIÓN DE CUENTAS',
   acc_modal_subtitle: 'Gestiona tus cuentas, skins y capas desde un solo lugar',
@@ -408,7 +424,7 @@ const es: Translations = {
   acc_tab_minecraft: 'Minecraft',
   acc_tab_elyby: 'Ely.by',
   acc_tab_offline: 'Offline',
-  acc_login_msa_btn: 'Iniciar Sesión Microsoft (Device Code)',
+  acc_login_msa_btn: 'Iniciar Sesión con Microsoft',
   acc_msa_waiting: 'Esperando autorización...',
   acc_msa_requesting: 'Solicitando código OAuth...',
   acc_msa_official: 'Autenticación Oficial Microsoft OAuth 2.0',
@@ -481,7 +497,7 @@ const es: Translations = {
   disc_downloads: 'desc.',
 
   settings_title: 'CONFIGURACIÓN DEL LAUNCHER & ENTORNO',
-  settings_save: 'Guardar Cambios',
+  settings_save: 'Guardar',
   settings_saving: 'Guardando...',
   settings_root_folder: 'Carpeta Raíz',
   settings_tab_general: 'General',
@@ -495,7 +511,7 @@ const es: Translations = {
   settings_ui_scale: 'ESCALA DE LA INTERFAZ',
   settings_ui_scale_desc: 'Reescala dinámicamente toda la interfaz para pantallas de menor resolución (720p, Steam Deck) o monitores grandes sin romper el diseño.',
   settings_ui_scale_auto: 'Automático (Recomendado)',
-  settings_theme_preset: 'TEMAS DE VIDRIO ESMERILADO (VISIONOS)',
+  settings_theme_preset: 'TEMAS DE VIDRIO ESMERILADO',
   settings_theme_preset_desc: 'Cambia la atmósfera base de las capas translúcidas del launcher.',
   settings_accent_color: 'COLOR DE ACENTO ÚNICO',
   settings_accent_color_desc: 'Se aplica con moderación al botón Jugar, selección activa, foco e indicadores.',
@@ -585,7 +601,7 @@ const en: Translations = {
   nav_settings: 'Settings',
   nav_new_instance: 'New Instance',
   nav_active_account: 'Active Account',
-  header_tagline: 'visionOS Glass • Modding Suite',
+  header_tagline: '',
   header_playing: 'Playing',
   header_downloading: 'Downloading resource',
 
@@ -672,6 +688,14 @@ const en: Translations = {
   mods_delete_title: 'Delete item',
   mods_toggle_on: 'Enable',
   mods_toggle_off: 'Disable',
+  mods_check_updates: 'Check updates',
+  mods_checking_updates: 'Checking...',
+  mods_update_all: 'Update all',
+  mods_updating_all: 'Updating...',
+  mods_update_one: 'Update',
+  mods_updating_one: 'Updating...',
+  mods_up_to_date: 'Up to date',
+  mods_unverified: 'Unverified (local / external)',
 
   acc_modal_title: 'ACCOUNT MANAGEMENT',
   acc_modal_subtitle: 'Manage your accounts, skins, and capes from one place',
@@ -689,7 +713,7 @@ const en: Translations = {
   acc_tab_minecraft: 'Minecraft',
   acc_tab_elyby: 'Ely.by',
   acc_tab_offline: 'Offline',
-  acc_login_msa_btn: 'Sign in with Microsoft (Device Code)',
+  acc_login_msa_btn: 'Sign in with Microsoft',
   acc_msa_waiting: 'Waiting for authorization...',
   acc_msa_requesting: 'Requesting OAuth code...',
   acc_msa_official: 'Official Microsoft OAuth 2.0 Authentication',
@@ -762,7 +786,7 @@ const en: Translations = {
   disc_downloads: 'dls.',
 
   settings_title: 'LAUNCHER SETTINGS & ENVIRONMENT',
-  settings_save: 'Save Changes',
+  settings_save: 'Save',
   settings_saving: 'Saving...',
   settings_root_folder: 'Root Folder',
   settings_tab_general: 'General',
@@ -776,7 +800,7 @@ const en: Translations = {
   settings_ui_scale: 'UI SCALING',
   settings_ui_scale_desc: 'Dynamically rescales the entire interface for lower resolution screens (720p, Steam Deck) or large monitors without breaking layout.',
   settings_ui_scale_auto: 'Auto (Recommended)',
-  settings_theme_preset: 'FROSTED GLASS THEMES (VISIONOS)',
+  settings_theme_preset: 'FROSTED GLASS THEMES',
   settings_theme_preset_desc: 'Change the base visual atmosphere of the translucent layers.',
   settings_accent_color: 'UNIQUE ACCENT COLOR',
   settings_accent_color_desc: 'Applied sparingly to Play button, active selection, focus, and indicators.',
