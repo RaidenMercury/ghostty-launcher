@@ -1,546 +1,332 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Window
 import com.ghostty.launcher 1.0
 
 ApplicationWindow {
-    id: rootWindow
-    width: 1100
-    height: 720
-    minimumWidth: 800
-    minimumHeight: 520
+    id: window
+    width: 1280
+    height: 800
+    minimumWidth: 1024
+    minimumHeight: 680
     visible: true
-    color: Theme.bgVoid
-    title: "Ghostty Launcher (Native Qt6)"
+    title: "Ghostty Launcher"
+    color: theme.bgVoid
 
-    property int currentTab: 0
-    readonly property var tabLabels: ["Estancias", "Explorar", "Mods", "Ajustes"]
-
-    FontLoader {
-        id: minecraftFont
-        source: "qrc:/qt/qml/com/ghostty/launcher/assets/fonts/Minecraft.otf"
+    Theme {
+        id: theme
     }
 
     LauncherController {
         id: controller
     }
 
-    InstanceListModel {
+    InstancesModel {
         id: instancesModel
     }
 
-    ColumnLayout {
+    property bool isIslandExpanded: false
+    property string activeGroupTarget: ""
+    property string contextModFilename: ""
+    property string contextModUpdateVer: ""
+
+    function switchTab(tabId) {
+        controller.active_tab = tabId
+        if (tabId === "instances") {
+            window.isIslandExpanded = false
+        } else {
+            window.isIslandExpanded = true
+        }
+    }
+
+    Component.onCompleted: {
+        theme.loadFromJson(controller.theme_settings_json)
+        controller.initialize()
+    }
+
+    Connections {
+        target: controller
+        function onInstances_revisionChanged() {
+            instancesModel.reload()
+            if (controller.last_created_instance_id.length > 0) {
+                instancesModel.select_by_id(controller.last_created_instance_id)
+            }
+        }
+    }
+
+    Timer {
+        interval: 50
+        running: true
+        repeat: true
+        onTriggered: controller.poll_events()
+    }
+
+    // Keyboard Shortcuts
+    Shortcut { sequence: "Escape"; onActivated: {
+        if (contextMenu.isOpen) contextMenu.isOpen = false
+        else if (confirmModal.isOpen) confirmModal.isOpen = false
+        else if (logsModal.isOpen) logsModal.isOpen = false
+        else if (instanceSettingsModal.isOpen) instanceSettingsModal.isOpen = false
+        else if (createModal.isOpen) createModal.isOpen = false
+        else if (accountModal.isOpen) accountModal.isOpen = false
+        else if (window.isIslandExpanded) window.switchTab("instances")
+    }}
+    Shortcut { sequence: "Alt+1"; onActivated: window.switchTab("instances") }
+    Shortcut { sequence: "Alt+2"; onActivated: window.switchTab("discover") }
+    Shortcut { sequence: "Alt+3"; onActivated: window.switchTab("mods") }
+    Shortcut { sequence: "Alt+4"; onActivated: window.switchTab("settings") }
+    Shortcut { sequence: "Alt+N"; onActivated: createModal.isOpen = true }
+
+    // LAYER 1 (z: 1): Global Minecraft Particles Canvas behind UI
+    MinecraftParticlesCanvas {
         anchors.fill: parent
-        spacing: 0
+        z: 1
+        theme: theme
+        burstSeq: controller.burst_seq
+        burstKind: controller.burst_kind
+    }
 
-        // Isla Dinamica nativa con SpringAnimation en reposo 0% CPU
+    // LAYER 2 (z: 40): Top Dynamic Island Header
+    DynamicIslandHeader {
+        id: headerBar
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        z: 40
+        theme: theme
+        controller: controller
+        instancesModel: instancesModel
+        currentTab: controller.active_tab
+        isIslandExpanded: window.isIslandExpanded
+
+        onTabSelected: function(tabId) {
+            if (tabId === controller.active_tab && tabId !== "instances") {
+                window.switchTab("instances")
+            } else {
+                window.switchTab(tabId)
+            }
+        }
+        onCloseIsland: window.switchTab("instances")
+        onOpenCreateInstance: createModal.isOpen = true
+        onOpenAccountModal: accountModal.isOpen = true
+        onOpenLogsModal: logsModal.isOpen = true
+    }
+
+    // LAYER 3 (z: 10): Base Main Content (InstancesView always rendered underneath)
+    Item {
+        id: mainBodyArea
+        anchors.top: headerBar.bottom
+        anchors.bottom: footerDock.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.leftMargin: 24
+        anchors.rightMargin: 24
+        anchors.topMargin: 4
+        anchors.bottomMargin: 12
+        z: 10
+
+        InstancesView {
+            id: instancesView
+            anchors.fill: parent
+            theme: theme
+            controller: controller
+            instancesModel: instancesModel
+            opacity: window.isIslandExpanded ? 0.15 : 1.0
+            Behavior on opacity { NumberAnimation { duration: 180 } }
+
+            onOpenCreateInstance: createModal.isOpen = true
+            onOpenInstanceSettings: function(initialTab) {
+                instanceSettingsModal.activeTab = initialTab || "general"
+                instanceSettingsModal.isOpen = true
+            }
+            onOpenModsTab: window.switchTab("mods")
+            onOpenDiscoverTab: window.switchTab("discover")
+            onOpenLogsModal: logsModal.isOpen = true
+            onRequestContextMenu: function(mx, my, kind, name, meta, fav, playing, extraGroup) {
+                window.activeGroupTarget = extraGroup || ""
+                var pt = instancesView.mapToItem(window.contentItem, mx, my)
+                contextMenu.openAt(pt.x, pt.y, kind, name, meta, fav, playing)
+            }
+            onRequestDeleteInstance: function(instId, instName) {
+                confirmModal.openConfirm(
+                    "Eliminar Estancia",
+                    "¿Estás seguro de eliminar permanentemente \"" + instName + "\" y todos sus archivos?",
+                    "Eliminar",
+                    true,
+                    function() { controller.delete_instance_by_id(instId) }
+                )
+            }
+        }
+
+        // Expanded Dynamic Island Overlay Drawer (Discover / Mods / Settings)
         Item {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 78
+            anchors.fill: parent
+            visible: window.isIslandExpanded && controller.active_tab !== "instances"
+            z: 20
 
-            RowLayout {
+            DiscoverView {
                 anchors.fill: parent
-                anchors.leftMargin: 24
-                anchors.rightMargin: 24
-                spacing: 16
+                visible: controller.active_tab === "discover"
+                theme: theme
+                controller: controller
+                instancesModel: instancesModel
+            }
 
-                // Marca limpia con mascota
-                RowLayout {
-                    spacing: 12
-                    Image {
-                        source: "qrc:/qt/qml/com/ghostty/launcher/assets/ghostty-96.png"
-                        width: 40
-                        height: 40
-                        sourceSize.width: 96
-                        sourceSize.height: 96
-                        fillMode: Image.PreserveAspectFit
-                        smooth: true
-                    }
-                    Row {
-                        spacing: 6
-                        Text {
-                            text: "GHOSTTY"
-                            color: Theme.textPrimary
-                            font.family: minecraftFont.status === FontLoader.Ready ? minecraftFont.name : Qt.application.font.family
-                            font.pixelSize: 18
-                            font.bold: true
-                        }
-                        Text {
-                            text: "LAUNCHER"
-                            color: Theme.accent
-                            font.family: minecraftFont.status === FontLoader.Ready ? minecraftFont.name : Qt.application.font.family
-                            font.pixelSize: 18
-                            font.bold: true
-                        }
-                    }
+            ModsManagerView {
+                id: modsView
+                anchors.fill: parent
+                visible: controller.active_tab === "mods"
+                theme: theme
+                controller: controller
+                instancesModel: instancesModel
+                onOpenDiscoverTab: window.switchTab("discover")
+                onRequestContentMenu: function(mx, my, fname, enabled, pinned, updVer) {
+                    window.contextModFilename = fname
+                    window.contextModUpdateVer = updVer || ""
+                    contextMenu.isEnabledMod = enabled
+                    contextMenu.isPinnedMod = pinned
+                    contextMenu.updateVersion = updVer || ""
+                    var pt = modsView.mapToItem(window.contentItem, mx, my)
+                    contextMenu.openAt(pt.x, pt.y, "content", fname, modsView.kind.toUpperCase(), false, false)
                 }
+            }
 
-                Item { Layout.fillWidth: true }
-
-                // Capsula central Isla Dinamica
-                Rectangle {
-                    id: islandPill
-                    implicitHeight: 52
-                    implicitWidth: islandRow.implicitWidth + 20
-                    radius: 26
-                    color: Theme.bgSurface
-                    border.width: 1
-                    border.color: Theme.borderSubtle
-
-                    Behavior on implicitWidth {
-                        NumberAnimation { duration: 220; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.workbenchEasing }
-                    }
-
-                    Row {
-                        id: islandRow
-                        anchors.centerIn: parent
-                        spacing: 6
-
-                        Item {
-                            width: tabsRow.width
-                            height: 40
-
-                            Rectangle {
-                                id: activeTabPill
-                                y: 2
-                                height: 36
-                                radius: 18
-                                color: Theme.accent
-                                x: rootWindow.currentTab * 94
-                                width: 88
-
-                                Behavior on x {
-                                    SpringAnimation { spring: 4.5; damping: 0.42 }
-                                }
-                            }
-
-                            Row {
-                                id: tabsRow
-                                spacing: 6
-                                Repeater {
-                                    model: rootWindow.tabLabels
-                                    delegate: Item {
-                                        width: 88
-                                        height: 40
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: modelData
-                                            font.pixelSize: 12
-                                            font.weight: rootWindow.currentTab === index ? Font.Bold : Font.Medium
-                                            color: rootWindow.currentTab === index ? Theme.accentFg : Theme.textSecondary
-                                        }
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: rootWindow.currentTab = index
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        // Pildora de actividad en vivo durante lanzamiento o juego
-                        Row {
-                            visible: controller.is_launching || controller.playing_instance_id !== ""
-                            spacing: 8
-                            height: 40
-                            leftPadding: 10
-
-                            Rectangle {
-                                width: 1
-                                height: 22
-                                anchors.verticalCenter: parent.verticalCenter
-                                color: Theme.borderSubtle
-                            }
-
-                            Column {
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: 3
-                                Text {
-                                    text: controller.progress_stage !== "" ? controller.progress_stage : "En juego"
-                                    color: Theme.textPrimary
-                                    font.pixelSize: 11
-                                    font.weight: Font.DemiBold
-                                    elide: Text.ElideRight
-                                    width: 140
-                                }
-                                Rectangle {
-                                    width: 140
-                                    height: 4
-                                    radius: 2
-                                    color: "#1affffff"
-                                    Rectangle {
-                                        height: parent.height
-                                        radius: 2
-                                        color: Theme.accent
-                                        width: parent.width * Math.min(1, Math.max(0.06, controller.progress_current / Math.max(1, controller.progress_total)))
-                                        Behavior on width { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-                                    }
-                                }
-                            }
-
-                            Rectangle {
-                                width: 66
-                                height: 28
-                                radius: 14
-                                anchors.verticalCenter: parent.verticalCenter
-                                color: "#33ef4444"
-                                border.color: "#55ef4444"
-                                border.width: 1
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "Detener"
-                                    color: "#fecaca"
-                                    font.pixelSize: 11
-                                    font.weight: Font.DemiBold
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: controller.stop_game()
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Item { Layout.fillWidth: true }
-
-                // Capsula de cuenta + selector rapido de tema para prueba visual
-                RowLayout {
-                    spacing: 8
-
-                    Rectangle {
-                        height: 38
-                        implicitWidth: acctRow.implicitWidth + 24
-                        radius: 19
-                        color: Theme.bgSurface
-                        border.width: 1
-                        border.color: Theme.borderSubtle
-                        Row {
-                            id: acctRow
-                            anchors.centerIn: parent
-                            spacing: 8
-                            Rectangle {
-                                width: 8; height: 8; radius: 4
-                                anchors.verticalCenter: parent.verticalCenter
-                                color: Theme.accent
-                            }
-                            Text {
-                                text: controller.account_name + " (" + controller.account_type + ")"
-                                color: Theme.textPrimary
-                                font.pixelSize: 12
-                                font.weight: Font.Medium
-                            }
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: controller.cycle_account()
-                        }
-                    }
-                }
+            SettingsView {
+                anchors.fill: parent
+                visible: controller.active_tab === "settings"
+                theme: theme
+                controller: controller
+                instancesModel: instancesModel
+                onCloseRequested: window.switchTab("instances")
             }
         }
+    }
 
-        // Contenido principal Fase A (Instancias + Hero + Tema)
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.leftMargin: 24
-            Layout.rightMargin: 24
-            Layout.bottomMargin: 16
-            spacing: 20
+    // LAYER 4 (z: 30): Bottom Status Footer Dock
+    StatusFooterDock {
+        id: footerDock
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        z: 30
+        theme: theme
+        controller: controller
+        instancesModel: instancesModel
+        onOpenLogsModal: logsModal.isOpen = true
+        onOpenAccountModal: accountModal.isOpen = true
+    }
 
-            // Barra lateral de instancias (QAbstractListModel nativo)
-            Rectangle {
-                Layout.preferredWidth: 340
-                Layout.fillHeight: true
-                radius: Theme.radiusPanel
-                color: Theme.bgSurface
-                border.width: 1
-                border.color: Theme.borderSubtle
+    // LAYER 5 (z: 110..150): Modals, ContextMenu & Toasts
+    AccountModal {
+        id: accountModal
+        theme: theme
+        controller: controller
+    }
 
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: 14
-                    spacing: 10
+    CreateInstanceModal {
+        id: createModal
+        theme: theme
+        controller: controller
+    }
 
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Text {
-                            text: "ESTANCIAS (" + instancesModel.count + ")"
-                            color: Theme.textMuted
-                            font.pixelSize: 11
-                            font.weight: Font.Bold
-                            Layout.fillWidth: true
-                        }
-                        Rectangle {
-                            width: 74; height: 24; radius: 8
-                            color: Theme.bgCard
-                            border.color: Theme.borderSubtle
-                            border.width: 1
-                            Text {
-                                anchors.centerIn: parent
-                                text: "Recargar"
-                                color: Theme.textSecondary
-                                font.pixelSize: 11
-                            }
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: instancesModel.reload()
-                            }
-                        }
-                    }
-
-                    ListView {
-                        id: instListView
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        clip: true
-                        spacing: 8
-                        model: instancesModel
-
-                        delegate: Rectangle {
-                            required property int index
-                            required property string instanceId
-                            required property string name
-                            required property string mcVersion
-                            required property string loader
-                            required property bool favorite
-
-                            width: instListView.width
-                            height: 68
-                            radius: Theme.radiusCard
-                            color: instancesModel.selected_id === instanceId ? Theme.bgElevated : Theme.bgCard
-                            border.width: 1
-                            border.color: instancesModel.selected_id === instanceId ? Theme.accent : Theme.borderSubtle
-
-                            Behavior on color { ColorAnimation { duration: Theme.durationMicroMs } }
-
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.margins: 12
-                                spacing: 10
-
-                                Rectangle {
-                                    width: 40; height: 40; radius: 10
-                                    color: "#26000000"
-                                    border.color: Theme.borderSubtle
-                                    Image {
-                                        anchors.centerIn: parent
-                                        width: 26; height: 26
-                                        source: "qrc:/qt/qml/com/ghostty/launcher/assets/minecraft-icon.png"
-                                        fillMode: Image.PreserveAspectFit
-                                    }
-                                }
-
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 2
-                                    Text {
-                                        text: name
-                                        color: Theme.textPrimary
-                                        font.pixelSize: 13
-                                        font.weight: Font.DemiBold
-                                        elide: Text.ElideRight
-                                        Layout.fillWidth: true
-                                    }
-                                    Text {
-                                        text: loader.toUpperCase() + " · " + mcVersion
-                                        color: Theme.textMuted
-                                        font.pixelSize: 11
-                                    }
-                                }
-
-                                Text {
-                                    text: favorite ? "★" : "☆"
-                                    color: favorite ? Theme.accent : Theme.textMuted
-                                    font.pixelSize: 16
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: instancesModel.toggle_favorite(instanceId)
-                                    }
-                                }
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                z: -1
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: instancesModel.select_index(index)
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Panel derecho Hero + pruebas rapidas de tema/logs
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                radius: Theme.radiusPanel
-                color: Theme.bgSurface
-                border.width: 1
-                border.color: Theme.borderSubtle
-
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: 28
-                    spacing: 18
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 18
-
-                        Rectangle {
-                            width: 72; height: 72; radius: 14
-                            color: "#22000000"
-                            border.color: Theme.borderSubtle
-                            Image {
-                                anchors.centerIn: parent
-                                width: 50; height: 50
-                                source: "qrc:/qt/qml/com/ghostty/launcher/assets/minecraft-icon.png"
-                                fillMode: Image.PreserveAspectFit
-                            }
-                        }
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 6
-                            Rectangle {
-                                implicitWidth: loaderBadgeText.implicitWidth + 16
-                                height: 22
-                                radius: 6
-                                color: Theme.accentSoft
-                                border.color: Theme.accentBorder
-                                border.width: 1
-                                Text {
-                                    id: loaderBadgeText
-                                    anchors.centerIn: parent
-                                    text: (instancesModel.selected_loader || "fabric").toUpperCase() + " · " + (instancesModel.selected_mc_version || "-")
-                                    color: Theme.textPrimary
-                                    font.pixelSize: 11
-                                    font.weight: Font.Bold
-                                }
-                            }
-                            Text {
-                                text: instancesModel.selected_name !== "" ? instancesModel.selected_name : "Sin instancias configuradas"
-                                color: Theme.textPrimary
-                                font.family: minecraftFont.status === FontLoader.Ready ? minecraftFont.name : Qt.application.font.family
-                                font.pixelSize: 28
-                                font.bold: true
-                                elide: Text.ElideRight
-                                Layout.fillWidth: true
-                            }
-                            Text {
-                                text: "RAM máx: " + (instancesModel.selected_memory_max_mb / 1024).toFixed(1) + " GB · Tiempo jugado: " + instancesModel.selected_play_time_minutes + " min"
-                                color: Theme.textMuted
-                                font.pixelSize: 12
-                            }
-                        }
-
-                        Rectangle {
-                            id: playButton
-                            implicitWidth: 152
-                            height: 48
-                            radius: Theme.radiusControl
-                            color: Theme.accent
-                            opacity: instancesModel.selected_id === "" ? 0.5 : 1.0
-                            scale: playArea.pressed ? 0.97 : (playArea.containsMouse ? 1.02 : 1.0)
-                            Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.workbenchEasing } }
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: controller.playing_instance_id === instancesModel.selected_id && instancesModel.selected_id !== ""
-                                      ? "EN JUEGO"
-                                      : (controller.is_launching ? "INICIANDO..." : "JUGAR AHORA")
-                                color: Theme.accentFg
-                                font.family: minecraftFont.status === FontLoader.Ready ? minecraftFont.name : Qt.application.font.family
-                                font.pixelSize: 15
-                                font.bold: true
-                            }
-
-                            MouseArea {
-                                id: playArea
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    if (instancesModel.selected_id !== "") {
-                                        controller.launch_instance(instancesModel.selected_id)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    Rectangle { Layout.fillWidth: true; height: 1; color: Theme.borderSubtle }
-
-                    // Selector rapido de paleta para verificar reactividad de tema Qt6 QML
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 8
-                        Text { text: "Tema:"; color: Theme.textMuted; font.pixelSize: 12 }
-                        Repeater {
-                            model: ["obsidian", "cobalt", "ember", "crimson", "teal"]
-                            delegate: Rectangle {
-                                implicitWidth: presetTxt.implicitWidth + 20
-                                height: 28; radius: 8
-                                color: Theme.preset === modelData ? Theme.accentSoft : Theme.bgCard
-                                border.width: 1
-                                border.color: Theme.preset === modelData ? Theme.accent : Theme.borderSubtle
-                                Text {
-                                    id: presetTxt
-                                    anchors.centerIn: parent
-                                    text: modelData
-                                    color: Theme.textPrimary
-                                    font.pixelSize: 11
-                                    font.capitalization: Font.Capitalize
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: Theme.applyPreset(modelData)
-                                }
-                            }
-                        }
-                        Item { Layout.fillWidth: true }
-                    }
-
-                    // Visor compacto de estado / ultimo log
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        radius: Theme.radiusCard
-                        color: Theme.bgCard
-                        border.width: 1
-                        border.color: Theme.borderSubtle
-
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: 16
-                            spacing: 8
-                            Text {
-                                text: "DIAGNÓSTICO DE PUENTE NATIVO (FASE A · ghostty-core + Qt6 QML)"
-                                color: Theme.textMuted
-                                font.pixelSize: 11
-                                font.weight: Font.Bold
-                            }
-                            Text {
-                                text: controller.status_error !== "" ? ("Error: " + controller.status_error) : (controller.last_log_line !== "" ? controller.last_log_line : "Listo. Selecciona una instancia y pulsa JUGAR AHORA o prueba la transición de la Isla Dinámica.")
-                                color: controller.status_error !== "" ? Theme.danger : Theme.textSecondary
-                                font.pixelSize: 12
-                                wrapMode: Text.Wrap
-                                Layout.fillWidth: true
-                            }
-                            Item { Layout.fillHeight: true }
-                        }
-                    }
-                }
-            }
+    InstanceSettingsModal {
+        id: instanceSettingsModal
+        theme: theme
+        controller: controller
+        instancesModel: instancesModel
+        onRequestDelete: function(instId, instName) {
+            confirmModal.openConfirm(
+                "Eliminar Estancia",
+                "¿Estás seguro de eliminar permanentemente \"" + instName + "\" y todos sus archivos?",
+                "Eliminar",
+                true,
+                function() { controller.delete_instance_by_id(instId) }
+            )
         }
+    }
+
+    GameLogsModal {
+        id: logsModal
+        theme: theme
+        controller: controller
+        instancesModel: instancesModel
+    }
+
+    ConfirmModal {
+        id: confirmModal
+        theme: theme
+    }
+
+    ContextMenu {
+        id: contextMenu
+        theme: theme
+        onActionTriggered: function(actionId) {
+            if (actionId === "launch") controller.launch_instance(instancesModel.selected_id)
+            else if (actionId === "stop") controller.stop_instance()
+            else if (actionId === "new_instance") createModal.isOpen = true
+            else if (actionId === "import_modpack") instancesView.triggerImportDialog()
+            else if (actionId === "toggle_favorite") instancesModel.toggle_favorite_by_id(instancesModel.selected_id)
+            else if (actionId === "assign_group") {
+                confirmModal.openPrompt(
+                    "Asignar a Grupo",
+                    "Introduce el nombre del grupo para \"" + instancesModel.selected_name + "\":",
+                    "ej. Modpacks, Técnico...",
+                    instancesModel.selected_group,
+                    "Guardar",
+                    false,
+                    function(val) { instancesModel.assign_group_by_id(instancesModel.selected_id, val) }
+                )
+            } else if (actionId === "rename_group") {
+                var oldG = window.activeGroupTarget
+                confirmModal.openPrompt(
+                    "Renombrar Grupo",
+                    "Nuevo nombre para el grupo \"" + oldG + "\":",
+                    "Nuevo nombre...",
+                    oldG,
+                    "Renombrar",
+                    false,
+                    function(val) { instancesModel.rename_group_all(oldG, val) }
+                )
+            } else if (actionId === "delete_group") {
+                instancesModel.delete_group_all(window.activeGroupTarget)
+            } else if (actionId === "change_icon") {
+                instanceSettingsModal.activeTab = "iconos"
+                instanceSettingsModal.isOpen = true
+            } else if (actionId === "duplicate") {
+                controller.duplicate_instance_by_id(instancesModel.selected_id)
+            } else if (actionId === "delete_instance") {
+                confirmModal.openConfirm(
+                    "Eliminar Estancia",
+                    "¿Estás seguro de eliminar permanentemente \"" + instancesModel.selected_name + "\"?",
+                    "Eliminar",
+                    true,
+                    function() { controller.delete_instance_by_id(instancesModel.selected_id) }
+                )
+            } else if (actionId === "open_mods") window.switchTab("mods")
+            else if (actionId === "open_discover") window.switchTab("discover")
+            else if (actionId === "instance_settings") {
+                instanceSettingsModal.activeTab = "general"
+                instanceSettingsModal.isOpen = true
+            } else if (actionId === "open_folder") controller.open_instance_folder(instancesModel.selected_id)
+            else if (actionId === "open_accounts") accountModal.isOpen = true
+            else if (actionId === "open_logs") logsModal.isOpen = true
+            else if (actionId === "cycle_theme") {
+                theme.cyclePreset()
+                controller.save_theme_settings_json(theme.toJson())
+            } else if (actionId === "open_settings") window.switchTab("settings")
+            else if (actionId === "mod_pin") controller.toggle_mod_pin(instancesModel.selected_id, window.contextModFilename, modsView.kind)
+            else if (actionId === "mod_toggle") controller.toggle_instance_mod(instancesModel.selected_id, window.contextModFilename, modsView.kind)
+            else if (actionId === "mod_delete") controller.delete_instance_mod(instancesModel.selected_id, window.contextModFilename, modsView.kind)
+        }
+    }
+
+    ToastOverlay {
+        anchors.right: parent.right
+        anchors.bottom: footerDock.top
+        anchors.rightMargin: 20
+        anchors.bottomMargin: 14
+        theme: theme
+        controller: controller
     }
 }

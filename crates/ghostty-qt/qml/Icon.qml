@@ -1,0 +1,222 @@
+import QtQuick
+
+Canvas {
+    id: root
+    property string name: "box"
+    property color color: "#f3f4f6"
+    property real strokeWidth: 2.0
+    property bool filled: false
+    width: 16
+    height: 16
+
+    onNameChanged: requestPaint()
+    onColorChanged: requestPaint()
+    onFilledChanged: requestPaint()
+
+    onPaint: {
+        var ctx = getContext("2d")
+        ctx.reset()
+        var s = Math.min(width, height) / 24.0
+        ctx.scale(s, s)
+        ctx.strokeStyle = root.color
+        ctx.fillStyle = root.color
+        ctx.lineWidth = root.strokeWidth
+        ctx.lineCap = "round"
+        ctx.lineJoin = "round"
+
+        var n = root.name
+        if (n === "gamepad") {
+            ctx.beginPath()
+            ctx.moveTo(6, 11); ctx.lineTo(10, 11)
+            ctx.moveTo(8, 9); ctx.lineTo(8, 13)
+            ctx.moveTo(15, 12); ctx.lineTo(15.05, 12)
+            ctx.moveTo(18, 10); ctx.lineTo(18.05, 10)
+            ctx.stroke()
+            ctx.beginPath()
+            ctx.roundedRect(2, 6, 20, 12, 5, 5)
+            ctx.stroke()
+        } else if (n === "compass") {
+            ctx.beginPath()
+            ctx.arc(12, 12, 9.5, 0, Math.PI * 2)
+            ctx.stroke()
+            ctx.beginPath()
+            ctx.moveTo(16.2, 7.8); ctx.lineTo(14.1, 14.1); ctx.lineTo(7.8, 16.2); ctx.lineTo(9.9, 9.9); ctx.closePath()
+            ctx.stroke()
+        } else if (n === "package" || n === "box") {
+            ctx.beginPath()
+            ctx.moveTo(12, 2.5); ctx.lineTo(20.5, 7.2); ctx.lineTo(20.5, 16.8); ctx.lineTo(12, 21.5); ctx.lineTo(3.5, 16.8); ctx.lineTo(3.5, 7.2); ctx.closePath()
+            ctx.moveTo(3.5, 7.2); ctx.lineTo(12, 12); ctx.lineTo(20.5, 7.2)
+            ctx.moveTo(12, 12); ctx.lineTo(12, 21.5)
+            ctx.stroke()
+        } else if (n === "settings") {
+            ctx.beginPath()
+            ctx.arc(12, 12, 3.2, 0, Math.PI * 2)
+            ctx.stroke()
+            ctx.beginPath()
+            for (var i = 0; i < 8; i++) {
+                var a = (i * Math.PI) / 4
+                ctx.moveTo(12 + Math.cos(a) * 6.5, 12 + Math.sin(a) * 6.5)
+                ctx.lineTo(12 + Math.cos(a) * 9.5, 12 + Math.sin(a) * 9.5)
+            }
+            ctx.stroke()
+            ctx.beginPath()
+            ctx.arc(12, 12, 7.8, 0, Math.PI * 2)
+            ctx.stroke()
+        } else if (n === "plus") {
+            ctx.beginPath()
+            ctx.moveTo(12, 5); ctx.lineTo(12, 19)
+            ctx.moveTo(5, 12); ctx.lineTo(19, 12)
+            ctx.stroke()
+        } else if (n === "x") {
+            ctx.beginPath()
+            ctx.moveTo(18, 6); ctx.lineTo(6, 18)
+            ctx.moveTo(6, 6); ctx.lineTo(18, 18)
+            ctx.stroke()
+        } else if (n === "check") {
+            ctx.beginPath()
+            ctx.moveTo(20, 6); ctx.lineTo(9, 17); ctx.lineTo(4, 12)
+            ctx.stroke()
+        } else if (n === "chevron-down") {
+            ctx.beginPath()
+            ctx.moveTo(6, 9); ctx.lineTo(12, 15); ctx.lineTo(18, 9)
+            ctx.stroke()
+        } else if (n === "chevron-right") {
+            ctx.beginPath()
+            ctx.moveTo(9, 6); ctx.lineTo(15, 12); ctx.lineTo(9, 18)
+            ctx.stroke()
+        } else if (n === "search") {
+            ctx.beginPath()
+            ctx.arc(11, 11, 7, 0, Math.PI * 2)
+            ctx.moveTo(21, 21); ctx.lineTo(16.2, 16.2)
+            ctx.stroke()
+        } else if (n === "play") {
+            ctx.beginPath()
+            ctx.moveTo(6, 4); ctx.lineTo(20, 12); ctx.lineTo(6, 20); ctx.closePath()
+            if (root.filled) ctx.fill(); else ctx.stroke()
+        } else if (n === "square") {
+            ctx.beginPath()
+            ctx.roundedRect(5, 5, 14, 14, 2, 2)
+            if (root.filled) ctx.fill(); else ctx.stroke()
+        } else if (n === "star") {
+            ctx.beginPath()
+            ctx.moveTo(12, 2.5); ctx.lineTo(14.9, 8.5); ctx.lineTo(21.5, 9.4); ctx.lineTo(16.7, 14.1); ctx.lineTo(17.9, 20.7); ctx.lineTo(12, 17.6); ctx.lineTo(6.1, 20.7); ctx.lineTo(7.3, 14.1); ctx.lineTo(2.5, 9.4); ctx.lineTo(9.1, 8.5); ctx.closePath()
+            if (root.filled) ctx.fill(); else ctx.stroke()
+        } else if (n === "folder" || n === "folder-open") {
+            ctx.beginPath()
+            ctx.moveTo(3, 6); ctx.lineTo(9, 6); ctx.lineTo(11, 8.5); ctx.lineTo(21, 8.5); ctx.lineTo(21, 19); ctx.lineTo(3, 19); ctx.closePath()
+            ctx.stroke()
+        } else if (n === "terminal") {
+            ctx.beginPath()
+            ctx.roundedRect(3, 4, 18, 16, 2, 2)
+            ctx.moveTo(7, 9); ctx.lineTo(11, 12); ctx.lineTo(7, 15)
+            ctx.moveTo(12, 15); ctx.lineTo(17, 15)
+            ctx.stroke()
+        } else if (n === "sliders") {
+            ctx.beginPath()
+            ctx.moveTo(4, 6); ctx.lineTo(20, 6)
+            ctx.moveTo(4, 12); ctx.lineTo(20, 12)
+            ctx.moveTo(4, 18); ctx.lineTo(20, 18)
+            ctx.stroke()
+            ctx.beginPath()
+            ctx.arc(9, 6, 2.2, 0, Math.PI * 2)
+            ctx.arc(15, 12, 2.2, 0, Math.PI * 2)
+            ctx.arc(10, 18, 2.2, 0, Math.PI * 2)
+            ctx.fill()
+        } else if (n === "trash") {
+            ctx.beginPath()
+            ctx.moveTo(4, 6); ctx.lineTo(20, 6)
+            ctx.moveTo(9, 6); ctx.lineTo(9, 4); ctx.lineTo(15, 4); ctx.lineTo(15, 6)
+            ctx.moveTo(6, 6); ctx.lineTo(7, 20); ctx.lineTo(17, 20); ctx.lineTo(18, 6)
+            ctx.moveTo(10, 10); ctx.lineTo(10, 16)
+            ctx.moveTo(14, 10); ctx.lineTo(14, 16)
+            ctx.stroke()
+        } else if (n === "upload") {
+            ctx.beginPath()
+            ctx.moveTo(12, 15); ctx.lineTo(12, 3)
+            ctx.moveTo(7, 8); ctx.lineTo(12, 3); ctx.lineTo(17, 8)
+            ctx.moveTo(4, 17); ctx.lineTo(4, 20); ctx.lineTo(20, 20); ctx.lineTo(20, 17)
+            ctx.stroke()
+        } else if (n === "download") {
+            ctx.beginPath()
+            ctx.moveTo(12, 3); ctx.lineTo(12, 15)
+            ctx.moveTo(7, 10); ctx.lineTo(12, 15); ctx.lineTo(17, 10)
+            ctx.moveTo(4, 17); ctx.lineTo(4, 20); ctx.lineTo(20, 20); ctx.lineTo(20, 17)
+            ctx.stroke()
+        } else if (n === "refresh") {
+            ctx.beginPath()
+            ctx.arc(12, 12, 8, 0.3, Math.PI * 1.75)
+            ctx.moveTo(20, 4); ctx.lineTo(20, 9); ctx.lineTo(15, 9)
+            ctx.stroke()
+        } else if (n === "copy") {
+            ctx.beginPath()
+            ctx.roundedRect(9, 9, 11, 11, 2, 2)
+            ctx.moveTo(5, 15); ctx.lineTo(4, 15); ctx.lineTo(4, 4); ctx.lineTo(15, 4); ctx.lineTo(15, 5)
+            ctx.stroke()
+        } else if (n === "cpu") {
+            ctx.beginPath()
+            ctx.roundedRect(6, 6, 12, 12, 2, 2)
+            ctx.roundedRect(9, 9, 6, 6, 1, 1)
+            ctx.moveTo(9, 2); ctx.lineTo(9, 6); ctx.moveTo(15, 2); ctx.lineTo(15, 6)
+            ctx.moveTo(9, 18); ctx.lineTo(9, 22); ctx.moveTo(15, 18); ctx.lineTo(15, 22)
+            ctx.moveTo(2, 9); ctx.lineTo(6, 9); ctx.moveTo(2, 15); ctx.lineTo(6, 15)
+            ctx.moveTo(18, 9); ctx.lineTo(22, 9); ctx.moveTo(18, 15); ctx.lineTo(22, 15)
+            ctx.stroke()
+        } else if (n === "hard-drive" || n === "memory") {
+            ctx.beginPath()
+            ctx.roundedRect(3, 6, 18, 12, 2, 2)
+            ctx.moveTo(3, 13); ctx.lineTo(21, 13)
+            ctx.moveTo(7, 16); ctx.lineTo(7.1, 16)
+            ctx.moveTo(11, 16); ctx.lineTo(11.1, 16)
+            ctx.stroke()
+        } else if (n === "shield") {
+            ctx.beginPath()
+            ctx.moveTo(12, 3); ctx.lineTo(19, 6); ctx.lineTo(19, 12); ctx.lineTo(12, 21); ctx.lineTo(5, 12); ctx.lineTo(5, 6); ctx.closePath()
+            ctx.stroke()
+        } else if (n === "user") {
+            ctx.beginPath()
+            ctx.arc(12, 8, 4, 0, Math.PI * 2)
+            ctx.moveTo(5, 20); ctx.bezierCurveTo(5, 15, 19, 15, 19, 20)
+            ctx.stroke()
+        } else if (n === "shirt") {
+            ctx.beginPath()
+            ctx.moveTo(8, 4); ctx.lineTo(16, 4); ctx.lineTo(21, 8); ctx.lineTo(18, 11); ctx.lineTo(16, 9.5); ctx.lineTo(16, 20); ctx.lineTo(8, 20); ctx.lineTo(8, 9.5); ctx.lineTo(6, 11); ctx.lineTo(3, 8); ctx.closePath()
+            ctx.stroke()
+        } else if (n === "pin") {
+            ctx.beginPath()
+            ctx.moveTo(9, 4); ctx.lineTo(15, 4); ctx.lineTo(14, 11); ctx.lineTo(17, 14); ctx.lineTo(7, 14); ctx.lineTo(10, 11); ctx.closePath()
+            ctx.moveTo(12, 14); ctx.lineTo(12, 21)
+            ctx.stroke()
+        } else if (n === "grip") {
+            ctx.beginPath()
+            var ys = [6, 12, 18]
+            for (var r = 0; r < 3; r++) {
+                ctx.arc(9, ys[r], 1.2, 0, Math.PI * 2)
+                ctx.arc(15, ys[r], 1.2, 0, Math.PI * 2)
+            }
+            ctx.fill()
+        } else if (n === "palette") {
+            ctx.beginPath()
+            ctx.arc(12, 12, 9, 0, Math.PI * 2)
+            ctx.stroke()
+            ctx.beginPath()
+            ctx.arc(8.5, 10, 1.3, 0, Math.PI * 2)
+            ctx.arc(12, 7.5, 1.3, 0, Math.PI * 2)
+            ctx.arc(15.5, 10, 1.3, 0, Math.PI * 2)
+            ctx.fill()
+        } else if (n === "activity") {
+            ctx.beginPath()
+            ctx.moveTo(2, 12); ctx.lineTo(7, 12); ctx.lineTo(10, 4); ctx.lineTo(14, 20); ctx.lineTo(17, 12); ctx.lineTo(22, 12)
+            ctx.stroke()
+        } else if (n === "external-link") {
+            ctx.beginPath()
+            ctx.moveTo(14, 4); ctx.lineTo(20, 4); ctx.lineTo(20, 10)
+            ctx.moveTo(10, 14); ctx.lineTo(20, 4)
+            ctx.moveTo(18, 14); ctx.lineTo(18, 19); ctx.lineTo(5, 19); ctx.lineTo(5, 6); ctx.lineTo(10, 6)
+            ctx.stroke()
+        } else {
+            ctx.beginPath()
+            ctx.arc(12, 12, 7, 0, Math.PI * 2)
+            ctx.stroke()
+        }
+    }
+}

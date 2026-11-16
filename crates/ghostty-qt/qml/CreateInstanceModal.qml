@@ -1,0 +1,389 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+Item {
+    id: root
+    property var theme
+    property var controller
+    property bool isOpen: false
+
+    anchors.fill: parent
+    visible: isOpen
+    z: 115
+
+    property string instName: ""
+    property string selectedLoader: "fabric"
+    property string selectedMcVersion: "1.21.4"
+    property string versionFilter: "release" // "release" | "snapshot" | "all"
+    property int ramGb: 4
+    property string jvmArgs: "-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200"
+    property string preLaunch: ""
+    property bool showAdvanced: false
+
+    readonly property var mojangVersions: {
+        try {
+            var arr = JSON.parse(controller ? controller.mojang_versions_json : "[]")
+            if (arr.length > 0) return arr
+        } catch (e) {}
+        return [
+            { id: "1.21.4", type: "release" },
+            { id: "1.21.1", type: "release" },
+            { id: "1.20.4", type: "release" },
+            { id: "1.20.1", type: "release" },
+            { id: "1.19.4", type: "release" },
+            { id: "1.18.2", type: "release" },
+            { id: "1.16.5", type: "release" },
+            { id: "1.12.2", type: "release" },
+            { id: "1.8.9", type: "release" }
+        ]
+    }
+
+    readonly property var filteredVersions: {
+        var out = []
+        for (var i = 0; i < mojangVersions.length; i++) {
+            var v = mojangVersions[i]
+            if (versionFilter === "release" && v.type !== "release") continue
+            if (versionFilter === "snapshot" && v.type === "release") continue
+            out.push(v)
+            if (out.length >= 40) break
+        }
+        return out
+    }
+
+    readonly property var horizonStatus: {
+        try {
+            return JSON.parse(controller ? controller.horizon_status_json : "null")
+        } catch (e) {
+            return null
+        }
+    }
+
+    onVisibleChanged: {
+        if (visible && controller) {
+            controller.fetch_mojang_versions()
+            controller.fetch_horizon_status()
+        }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        color: "#b806080c"
+        MouseArea {
+            anchors.fill: parent
+            onClicked: root.isOpen = false
+        }
+    }
+
+    Rectangle {
+        anchors.centerIn: parent
+        width: Math.min(parent.width - 48, 680)
+        height: Math.min(parent.height - 48, 590)
+        radius: 20
+        color: root.theme ? root.theme.bgSurface : "#14171e"
+        border.width: 1
+        border.color: root.theme ? root.theme.borderStrong : "#29ffffff"
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 24
+            spacing: 14
+
+            RowLayout {
+                Layout.fillWidth: true
+                Column {
+                    Layout.fillWidth: true
+                    Text {
+                        text: (root.theme && root.theme.language === "en") ? "CREATE NEW INSTANCE" : "CREAR NUEVA ESTANCIA"
+                        color: "#f3f4f6"
+                        font.family: root.theme ? root.theme.displayFont : "Sans Serif"
+                        font.pixelSize: 20
+                        font.bold: true
+                    }
+                    Text {
+                        text: "Configura el motor, versión de Minecraft y memoria RAM dedicada"
+                        color: "#9ca3af"
+                        font.pixelSize: 11
+                    }
+                }
+                MouseArea {
+                    width: 32; height: 32
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.isOpen = false
+                    Icon { anchors.centerIn: parent; width: 14; height: 14; name: "x"; color: "#9ca3af" }
+                }
+            }
+
+            Rectangle { Layout.fillWidth: true; height: 1; color: "#1affffff" }
+
+            // Name Field
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 5
+                Text { text: "NOMBRE DE LA ESTANCIA"; color: "#9ca3af"; font.family: "Monospace"; font.pixelSize: 10; font.bold: true }
+                TextField {
+                    Layout.fillWidth: true
+                    text: root.instName
+                    placeholderText: "ej. Survival Técnico 1.21, Cobblemon, PvP..."
+                    placeholderTextColor: "#6b7280"
+                    color: "#f3f4f6"
+                    font.pixelSize: 13
+                    onTextChanged: root.instName = text
+                    background: Rectangle { height: 40; radius: 10; color: "#0bffffff"; border.width: 1; border.color: parent.activeFocus ? (root.theme ? root.theme.accent : "#10b981") : "#1fffffff" }
+                }
+            }
+
+            // Loader Grid (6 options)
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                Text { text: "MODLOADER / MOTOR"; color: "#9ca3af"; font.family: "Monospace"; font.pixelSize: 10; font.bold: true }
+
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: 3
+                    columnSpacing: 8
+                    rowSpacing: 8
+
+                    Repeater {
+                        model: [
+                            { id: "vanilla", label: "Vanilla", sub: "Oficial Mojang" },
+                            { id: "fabric", label: "Fabric", sub: "Ligero & Moderno" },
+                            { id: "quilt", label: "Quilt", sub: "Fork Comunidad" },
+                            { id: "neoforge", label: "NeoForge", sub: "Modpacks Modernos" },
+                            { id: "forge", label: "Forge", sub: "Clásico & Legacy" },
+                            { id: "horizon", label: "Horizon Rust", sub: "Cliente Nativo Rust" }
+                        ]
+                        delegate: Rectangle {
+                            Layout.fillWidth: true
+                            height: 52
+                            radius: 10
+                            readonly property bool active: root.selectedLoader === modelData.id
+                            color: active ? (root.theme ? root.theme.rgba(root.theme.accent, 0.20) : "#2210b981") : "#0bffffff"
+                            border.width: 1
+                            border.color: active ? (root.theme ? root.theme.accent : "#10b981") : "#1fffffff"
+
+                            Column {
+                                anchors.centerIn: parent
+                                spacing: 2
+                                Text {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    text: modelData.label
+                                    color: "#f3f4f6"
+                                    font.pixelSize: 12
+                                    font.bold: true
+                                }
+                                Text {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    text: modelData.sub
+                                    color: "#9ca3af"
+                                    font.pixelSize: 10
+                                }
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    root.selectedLoader = modelData.id
+                                    if (modelData.id === "horizon" && root.horizonStatus && root.horizonStatus.target_mc_version) {
+                                        root.selectedMcVersion = root.horizonStatus.target_mc_version
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Version Selector OR Horizon Status
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+
+                // Standard Mojang Versions
+                ColumnLayout {
+                    visible: root.selectedLoader !== "horizon"
+                    anchors.fill: parent
+                    spacing: 6
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text { text: "VERSIÓN DE MINECRAFT: " + root.selectedMcVersion; color: "#f3f4f6"; font.family: "Monospace"; font.pixelSize: 11; font.bold: true }
+                        Item { Layout.fillWidth: true }
+                        Row {
+                            spacing: 4
+                            Repeater {
+                                model: [
+                                    { id: "release", label: "Releases" },
+                                    { id: "snapshot", label: "Snapshots" },
+                                    { id: "all", label: "Todas" }
+                                ]
+                                delegate: Rectangle {
+                                    height: 22; width: 70; radius: 6
+                                    readonly property bool active: root.versionFilter === modelData.id
+                                    color: active ? (root.theme ? root.theme.accent : "#10b981") : "#0bffffff"
+                                    Text { anchors.centerIn: parent; text: modelData.label; color: "#ffffff"; font.pixelSize: 10; font.bold: active }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.versionFilter = modelData.id }
+                                }
+                            }
+                        }
+                    }
+
+                    Flickable {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        contentWidth: width
+                        contentHeight: verFlow.implicitHeight + 8
+                        clip: true
+
+                        Flow {
+                            id: verFlow
+                            width: parent.width
+                            spacing: 6
+
+                            Repeater {
+                                model: root.filteredVersions
+                                delegate: Rectangle {
+                                    height: 28
+                                    width: Math.max(76, vTxt.implicitWidth + 18)
+                                    radius: 7
+                                    readonly property bool active: root.selectedMcVersion === modelData.id
+                                    color: active ? (root.theme ? root.theme.accent : "#10b981") : "#0bffffff"
+                                    border.width: 1
+                                    border.color: active ? "transparent" : "#1fffffff"
+                                    Text {
+                                        id: vTxt
+                                        anchors.centerIn: parent
+                                        text: modelData.id
+                                        color: "#f3f4f6"
+                                        font.family: "Monospace"
+                                        font.pixelSize: 11
+                                        font.bold: active
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.selectedMcVersion = modelData.id
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Horizon Engine Panel
+                Rectangle {
+                    visible: root.selectedLoader === "horizon"
+                    anchors.fill: parent
+                    radius: 12
+                    color: "#0bffffff"
+                    border.width: 1
+                    border.color: "#1fffffff"
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 14
+                        spacing: 8
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text {
+                                Layout.fillWidth: true
+                                text: "Motor Nativo Horizon Rust (" + (root.horizonStatus ? root.horizonStatus.release_tag : "latest") + ")"
+                                color: "#f3f4f6"
+                                font.pixelSize: 13
+                                font.bold: true
+                            }
+                            Rectangle {
+                                height: 28; width: 148; radius: 7
+                                color: root.theme ? root.theme.accent : "#10b981"
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: (root.controller && root.controller.is_preparing_horizon) ? "Preparando..." : "Preparar Horizon"
+                                    color: "#ffffff"; font.pixelSize: 11; font.bold: true
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: if (root.controller) root.controller.prepare_horizon_runtime(true, false)
+                                }
+                            }
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: root.horizonStatus
+                                ? ("Estado: " + root.horizonStatus.ready_state.toUpperCase() + " · Target MC: " + root.horizonStatus.target_mc_version + " · Requiere Java " + root.horizonStatus.required_java_major)
+                                : "Descarga y verifica automáticamente los binarios nativos de Horizon y Java 25."
+                            color: "#9ca3af"
+                            font.family: "Monospace"
+                            font.pixelSize: 11
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+                }
+            }
+
+            // RAM Slider
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text { text: "MEMORIA RAM ASIGNADA"; color: "#9ca3af"; font.family: "Monospace"; font.pixelSize: 10; font.bold: true }
+                    Item { Layout.fillWidth: true }
+                    Text { text: root.ramGb + " GB (" + (root.ramGb * 1024) + " MB)"; color: root.theme ? root.theme.accent : "#10b981"; font.family: "Monospace"; font.pixelSize: 12; font.bold: true }
+                }
+                Slider {
+                    Layout.fillWidth: true
+                    from: 2; to: 16; stepSize: 1
+                    value: root.ramGb
+                    onMoved: root.ramGb = Math.round(value)
+                }
+            }
+
+            // Footer Buttons
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+                Item { Layout.fillWidth: true }
+
+                Rectangle {
+                    height: 38; width: 100; radius: 10
+                    color: "#0bffffff"; border.width: 1; border.color: "#1fffffff"
+                    Text { anchors.centerIn: parent; text: "Cancelar"; color: "#d1d5db"; font.pixelSize: 12; font.bold: true }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.isOpen = false }
+                }
+
+                Rectangle {
+                    height: 38; width: 156; radius: 10
+                    color: root.theme ? root.theme.accent : "#10b981"
+                    Text { anchors.centerIn: parent; text: "Crear Estancia"; color: "#ffffff"; font.pixelSize: 12; font.bold: true }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (root.controller) {
+                                var ver = root.selectedLoader === "horizon" && root.horizonStatus && root.horizonStatus.target_mc_version
+                                    ? root.horizonStatus.target_mc_version
+                                    : root.selectedMcVersion
+                                root.controller.create_instance_full(
+                                    root.instName,
+                                    ver,
+                                    root.selectedLoader,
+                                    "minecraft",
+                                    root.ramGb * 1024,
+                                    root.jvmArgs,
+                                    root.preLaunch
+                                )
+                                root.instName = ""
+                                root.isOpen = false
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

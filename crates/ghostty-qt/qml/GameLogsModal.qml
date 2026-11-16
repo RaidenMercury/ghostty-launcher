@@ -1,0 +1,205 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+Item {
+    id: root
+    property var theme
+    property var controller
+    property var instancesModel
+    property bool isOpen: false
+
+    anchors.fill: parent
+    visible: isOpen
+    z: 125
+
+    readonly property var logLines: {
+        try {
+            return JSON.parse(controller ? controller.logs_json : "[]")
+        } catch (e) {
+            return []
+        }
+    }
+
+    readonly property var crashAnalysis: {
+        try {
+            return JSON.parse(controller ? controller.crash_analysis_json : "null")
+        } catch (e) {
+            return null
+        }
+    }
+
+    onVisibleChanged: {
+        if (visible && controller && instancesModel && logLines.length === 0) {
+            controller.load_instance_logs(instancesModel.selected_id)
+        }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        color: "#b806080c"
+        MouseArea { anchors.fill: parent; onClicked: root.isOpen = false }
+    }
+
+    Rectangle {
+        anchors.centerIn: parent
+        width: Math.min(parent.width - 48, 780)
+        height: Math.min(parent.height - 48, 560)
+        radius: 18
+        color: root.theme ? root.theme.bgSurface : "#14171e"
+        border.width: 1
+        border.color: root.theme ? root.theme.borderStrong : "#29ffffff"
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 20
+            spacing: 12
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+                Icon { width: 16; height: 16; name: "terminal"; color: root.theme ? root.theme.accent : "#10b981" }
+                Column {
+                    Layout.fillWidth: true
+                    Text {
+                        text: "CONSOLA DE LOGS · " + (root.instancesModel ? root.instancesModel.selected_name : "Minecraft")
+                        color: "#f3f4f6"
+                        font.family: root.theme ? root.theme.displayFont : "Sans Serif"
+                        font.pixelSize: 16
+                        font.bold: true
+                    }
+                    Text {
+                        text: (root.controller && root.controller.playing_instance_id.length > 0)
+                            ? "Proceso activo en ejecución"
+                            : "Proceso finalizado / latest.log"
+                        color: "#9ca3af"
+                        font.pixelSize: 11
+                    }
+                }
+
+                Rectangle {
+                    height: 30; width: 128; radius: 8
+                    color: "#14ffffff"; border.width: 1; border.color: root.theme ? root.theme.accent : "#10b981"
+                    Text {
+                        anchors.centerIn: parent
+                        text: (root.controller && root.controller.is_analyzing_crash) ? "Analizando..." : "Analizar Crash"
+                        color: "#f3f4f6"; font.pixelSize: 11; font.bold: true
+                    }
+                    MouseArea {
+                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                        onClicked: if (root.controller && root.instancesModel) root.controller.analyze_instance_crash(root.instancesModel.selected_id)
+                    }
+                }
+
+                Rectangle {
+                    height: 30; width: 80; radius: 8
+                    color: "#0bffffff"; border.width: 1; border.color: "#1fffffff"
+                    Text { anchors.centerIn: parent; text: "Limpiar"; color: "#d1d5db"; font.pixelSize: 11 }
+                    MouseArea {
+                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                        onClicked: if (root.controller) root.controller.clear_logs()
+                    }
+                }
+
+                Rectangle {
+                    visible: root.controller && root.controller.playing_instance_id.length > 0
+                    height: 30; width: 84; radius: 8
+                    color: "#26ef4444"; border.width: 1; border.color: "#59ef4444"
+                    Text { anchors.centerIn: parent; text: "Detener"; color: "#fca5a5"; font.pixelSize: 11; font.bold: true }
+                    MouseArea {
+                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                        onClicked: if (root.controller) root.controller.stop_instance()
+                    }
+                }
+
+                MouseArea {
+                    width: 28; height: 28; cursorShape: Qt.PointingHandCursor
+                    onClicked: root.isOpen = false
+                    Icon { anchors.centerIn: parent; width: 14; height: 14; name: "x"; color: "#9ca3af" }
+                }
+            }
+
+            // Crash Diagnostics Banner
+            Rectangle {
+                visible: root.crashAnalysis !== null && root.crashAnalysis.diagnoses && root.crashAnalysis.diagnoses.length > 0
+                Layout.fillWidth: true
+                height: diagCol.implicitHeight + 16
+                radius: 10
+                color: "#1af59e0b"
+                border.width: 1
+                border.color: "#59f59e0b"
+
+                ColumnLayout {
+                    id: diagCol
+                    anchors.fill: parent
+                    anchors.margins: 10
+                    spacing: 6
+
+                    Repeater {
+                        model: root.crashAnalysis && root.crashAnalysis.diagnoses ? root.crashAnalysis.diagnoses : []
+                        delegate: RowLayout {
+                            Layout.fillWidth: true
+                            Column {
+                                Layout.fillWidth: true
+                                Text { text: modelData.title; color: "#fef3c7"; font.pixelSize: 12; font.bold: true }
+                                Text { text: modelData.summary; color: "#fde68a"; font.pixelSize: 11; wrapMode: Text.WordWrap; width: parent.width }
+                            }
+                            Rectangle {
+                                visible: (modelData.action_label || "").length > 0
+                                height: 28; width: fixTxt.implicitWidth + 18; radius: 6
+                                color: root.theme ? root.theme.accent : "#10b981"
+                                Text { id: fixTxt; anchors.centerIn: parent; text: modelData.action_label || "Aplicar"; color: "#ffffff"; font.pixelSize: 10; font.bold: true }
+                                MouseArea {
+                                    anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (root.controller && root.instancesModel) {
+                                            root.controller.apply_crash_fix(
+                                                root.instancesModel.selected_id,
+                                                modelData.action_kind || "",
+                                                modelData.action_payload || ""
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Terminal Box
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                radius: 12
+                color: "#080a0e"
+                border.width: 1
+                border.color: "#1affffff"
+
+                ListView {
+                    id: logsView
+                    anchors.fill: parent
+                    anchors.margins: 12
+                    clip: true
+                    spacing: 3
+                    model: root.logLines
+                    onCountChanged: positionViewAtEnd()
+
+                    delegate: Text {
+                        width: logsView.width
+                        text: modelData
+                        font.family: "Monospace"
+                        font.pixelSize: 11
+                        wrapMode: Text.WrapAnywhere
+                        color: {
+                            var s = modelData || ""
+                            if (s.indexOf("ERROR") >= 0 || s.indexOf("Exception") >= 0) return "#f87171"
+                            if (s.indexOf("WARN") >= 0) return "#fbbf24"
+                            return "#d1d5db"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

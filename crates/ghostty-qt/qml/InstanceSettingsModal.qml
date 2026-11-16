@@ -1,0 +1,433 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import QtQuick.Dialogs
+
+Item {
+    id: root
+    property var theme
+    property var controller
+    property var instancesModel
+    property bool isOpen: false
+    property string activeTab: "general" // "general" | "iconos" | "java" | "display"
+
+    signal requestDelete(string instanceId, string instanceName)
+
+    anchors.fill: parent
+    visible: isOpen
+    z: 120
+
+    property string editName: ""
+    property string editGroup: ""
+    property string editIcon: "minecraft"
+    property bool editFavorite: false
+    property int editMinRam: 1024
+    property int editMaxRam: 4096
+    property string editJavaPath: ""
+    property string editJvmArgs: ""
+    property string editPreLaunch: ""
+    property string editPostExit: ""
+    property string editServer: ""
+    property int editResW: 854
+    property int editResH: 480
+    property bool editFullscreen: false
+
+    readonly property var presetIcons: [
+        "minecraft", "ghostty",
+        "/icons/minecraft/diamond_sword.png",
+        "/icons/minecraft/diamond_pickaxe.png",
+        "/icons/minecraft/diamond_axe.png",
+        "/icons/minecraft/diamond.png",
+        "/icons/minecraft/netherite_sword.png",
+        "/icons/minecraft/golden_apple.png",
+        "/icons/minecraft/totem_of_undying.png",
+        "/icons/minecraft/ender_pearl.png",
+        "/icons/minecraft/enchanted_book.png",
+        "/icons/minecraft/bow.png",
+        "/icons/minecraft/trident.png",
+        "/icons/minecraft/redstone.png",
+        "/icons/minecraft/emerald.png",
+        "/icons/minecraft/amethyst_shard.png",
+        "/icons/minecraft/nether_star.png",
+        "/icons/minecraft/heart_of_the_sea.png",
+        "/icons/minecraft/elytra.png",
+        "/icons/minecraft/potion.png",
+        "/icons/minecraft/tnt_side.png",
+        "/icons/minecraft/crafting_table_front.png",
+        "/icons/minecraft/furnace_front.png",
+        "/icons/minecraft/bookshelf.png"
+    ]
+
+    function loadFromSelected() {
+        if (!instancesModel) return
+        editName = instancesModel.selected_name
+        editGroup = instancesModel.selected_group
+        editIcon = instancesModel.selected_icon
+        editFavorite = instancesModel.selected_favorite
+        editMinRam = instancesModel.selected_min_ram_mb
+        editMaxRam = instancesModel.selected_ram_mb
+        editJavaPath = instancesModel.selected_java_path
+        editJvmArgs = instancesModel.selected_jvm_args
+        editPreLaunch = instancesModel.selected_pre_launch
+        editPostExit = instancesModel.selected_post_exit
+        editServer = instancesModel.selected_server
+        editResW = instancesModel.selected_res_width
+        editResH = instancesModel.selected_res_height
+        editFullscreen = instancesModel.selected_fullscreen
+    }
+
+    onVisibleChanged: if (visible) loadFromSelected()
+
+    FileDialog {
+        id: customIconDialog
+        title: "Seleccionar icono personalizado (.png)"
+        nameFilters: ["Imagen PNG (*.png)"]
+        onAccepted: {
+            if (root.controller) {
+                var dataUrl = root.controller.read_local_image_data_url(selectedFile.toString())
+                if (dataUrl.length > 0) root.editIcon = dataUrl
+            }
+        }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        color: "#b806080c"
+        MouseArea { anchors.fill: parent; onClicked: root.isOpen = false }
+    }
+
+    Rectangle {
+        anchors.centerIn: parent
+        width: Math.min(parent.width - 48, 700)
+        height: Math.min(parent.height - 48, 540)
+        radius: 20
+        color: root.theme ? root.theme.bgSurface : "#14171e"
+        border.width: 1
+        border.color: root.theme ? root.theme.borderStrong : "#29ffffff"
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 22
+            spacing: 14
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 12
+                InstanceIcon { width: 38; height: 38; iconSource: root.editIcon }
+                Column {
+                    Layout.fillWidth: true
+                    Text {
+                        text: "AJUSTES DE ESTANCIA · " + root.editName
+                        color: "#f3f4f6"
+                        font.family: root.theme ? root.theme.displayFont : "Sans Serif"
+                        font.pixelSize: 18
+                        font.bold: true
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        text: root.instancesModel ? (root.instancesModel.selected_loader.toUpperCase() + " · " + root.instancesModel.selected_version) : ""
+                        color: "#9ca3af"
+                        font.pixelSize: 11
+                    }
+                }
+                MouseArea {
+                    width: 30; height: 30
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.isOpen = false
+                    Icon { anchors.centerIn: parent; width: 14; height: 14; name: "x"; color: "#9ca3af" }
+                }
+            }
+
+            // Tabs
+            Row {
+                spacing: 6
+                Repeater {
+                    model: [
+                        { id: "general", label: "General" },
+                        { id: "iconos", label: "Iconos" },
+                        { id: "java", label: "Java y Memoria" },
+                        { id: "display", label: "Pantalla y Red" }
+                    ]
+                    delegate: Rectangle {
+                        height: 32
+                        width: tTxt.implicitWidth + 24
+                        radius: 8
+                        readonly property bool active: root.activeTab === modelData.id
+                        color: active ? (root.theme ? root.theme.accent : "#10b981") : "#0bffffff"
+                        border.width: 1
+                        border.color: active ? "transparent" : "#1fffffff"
+                        Text {
+                            id: tTxt
+                            anchors.centerIn: parent
+                            text: modelData.label
+                            color: "#ffffff"
+                            font.pixelSize: 11
+                            font.bold: active
+                        }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.activeTab = modelData.id }
+                    }
+                }
+            }
+
+            Rectangle { Layout.fillWidth: true; height: 1; color: "#1affffff" }
+
+            // Tab Contents
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+
+                // TAB 1: GENERAL
+                ColumnLayout {
+                    visible: root.activeTab === "general"
+                    anchors.fill: parent
+                    spacing: 12
+
+                    Text { text: "Nombre de la estancia"; color: "#d1d5db"; font.pixelSize: 11 }
+                    TextField {
+                        Layout.fillWidth: true
+                        text: root.editName
+                        color: "#f3f4f6"
+                        font.pixelSize: 12
+                        onTextChanged: root.editName = text
+                        background: Rectangle { height: 38; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
+                    }
+
+                    Text { text: "Grupo / Carpeta lógica"; color: "#d1d5db"; font.pixelSize: 11 }
+                    TextField {
+                        Layout.fillWidth: true
+                        text: root.editGroup
+                        placeholderText: "ej. Modpacks, Técnico, PvP (vacío = sin grupo)"
+                        placeholderTextColor: "#6b7280"
+                        color: "#f3f4f6"
+                        font.pixelSize: 12
+                        onTextChanged: root.editGroup = text
+                        background: Rectangle { height: 38; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
+                    }
+
+                    CheckBox {
+                        checked: root.editFavorite
+                        text: "Marcar como estancia favorita"
+                        onToggled: root.editFavorite = checked
+                        contentItem: Text {
+                            leftPadding: 26
+                            text: parent.text
+                            color: "#e5e7eb"
+                            font.pixelSize: 12
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                    }
+
+                    Item { Layout.fillHeight: true }
+                }
+
+                // TAB 2: ICONOS
+                ColumnLayout {
+                    visible: root.activeTab === "iconos"
+                    anchors.fill: parent
+                    spacing: 10
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text { text: "Iconos Oficiales de Minecraft"; color: "#d1d5db"; font.pixelSize: 12; font.bold: true }
+                        Item { Layout.fillWidth: true }
+                        Rectangle {
+                            height: 30; width: 150; radius: 8
+                            color: "#14ffffff"; border.width: 1; border.color: "#29ffffff"
+                            Text { anchors.centerIn: parent; text: "Subir PNG propio..."; color: "#f3f4f6"; font.pixelSize: 11; font.bold: true }
+                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: customIconDialog.open() }
+                        }
+                    }
+
+                    GridView {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        cellWidth: 58
+                        cellHeight: 58
+                        clip: true
+                        model: root.presetIcons
+
+                        delegate: Rectangle {
+                            width: 50; height: 50; radius: 10
+                            readonly property bool active: root.editIcon === modelData
+                            color: active ? (root.theme ? root.theme.rgba(root.theme.accent, 0.24) : "#2210b981") : "#0bffffff"
+                            border.width: active ? 2 : 1
+                            border.color: active ? (root.theme ? root.theme.accent : "#10b981") : "#1fffffff"
+
+                            InstanceIcon {
+                                anchors.fill: parent
+                                anchors.margins: 8
+                                iconSource: modelData
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.editIcon = modelData
+                            }
+                        }
+                    }
+                }
+
+                // TAB 3: JAVA & MEMORY
+                ColumnLayout {
+                    visible: root.activeTab === "java"
+                    anchors.fill: parent
+                    spacing: 10
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text { text: "Memoria RAM Máxima (-Xmx)"; color: "#d1d5db"; font.pixelSize: 12 }
+                        Item { Layout.fillWidth: true }
+                        Text { text: root.editMaxRam + " MB (" + (root.editMaxRam / 1024.0).toFixed(1) + " GB)"; color: root.theme ? root.theme.accent : "#10b981"; font.family: "Monospace"; font.pixelSize: 12; font.bold: true }
+                    }
+                    Slider {
+                        Layout.fillWidth: true
+                        from: 1024; to: 16384; stepSize: 512
+                        value: root.editMaxRam
+                        onMoved: root.editMaxRam = Math.round(value)
+                    }
+
+                    Text { text: "Ruta Ejecutable Java"; color: "#d1d5db"; font.pixelSize: 11 }
+                    TextField {
+                        Layout.fillWidth: true
+                        text: root.editJavaPath
+                        placeholderText: "Autodetectar según versión de Minecraft"
+                        placeholderTextColor: "#6b7280"
+                        color: "#f3f4f6"; font.family: "Monospace"; font.pixelSize: 11
+                        onTextChanged: root.editJavaPath = text
+                        background: Rectangle { height: 34; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
+                    }
+
+                    Text { text: "Argumentos JVM"; color: "#d1d5db"; font.pixelSize: 11 }
+                    TextField {
+                        Layout.fillWidth: true
+                        text: root.editJvmArgs
+                        placeholderText: "-XX:+UseG1GC"
+                        placeholderTextColor: "#6b7280"
+                        color: "#f3f4f6"; font.family: "Monospace"; font.pixelSize: 11
+                        onTextChanged: root.editJvmArgs = text
+                        background: Rectangle { height: 34; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
+                    }
+
+                    Item { Layout.fillHeight: true }
+                }
+
+                // TAB 4: DISPLAY
+                ColumnLayout {
+                    visible: root.activeTab === "display"
+                    anchors.fill: parent
+                    spacing: 12
+
+                    RowLayout {
+                        spacing: 12
+                        Column {
+                            spacing: 4
+                            Text { text: "Ancho (px)"; color: "#d1d5db"; font.pixelSize: 11 }
+                            TextField {
+                                width: 130; text: "" + root.editResW; color: "#f3f4f6"; font.family: "Monospace"; font.pixelSize: 12
+                                onTextChanged: if (parseInt(text) > 0) root.editResW = parseInt(text)
+                                background: Rectangle { height: 34; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
+                            }
+                        }
+                        Column {
+                            spacing: 4
+                            Text { text: "Alto (px)"; color: "#d1d5db"; font.pixelSize: 11 }
+                            TextField {
+                                width: 130; text: "" + root.editResH; color: "#f3f4f6"; font.family: "Monospace"; font.pixelSize: 12
+                                onTextChanged: if (parseInt(text) > 0) root.editResH = parseInt(text)
+                                background: Rectangle { height: 34; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
+                            }
+                        }
+                        CheckBox {
+                            checked: root.editFullscreen
+                            text: "Pantalla Completa"
+                            onToggled: root.editFullscreen = checked
+                            contentItem: Text { leftPadding: 26; text: parent.text; color: "#e5e7eb"; font.pixelSize: 12; verticalAlignment: Text.AlignVCenter }
+                        }
+                    }
+
+                    Text { text: "Autoconectar a Servidor (IP:Puerto)"; color: "#d1d5db"; font.pixelSize: 11 }
+                    TextField {
+                        Layout.fillWidth: true
+                        text: root.editServer
+                        placeholderText: "ej. mc.hypixel.net"
+                        placeholderTextColor: "#6b7280"
+                        color: "#f3f4f6"; font.family: "Monospace"; font.pixelSize: 12
+                        onTextChanged: root.editServer = text
+                        background: Rectangle { height: 36; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
+                    }
+
+                    Item { Layout.fillHeight: true }
+                }
+            }
+
+            Rectangle { Layout.fillWidth: true; height: 1; color: "#1affffff" }
+
+            // Footer Actions
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Rectangle {
+                    height: 36; width: 100; radius: 8
+                    color: "#0bffffff"; border.width: 1; border.color: "#1fffffff"
+                    Text { anchors.centerIn: parent; text: "Duplicar"; color: "#e5e7eb"; font.pixelSize: 11; font.bold: true }
+                    MouseArea {
+                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (root.controller && root.instancesModel) root.controller.duplicate_instance_by_id(root.instancesModel.selected_id)
+                            root.isOpen = false
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 36; width: 100; radius: 8
+                    color: "#26ef4444"; border.width: 1; border.color: "#59ef4444"
+                    Text { anchors.centerIn: parent; text: "Eliminar"; color: "#fca5a5"; font.pixelSize: 11; font.bold: true }
+                    MouseArea {
+                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            root.isOpen = false
+                            if (root.instancesModel) root.requestDelete(root.instancesModel.selected_id, root.instancesModel.selected_name)
+                        }
+                    }
+                }
+
+                Item { Layout.fillWidth: true }
+
+                Rectangle {
+                    height: 36; width: 145; radius: 8
+                    color: root.theme ? root.theme.accent : "#10b981"
+                    Text { anchors.centerIn: parent; text: "Guardar Cambios"; color: "#ffffff"; font.pixelSize: 12; font.bold: true }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (root.controller && root.instancesModel) {
+                                root.controller.update_instance_fields(
+                                    root.instancesModel.selected_id,
+                                    root.editName,
+                                    root.editGroup,
+                                    root.editIcon,
+                                    root.editFavorite,
+                                    root.editMinRam,
+                                    root.editMaxRam,
+                                    root.editJavaPath,
+                                    root.editJvmArgs,
+                                    root.editPreLaunch,
+                                    root.editPostExit,
+                                    root.editServer,
+                                    root.editResW,
+                                    root.editResH,
+                                    root.editFullscreen
+                                )
+                            }
+                            root.isOpen = false
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
