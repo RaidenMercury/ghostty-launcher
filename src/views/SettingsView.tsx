@@ -27,7 +27,6 @@ import {
   BackdropMode,
   ParticlePackId,
   ParticleDensity,
-  resolveEffectiveBackdrop,
 } from '../utils/theme';
 import { triggerMinecraftBurst } from '../components/MinecraftParticlesCanvas';
 import type { MotionPreference } from '../motion/MotionEngine';
@@ -80,25 +79,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [launcherBehavior, setLauncherBehavior] = useState<'keep' | 'minimize' | 'close'>('keep');
 
   const [discordEnabled, setDiscordEnabled] = useState(true);
-  const [linuxRenderMode, setLinuxRenderMode] = useState<'zero_vram' | 'dmabuf_balanced' | 'gpu_full'>('gpu_full');
-  const [savedLinuxRenderMode, setSavedLinuxRenderMode] = useState<'zero_vram' | 'dmabuf_balanced' | 'gpu_full'>('gpu_full');
-  const isLinuxClient =
-    typeof navigator !== 'undefined' && navigator.userAgent.toLowerCase().includes('linux');
 
   React.useEffect(() => {
     api
       .getConfig()
       .then((cfg) => setDiscordEnabled(Boolean(cfg.enable_discord_rpc)))
       .catch(() => {});
-    if (isLinuxClient) {
-      api
-        .getLinuxRenderMode()
-        .then((mode) => {
-          setLinuxRenderMode(mode);
-          setSavedLinuxRenderMode(mode);
-        })
-        .catch(() => {});
-    }
   }, []);
   const [discordDetails, setDiscordDetails] = useState('Jugando en GhosttyLauncher');
   const [discordState, setDiscordState] = useState(
@@ -973,7 +959,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <div className="text-xs font-medium text-ghost-200">
-                      Motor de desenfoque en ventanas ({resolveEffectiveBackdrop(themeSettings.backdropMode, linuxRenderMode) === 'blur' ? 'Blur GPU' : 'Translúcido sólido'})
+                      Motor de desenfoque en ventanas
                     </div>
                     <div className="grid grid-cols-3 gap-1.5">
                       {(
@@ -1003,7 +989,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       })}
                     </div>
                     <p className="text-[11px] text-ghost-400">
-                      En Linux/WebKitGTK, Auto y los modos de bajo VRAM usan capas translúcidas sin blur para mantener la interfaz fluida y evitar tirones de CPU. Blur GPU requiere GPU Completo.
+                      Auto prioriza el motor gráfico nativo completo; puedes elegir Sin Blur si prefieres superficies sólidas sin desenfoque.
                     </p>
                   </div>
 
@@ -1043,72 +1029,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </p>
                   </div>
                 </div>
-
-                {isLinuxClient && (
-                  <div className="pt-3 border-t border-white/[0.06] space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <div className="text-xs font-medium text-ghost-100">
-                          Compositor WebKitGTK en Linux (VRAM vs. 240 Hz)
-                        </div>
-                        <p className="text-[11px] text-ghost-400">
-                          Balanceado (~50 MB VRAM, por defecto) usa Skia CPU multihilo con DMA-BUF y control de arenas para mantener baja VRAM y menor RAM. GPU Completo libera WebKit a 240 Hz; Cero VRAM (~4 MB) usa SHM estático.
-                        </p>
-                      </div>
-                      {linuxRenderMode !== savedLinuxRenderMode && (
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            try {
-                              await api.setLinuxRenderMode(linuxRenderMode, true);
-                            } catch (e: any) {
-                              onShowToast('error', 'No se pudo cambiar el compositor', String(e));
-                            }
-                          }}
-                          className="btn-tactile px-3 py-1.5 rounded-control text-xs font-semibold glass-button-primary shrink-0"
-                        >
-                          Aplicar y reiniciar
-                        </button>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      {(
-                        [
-                          { id: 'dmabuf_balanced', label: 'Balanceado (~50MB VRAM)' },
-                          { id: 'gpu_full', label: 'GPU Completo (240Hz)' },
-                          { id: 'zero_vram', label: 'Cero VRAM (~4MB)' },
-                        ] as const
-                      ).map((opt) => {
-                        const active = linuxRenderMode === opt.id;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={async () => {
-                              setLinuxRenderMode(opt.id);
-                              try {
-                                await api.setLinuxRenderMode(opt.id, false);
-                                if (opt.id === savedLinuxRenderMode) return;
-                                onShowToast(
-                                  'info',
-                                  'Modo guardado',
-                                  'Pulsa "Aplicar y reiniciar" para activar el nuevo motor gráfico.'
-                                );
-                              } catch {}
-                            }}
-                            className={`btn-tactile px-2.5 py-2 rounded-control text-xs font-medium border ${
-                              active
-                                ? 'accent-ring border-transparent bg-white/[0.08] text-ghost-50'
-                                : 'glass-control text-ghost-300'
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
 
                 <label className="flex items-center justify-between py-2 cursor-pointer border-t border-white/[0.06] mt-2">
                   <div>

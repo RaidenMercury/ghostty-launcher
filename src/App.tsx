@@ -66,7 +66,7 @@ export function App() {
   const [instances, setInstances] = useState<Instance[]>([]);
   const [activeInstance, setActiveInstance] = useState<Instance | null>(null);
   const [manifest, setManifest] = useState<MojangManifest | null>(null);
-  const [linuxRenderMode, setLinuxRenderMode] = useState<'gpu_full' | 'dmabuf_balanced' | 'zero_vram'>('dmabuf_balanced');
+  const [linuxRenderMode, setLinuxRenderMode] = useState<'gpu_full' | 'dmabuf_balanced' | 'zero_vram'>('gpu_full');
 
   const [selectedInstanceForSettings, setSelectedInstanceForSettings] = useState<Instance | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);

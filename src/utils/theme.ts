@@ -152,15 +152,11 @@ export function resolveEffectiveBackdrop(
 ): EffectiveBackdropMode {
   const isLinux =
     typeof navigator !== 'undefined' && /Linux/i.test(navigator.userAgent);
-  // En Linux con modos CPU/bajo VRAM, backdrop-filter: blur() fuerza Gaussian blur por CPU a <10 FPS.
+  // Solo fuerza translúcido cuando se pidió explícitamente un modo CPU/SHM por entorno; en gpu_full libera WebKit al máximo.
   if (isLinux && linuxRenderMode && linuxRenderMode !== 'gpu_full') {
     return 'translucent';
   }
   if (mode === 'translucent' || mode === 'blur') return mode;
-  if (isLinux) {
-    // WebKitGTK en Linux fuerza raster CPU en varios compositores; translúcido evita tirones.
-    return 'translucent';
-  }
   return 'blur';
 }
 

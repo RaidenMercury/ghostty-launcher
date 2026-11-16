@@ -31,25 +31,17 @@ fn parse_valid_render_mode(mode: &str) -> Option<&'static str> {
 }
 
 pub fn read_linux_render_mode() -> String {
-    if let Ok(root) = launcher::LauncherManager::get_root_dir() {
-        let path = root.join("compositor.mode");
-        if let Ok(raw) = std::fs::read_to_string(&path) {
-            let trimmed = raw.trim();
-            if let Some(versioned) = trimmed.strip_prefix(RENDER_MODE_PREFIX) {
-                if let Some(valid) = parse_valid_render_mode(versioned) {
-                    return valid.to_string();
-                }
-            } else if trimmed == "zero_vram" {
-                // Preserva elección explícita de mínima VRAM; resetea valores legacy sin prefijo (como gpu_full antiguo) a dmabuf_balanced
-                let _ = save_linux_render_mode("zero_vram");
-                return "zero_vram".to_string();
-            } else if !trimmed.is_empty() {
-                let _ = save_linux_render_mode("dmabuf_balanced");
-                return "dmabuf_balanced".to_string();
-            }
+    #[cfg(target_os = "linux")]
+    if let Some(raw) = std::env::var_os("GHOSTTY_COMPOSITOR") {
+        let env_mode = raw.to_string_lossy().trim().to_lowercase();
+        match env_mode.as_str() {
+            "zero_vram" | "shm" => return "zero_vram".to_string(),
+            "balanced" | "dmabuf_balanced" => return "dmabuf_balanced".to_string(),
+            _ => {}
         }
     }
-    "dmabuf_balanced".to_string()
+    // Por defecto WebKitGTK corre sin restricciones en GPU completo; GHOSTTY_COMPOSITOR permite fallback por entorno si hace falta
+    "gpu_full".to_string()
 }
 
 pub fn save_linux_render_mode(mode: &str) -> Result<String, String> {
@@ -79,7 +71,7 @@ pub fn configure_linux_render_env() {
             std::env::set_var("MALLOC_MMAP_THRESHOLD_", "65536");
         }
 
-        // Limpia variables heredadas (por app.restart() o sesiones previas) antes de aplicar el modo elegido
+        // Limpia variables heredadas (por app.restart() o sesiones previas) antes de aplicar el modo activo
         if std::env::var_os("GHOSTTY_KEEP_WEBKIT_ENV").is_none() {
             std::env::remove_var("WEBKIT_SKIA_ENABLE_CPU_RENDERING");
             std::env::remove_var("WEBKIT_DISABLE_DMABUF_RENDERER");
@@ -89,33 +81,22 @@ pub fn configure_linux_render_env() {
             std::env::remove_var("WEBKIT_SKIA_CPU_PAINTING_THREADS");
             std::env::remove_var("WEBKIT_SKIA_GPU_PAINTING_THREADS");
             std::env::remove_var("MALLOC_ARENA_MAX");
-        }
 
-        let gpu_override = std::env::var_os("GHOSTTY_GPU_RENDERING").map_or(false, |v| v == "1");
-        let saved_mode = if gpu_override {
-            "gpu_full".to_string()
-        } else {
-            read_linux_render_mode()
-        };
-
-        match saved_mode.as_str() {
-            "gpu_full" => {
-                // Deja el raster y composición DMA-BUF nativos en GPU (máximos FPS del monitor).
-                std::env::set_var("WEBKIT_SKIA_GPU_PAINTING_THREADS", "2");
-            }
-            "dmabuf_balanced" => {
-                // Skia CPU (2 hilos) + atlas DMA-BUF nativo (~45-50 MB VRAM, sin TextureMapper GLES) y tope de arenas glibc.
-                // Nota: WEBKIT_DISABLE_DMABUF_ATLAS=1 multiplicaba la VRAM de ~50 MB a ~270 MB al desactivar SkiaTextureAtlasPacker.
-                std::env::set_var("WEBKIT_SKIA_ENABLE_CPU_RENDERING", "1");
-                std::env::set_var("WEBKIT_SKIA_CPU_PAINTING_THREADS", "2");
-                std::env::set_var("MALLOC_ARENA_MAX", "2");
-            }
-            _ => {
-                // zero_vram: Skia CPU + sin DMA-BUF (~4 MB VRAM vía SHM) y tope de arenas glibc.
-                std::env::set_var("WEBKIT_SKIA_ENABLE_CPU_RENDERING", "1");
-                std::env::set_var("WEBKIT_SKIA_CPU_PAINTING_THREADS", "2");
-                std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
-                std::env::set_var("MALLOC_ARENA_MAX", "2");
+            match read_linux_render_mode().as_str() {
+                "dmabuf_balanced" => {
+                    std::env::set_var("WEBKIT_SKIA_ENABLE_CPU_RENDERING", "1");
+                    std::env::set_var("WEBKIT_SKIA_CPU_PAINTING_THREADS", "2");
+                    std::env::set_var("MALLOC_ARENA_MAX", "2");
+                }
+                "zero_vram" => {
+                    std::env::set_var("WEBKIT_SKIA_ENABLE_CPU_RENDERING", "1");
+                    std::env::set_var("WEBKIT_SKIA_CPU_PAINTING_THREADS", "2");
+                    std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+                    std::env::set_var("MALLOC_ARENA_MAX", "2");
+                }
+                _ => {
+                    // gpu_full: deja raster, composición DMA-BUF e hilos GPU nativos de WebKitGTK al máximo sin recortes
+                }
             }
         }
     }
