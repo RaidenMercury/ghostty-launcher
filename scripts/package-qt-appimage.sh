@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+APPDIR="$ROOT_DIR/target/release/bundle/appimage/GhosttyLauncher-Qt.AppDir"
+OUT_DIR="$ROOT_DIR/target/release/bundle/appimage"
+OUT_APPIMAGE="$OUT_DIR/GhosttyLauncher-Qt_0.1.2_amd64.AppImage"
+BIN_SRC="$ROOT_DIR/target/release/ghostty-qt"
+
+LINUXDEPLOY="${LINUXDEPLOY_BIN:-$HOME/.cache/tauri/linuxdeploy-07333c6-x86_64.AppImage}"
+APPIMAGE_PLUGIN="${APPIMAGE_PLUGIN_BIN:-$HOME/.cache/tauri/linuxdeploy-plugin-appimage.AppImage}"
+
+if [[ ! -x "$BIN_SRC" ]]; then
+  echo "[error] Binario no encontrado en $BIN_SRC. Ejecuta primero: cargo build -p ghostty-qt --release" >&2
+  exit 1
+fi
+if [[ ! -x "$LINUXDEPLOY" ]] || [[ ! -x "$APPIMAGE_PLUGIN" ]]; then
+  echo "[error] Faltan herramientas linuxdeploy en ~/.cache/tauri/" >&2
+  exit 1
+fi
+
+QT_PLUGINS="$(qmake6 -query QT_INSTALL_PLUGINS)"
+QT_QML="$(qmake6 -query QT_INSTALL_QML)"
+
+rm -rf "$APPDIR"
+mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib" "$APPDIR/usr/plugins" "$APPDIR/usr/qml" "$OUT_DIR"
+
+cp "$BIN_SRC" "$APPDIR/usr/bin/ghostty-qt"
+chmod +x "$APPDIR/usr/bin/ghostty-qt"
+
+# qt.conf garantiza que Qt6 resuelva únicamente los plugins y QML del AppImage (aislado de Qt del host en Fedora/Arch)
+cat > "$APPDIR/usr/bin/qt.conf" <<'EOF'
+[Paths]
+Prefix = ..
+Plugins = plugins
+QmlImports = qml
+EOF
+
+# Plugins Qt6 esenciales (Wayland + X11 + offscreen + formatos de imagen + TLS + IME)
+for subdir in \
+  platforms \
+  wayland-shell-integration \
+  wayland-graphics-integration-client \
+  wayland-decoration-client \
+  xcbglintegrations \
+  imageformats \
+  iconengines \
+  tls \
+  platforminputcontexts
+do
+  if [[ -d "$QT_PLUGINS/$subdir" ]]; then
+    cp -r "$QT_PLUGINS/$subdir" "$APPDIR/usr/plugins/"
+  fi
+done
+
+# Recortar backends de plataforma innecesarios dentro de platforms/ manteniendo Wayland, X11, offscreen y minimal
+find "$APPDIR/usr/plugins/platforms" -type f -name '*.so' \
+  ! -name 'libqwayland-generic.so' \
+  ! -name 'libqwayland-egl.so' \
+  ! -name 'libqxcb.so' \
+  ! -name 'libqoffscreen.so' \
+  ! -name 'libqminimal.so' \
+  -delete
+
+# Módulos QML usados por Ghostty Launcher (sin herramientas de diseño QtQuick/tooling)
+for qmlmod in QtQml QtQuick; do
+  if [[ -d "$QT_QML/$qmlmod" ]]; then
+    cp -r "$QT_QML/$qmlmod" "$APPDIR/usr/qml/"
+  fi
+done
+rm -rf "$APPDIR/usr/qml/QtQuick/tooling" "$APPDIR/usr/qml/QtQuick/Particles" "$APPDIR/usr/qml/QtQuick/Scene2D" "$APPDIR/usr/qml/QtQuick/Scene3D"
+
+DESKTOP_FILE="$OUT_DIR/ghostty-launcher-qt.desktop"
+cat > "$DESKTOP_FILE" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Ghostty Launcher (Qt6)
+Comment=Native Qt6 QML Minecraft & Horizon Launcher
+Exec=ghostty-qt
+Icon=ghostty-launcher-qt
+Categories=Game;
+Terminal=false
+EOF
+
+APPRUN_CUSTOM="$OUT_DIR/AppRun.qt"
+cat > "$APPRUN_CUSTOM" <<'EOF'
+#!/usr/bin/env sh
+set -eu
+HERE="$(dirname "$(readlink -f "$0")")"
+export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export QT_PLUGIN_PATH="$HERE/usr/plugins"
+export QML2_IMPORT_PATH="$HERE/usr/qml"
+export QML_IMPORT_PATH="$HERE/usr/qml"
+export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-wayland;xcb}"
+exec "$HERE/usr/bin/ghostty-qt" "$@"
+EOF
+chmod +x "$APPRUN_CUSTOM"
+
+# Desplegar dependencias transitivas sin duplicar los .so de plugins ni QML
+"$LINUXDEPLOY" --appimage-extract-and-run \
+  --appdir "$APPDIR" \
+  -e "$APPDIR/usr/bin/ghostty-qt" \
+  -d "$DESKTOP_FILE" \
+  -i "$ROOT_DIR/src-tauri/icons/128x128@2x.png" \
+  --icon-filename="ghostty-launcher-qt" \
+  --deploy-deps-only="$APPDIR/usr/plugins" \
+  --deploy-deps-only="$APPDIR/usr/qml" \
+  --custom-apprun="$APPRUN_CUSTOM"
+
+rm -f "$DESKTOP_FILE" "$APPRUN_CUSTOM"
+
+ARCH=x86_64 "$APPIMAGE_PLUGIN" --appimage-extract-and-run --appdir "$APPDIR"
+GENERATED="$(ls -t "$ROOT_DIR"/*.AppImage "$OUT_DIR"/*.AppImage 2>/dev/null | head -n 1 || true)"
+if [[ -n "$GENERATED" ]] && [[ "$GENERATED" != "$OUT_APPIMAGE" ]]; then
+  mv -f "$GENERATED" "$OUT_APPIMAGE"
+fi
+
+chmod +x "$OUT_APPIMAGE"
+ls -lh "$OUT_APPIMAGE"
