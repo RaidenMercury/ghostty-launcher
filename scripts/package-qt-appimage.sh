@@ -96,15 +96,20 @@ exec "$HERE/usr/bin/ghostty-qt" "$@"
 EOF
 chmod +x "$APPRUN_CUSTOM"
 
-# Desplegar dependencias transitivas sin duplicar los .so de plugins ni QML
+# Desplegar dependencias transitivas de TODOS los plugins y módulos QML recursivamente
+DEPLOY_ARGS=()
+while IFS= read -r -d '' so; do
+  DEPLOY_ARGS+=(--deploy-deps-only="$so")
+done < <(find "$APPDIR/usr/plugins" "$APPDIR/usr/qml" -type f -name '*.so' -print0)
+
+LD_LIBRARY_PATH="/usr/lib/x86_64-linux-gnu:/lib/x86_64-linux-gnu" \
 "$LINUXDEPLOY" --appimage-extract-and-run \
   --appdir "$APPDIR" \
   -e "$APPDIR/usr/bin/ghostty-qt" \
   -d "$DESKTOP_FILE" \
   -i "$ROOT_DIR/src-tauri/icons/128x128@2x.png" \
   --icon-filename="ghostty-launcher-qt" \
-  --deploy-deps-only="$APPDIR/usr/plugins" \
-  --deploy-deps-only="$APPDIR/usr/qml" \
+  "${DEPLOY_ARGS[@]}" \
   --custom-apprun="$APPRUN_CUSTOM"
 
 rm -f "$DESKTOP_FILE" "$APPRUN_CUSTOM"
