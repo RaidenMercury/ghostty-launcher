@@ -37,13 +37,16 @@ ApplicationWindow {
 
     readonly property real effectiveScale: Math.max(0.85, Math.min(1.25, theme ? theme.uiScale : 1.0))
     readonly property bool isExpandedIslandActive: window.isIslandExpanded && controller.active_tab !== "instances"
-    // Do NOT include contextMenu.isOpen so right-click menus keep the background crisp without full-screen blur
-    readonly property bool isAnyOverlayOpen: isExpandedIslandActive
-        || accountModal.isOpen
+    readonly property bool isAnyModalOpen: accountModal.isOpen
         || createModal.isOpen
         || instanceSettingsModal.isOpen
         || logsModal.isOpen
         || confirmModal.isOpen
+    readonly property bool hardwareBlurSupported: appSceneRoot.GraphicsInfo.api === GraphicsInfo.OpenGL
+        || appSceneRoot.GraphicsInfo.api === GraphicsInfo.Vulkan
+        || appSceneRoot.GraphicsInfo.api === GraphicsInfo.Metal
+    // Do NOT include contextMenu.isOpen so right-click menus keep the background crisp without full-screen blur
+    readonly property bool isAnyOverlayOpen: isExpandedIslandActive || isAnyModalOpen
 
     function switchTab(tabId) {
         controller.active_tab = tabId
@@ -223,6 +226,23 @@ ApplicationWindow {
             transformOrigin: Item.TopLeft
             z: 5
 
+    // Escena completa 1:1 (Header + Main + Footer): recibe desenfoque uniforme al abrir modales sin copias fantasma
+    Item {
+        id: appSceneRoot
+        anchors.fill: parent
+        z: 10
+        opacity: (window.isAnyModalOpen && (!window.hardwareBlurSupported || theme.backdropMode === "translucent")) ? 0.36 : 1.0
+        Behavior on opacity { NumberAnimation { duration: theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.easeOut } }
+        layer.enabled: window.isAnyModalOpen && window.hardwareBlurSupported && theme && theme.backdropMode !== "translucent"
+        layer.effect: MultiEffect {
+            autoPaddingEnabled: false
+            blurEnabled: true
+            blurMax: 28
+            blur: window.isAnyModalOpen ? 0.62 : 0.0
+            saturation: window.isAnyModalOpen ? -0.05 : 0.0
+            Behavior on blur { NumberAnimation { duration: theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.easeOut } }
+        }
+
     // LAYER 2 (z: 40): Top Dynamic Island Header
     DynamicIslandHeader {
         id: headerBar
@@ -271,21 +291,17 @@ ApplicationWindow {
             controller: controller
             instancesModel: instancesModel
 
-            readonly property bool hardwareBlurSupported: GraphicsInfo.api === GraphicsInfo.OpenGL
-                || GraphicsInfo.api === GraphicsInfo.Vulkan
-                || GraphicsInfo.api === GraphicsInfo.Metal
+            opacity: (window.isExpandedIslandActive && !window.isAnyModalOpen && (!window.hardwareBlurSupported || theme.backdropMode === "translucent")) ? 0.34 : 1.0
+            Behavior on opacity { NumberAnimation { duration: theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.easeOut } }
 
-            opacity: (window.isAnyOverlayOpen && (!hardwareBlurSupported || theme.backdropMode === "translucent")) ? 0.32 : 1.0
-            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-
-            layer.enabled: window.isAnyOverlayOpen && hardwareBlurSupported && theme && theme.backdropMode !== "translucent"
+            layer.enabled: window.isExpandedIslandActive && !window.isAnyModalOpen && window.hardwareBlurSupported && theme && theme.backdropMode !== "translucent"
             layer.effect: MultiEffect {
                 autoPaddingEnabled: false
                 blurEnabled: true
                 blurMax: 28
-                blur: window.isAnyOverlayOpen ? 0.65 : 0.0
-                saturation: window.isAnyOverlayOpen ? -0.06 : 0.0
-                Behavior on blur { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                blur: (window.isExpandedIslandActive && !window.isAnyModalOpen) ? 0.65 : 0.0
+                saturation: (window.isExpandedIslandActive && !window.isAnyModalOpen) ? -0.06 : 0.0
+                Behavior on blur { NumberAnimation { duration: theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.easeOut } }
             }
 
             onOpenCreateInstance: createModal.isOpen = true
@@ -507,6 +523,7 @@ ApplicationWindow {
         onOpenLogsModal: logsModal.isOpen = true
         onOpenAccountModal: accountModal.isOpen = true
     }
+    } // appSceneRoot
 
     // LAYER 5 (z: 110..150): Modals, ContextMenu & Toasts
     AccountModal {
@@ -619,9 +636,9 @@ ApplicationWindow {
 
         ToastOverlay {
             anchors.right: parent.right
-            anchors.bottom: footerDock.top
+            anchors.bottom: parent.bottom
             anchors.rightMargin: 20
-            anchors.bottomMargin: 14
+            anchors.bottomMargin: footerDock.height + 14
             theme: theme
             controller: controller
         }
