@@ -61,12 +61,13 @@ Rectangle {
     Behavior on color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
     Behavior on border.color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
 
-    // Brillo bajo el cursor en relación al color de acento (0% CPU en reposo)
+    // Brillo bajo el cursor con recorte redondeado exacto según cornerRadius (0% CPU en reposo)
     PointerGlow {
         theme: root.theme
         enabledGlow: root.enabledButton && root.variant !== "primary"
+        cornerRadius: root.cornerRadius
         glowRadius: Math.max(54, root.width * 0.65)
-        maxOpacity: root.variant === "danger" ? 0.16 : 0.20
+        maxOpacity: root.variant === "danger" ? 0.18 : 0.22
         customColor: root.variant === "danger" ? "#ef4444" : (root.theme ? root.theme.accent : "#10b981")
         activeOverride: btnArea.containsMouse
         manualX: btnArea.containsMouse ? btnArea.mouseX : -1

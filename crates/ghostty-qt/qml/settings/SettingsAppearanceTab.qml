@@ -70,9 +70,16 @@ ColumnLayout {
                     required property var modelData
                     Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.preferredHeight: 64; radius: 11
                     readonly property bool active: root.theme && Math.abs(root.theme.uiScale - modelData.v) < 0.02
-                    color: active ? (root.theme ? root.theme.accentSoft : "#2210b981") : (scArea.containsMouse ? "#0dffffff" : (root.theme ? root.theme.bgCard : "#171b23"))
+                    color: active ? (root.theme ? root.theme.accentSoft : "#2210b981") : (scArea.containsMouse ? (root.theme ? root.theme.bgElevated : "#1d222c") : (root.theme ? root.theme.bgCard : "#171b23"))
                     border.width: active ? 1.5 : 1
-                    border.color: active ? (root.theme ? root.theme.accent : "#10b981") : (root.theme ? root.theme.borderHairline : "#0fffffff")
+                    border.color: active ? (root.theme ? root.theme.accent : "#10b981") : (scArea.containsMouse ? (root.theme ? root.theme.rgba(root.theme.accent, 0.40) : "#44ffffff") : (root.theme ? root.theme.borderHairline : "#0fffffff"))
+                    scale: scArea.pressed ? 0.97 : 1.0
+                    Behavior on scale { NumberAnimation { duration: root.theme ? root.theme.durPress : 110; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] } }
+                    Behavior on color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
+                    PointerGlow {
+                        theme: root.theme; enabledGlow: !scaleCard.active; cornerRadius: 11; glowRadius: 72; maxOpacity: 0.22
+                        activeOverride: scArea.containsMouse; manualX: scArea.containsMouse ? scArea.mouseX : -1; manualY: scArea.containsMouse ? scArea.mouseY : -1
+                    }
                     ColumnLayout {
                         anchors.fill: parent; anchors.margins: 11; spacing: 3
                         RowLayout {
@@ -111,9 +118,16 @@ ColumnLayout {
                     required property var modelData
                     Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.preferredHeight: 74; radius: 11
                     readonly property bool active: root.theme && root.theme.uiFont === modelData.id
-                    color: active ? (root.theme ? root.theme.accentSoft : "#2210b981") : (fArea.containsMouse ? "#0dffffff" : (root.theme ? root.theme.bgCard : "#171b23"))
+                    color: active ? (root.theme ? root.theme.accentSoft : "#2210b981") : (fArea.containsMouse ? (root.theme ? root.theme.bgElevated : "#1d222c") : (root.theme ? root.theme.bgCard : "#171b23"))
                     border.width: active ? 1.5 : 1
-                    border.color: active ? (root.theme ? root.theme.accent : "#10b981") : (root.theme ? root.theme.borderHairline : "#0fffffff")
+                    border.color: active ? (root.theme ? root.theme.accent : "#10b981") : (fArea.containsMouse ? (root.theme ? root.theme.rgba(root.theme.accent, 0.40) : "#44ffffff") : (root.theme ? root.theme.borderHairline : "#0fffffff"))
+                    scale: fArea.pressed ? 0.98 : 1.0
+                    Behavior on scale { NumberAnimation { duration: root.theme ? root.theme.durPress : 110; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] } }
+                    Behavior on color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
+                    PointerGlow {
+                        theme: root.theme; enabledGlow: !fontCard.active; cornerRadius: 11; glowRadius: 96; maxOpacity: 0.22
+                        activeOverride: fArea.containsMouse; manualX: fArea.containsMouse ? fArea.mouseX : -1; manualY: fArea.containsMouse ? fArea.mouseY : -1
+                    }
                     ColumnLayout {
                         anchors.fill: parent; anchors.margins: 11; spacing: 3
                         RowLayout {
@@ -161,7 +175,7 @@ ColumnLayout {
                     Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.preferredHeight: 62; radius: 10
                     color: active ? (root.theme ? root.theme.accentSoft : "#2210b981") : (presetArea.containsMouse ? (root.theme ? root.theme.bgElevated : "#1d222c") : (root.theme ? root.theme.bgCard : "#171b23"))
                     border.width: active ? 1.5 : 1; border.color: active ? (root.theme ? root.theme.accent : "#10b981") : (presetArea.containsMouse ? (root.theme ? root.theme.rgba(root.theme.accent, 0.35) : "#22ffffff") : "#12ffffff")
-                    PointerGlow { theme: root.theme; glowRadius: 68; maxOpacity: 0.18; customColor: p ? p.accent : "#10b981"; activeOverride: presetArea.containsMouse; manualX: presetArea.containsMouse ? presetArea.mouseX : -1; manualY: presetArea.containsMouse ? presetArea.mouseY : -1 }
+                    PointerGlow { theme: root.theme; cornerRadius: 10; glowRadius: 68; maxOpacity: 0.20; customColor: p ? p.accent : "#10b981"; activeOverride: presetArea.containsMouse; manualX: presetArea.containsMouse ? presetArea.mouseX : -1; manualY: presetArea.containsMouse ? presetArea.mouseY : -1 }
                     ColumnLayout {
                         anchors.fill: parent; anchors.margins: 8; spacing: 5
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 18; radius: 5; color: p ? p.bgVoid : "#0c0e12"; border.width: 2; border.color: p ? p.accent : "#10b981" }
@@ -187,7 +201,7 @@ ColumnLayout {
                     border.color: active ? modelData.hex : (swArea.containsMouse ? root.theme.rgba(modelData.hex, 0.55) : "#14ffffff")
                     scale: swArea.pressed ? 0.97 : 1.0
                     Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] } }
-                    PointerGlow { theme: root.theme; glowRadius: 56; maxOpacity: 0.22; customColor: modelData.hex; activeOverride: swArea.containsMouse; manualX: swArea.containsMouse ? swArea.mouseX : -1; manualY: swArea.containsMouse ? swArea.mouseY : -1 }
+                    PointerGlow { theme: root.theme; cornerRadius: 8; glowRadius: 56; maxOpacity: 0.24; customColor: modelData.hex; activeOverride: swArea.containsMouse; manualX: swArea.containsMouse ? swArea.mouseX : -1; manualY: swArea.containsMouse ? swArea.mouseY : -1 }
                     Row {
                         id: swRow; anchors.centerIn: parent; spacing: 7
                         Rectangle { width: 12; height: 12; radius: 3; color: modelData.hex; anchors.verticalCenter: parent.verticalCenter }
@@ -205,7 +219,7 @@ ColumnLayout {
                 color: pickerArea.containsMouse ? "#14ffffff" : "#0affffff"
                 border.width: 1
                 border.color: pickerArea.containsMouse ? (root.theme ? root.theme.rgba(root.theme.accent, 0.45) : "#44ffffff") : "#14ffffff"
-                PointerGlow { theme: root.theme; glowRadius: 62; maxOpacity: 0.20; activeOverride: pickerArea.containsMouse; manualX: pickerArea.containsMouse ? pickerArea.mouseX : -1; manualY: pickerArea.containsMouse ? pickerArea.mouseY : -1 }
+                PointerGlow { theme: root.theme; cornerRadius: 8; glowRadius: 62; maxOpacity: 0.22; activeOverride: pickerArea.containsMouse; manualX: pickerArea.containsMouse ? pickerArea.mouseX : -1; manualY: pickerArea.containsMouse ? pickerArea.mouseY : -1 }
                 Row {
                     id: pickerRow; anchors.centerIn: parent; spacing: 8
                     Rectangle {

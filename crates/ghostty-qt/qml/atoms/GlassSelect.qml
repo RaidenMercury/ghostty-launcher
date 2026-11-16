@@ -46,8 +46,9 @@ Item {
 
         PointerGlow {
             theme: root.theme
+            cornerRadius: 9
             glowRadius: 72
-            maxOpacity: 0.18
+            maxOpacity: 0.20
             activeOverride: triggerArea.containsMouse
             manualX: triggerArea.containsMouse ? triggerArea.mouseX : -1
             manualY: triggerArea.containsMouse ? triggerArea.mouseY : -1

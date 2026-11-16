@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs
+import "atoms"
 
 Rectangle {
     id: root
@@ -219,22 +220,32 @@ Rectangle {
                                     { id: "shaderpacks", key: "mods_tab_shaders" }
                                 ]
                                 delegate: Rectangle {
+                                    id: modKindBtn
                                     height: 24
                                     width: kTxt.implicitWidth + 16
                                     radius: 6
                                     readonly property bool active: root.kind === modelData.id
-                                    color: active ? (root.theme ? root.theme.accent : "#10b981") : "transparent"
+                                    color: active ? (root.theme ? root.theme.accent : "#10b981") : (mkArea.containsMouse ? "#14ffffff" : "transparent")
+                                    scale: mkArea.pressed ? 0.97 : 1.0
+                                    Behavior on scale { NumberAnimation { duration: root.theme ? root.theme.durPress : 110; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] } }
+                                    Behavior on color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
+                                    PointerGlow {
+                                        theme: root.theme; enabledGlow: !modKindBtn.active; cornerRadius: 6; glowRadius: 52; maxOpacity: 0.22
+                                        activeOverride: mkArea.containsMouse; manualX: mkArea.containsMouse ? mkArea.mouseX : -1; manualY: mkArea.containsMouse ? mkArea.mouseY : -1
+                                    }
                                     Text {
                                         id: kTxt
                                         anchors.centerIn: parent
                                         text: root.theme ? root.theme.tr(modelData.key) : modelData.id
-                                        color: parent.active ? "#ffffff" : "#d1d5db"
+                                        color: parent.active ? "#ffffff" : (mkArea.containsMouse ? "#f4f6f9" : "#d1d5db")
                                         font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                         font.pixelSize: 11
                                         font.bold: parent.active
                                     }
                                     MouseArea {
+                                        id: mkArea
                                         anchors.fill: parent
+                                        hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: root.kind = modelData.id
                                     }

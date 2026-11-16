@@ -86,11 +86,20 @@ ModalShell {
                     required property var modelData
                     Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.preferredHeight: 54; radius: 10
                     readonly property bool act: root.selectedLoader === modelData.id
-                    color: act ? (root.theme ? root.theme.accentSoft : "#2210b981") : (ldArea.containsMouse ? "#0dffffff" : (root.theme ? root.theme.bgCard : "#171b23"))
-                    border.width: 1; border.color: act ? (root.theme ? root.theme.accentBorder : "#6610b981") : (root.theme ? root.theme.borderHairline : "#0fffffff")
+                    color: act ? (root.theme ? root.theme.accentSoft : "#2210b981") : (ldArea.containsMouse ? (root.theme ? root.theme.bgElevated : "#1d222c") : (root.theme ? root.theme.bgCard : "#171b23"))
+                    border.width: act ? 1.5 : 1
+                    border.color: act ? (root.theme ? root.theme.accentBorder : "#6610b981") : (ldArea.containsMouse ? (root.theme ? root.theme.rgba(root.theme.accent, 0.42) : "#4410b981") : (root.theme ? root.theme.borderHairline : "#0fffffff"))
+                    scale: ldArea.pressed ? 0.97 : 1.0
+                    Behavior on scale { NumberAnimation { duration: root.theme ? root.theme.durPress : 110; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] } }
+                    Behavior on color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
+                    Behavior on border.color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
+                    PointerGlow {
+                        theme: root.theme; enabledGlow: !ldItemCard.act; cornerRadius: 10; glowRadius: 72; maxOpacity: 0.24
+                        activeOverride: ldArea.containsMouse; manualX: ldArea.containsMouse ? ldArea.mouseX : -1; manualY: ldArea.containsMouse ? ldArea.mouseY : -1
+                    }
                     ColumnLayout {
                         anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 10; anchors.topMargin: 9; anchors.bottomMargin: 9; spacing: 2
-                        Text { Layout.fillWidth: true; text: modelData.name; color: ldItemCard.act ? "#f4f6f9" : "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                        Text { Layout.fillWidth: true; text: modelData.name; color: (ldItemCard.act || ldArea.containsMouse) ? "#f4f6f9" : "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.DemiBold; elide: Text.ElideRight }
                         Text { Layout.fillWidth: true; text: modelData.desc; color: "#6b7280"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; elide: Text.ElideRight }
                     }
                     MouseArea { id: ldArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.selectedLoader = modelData.id }

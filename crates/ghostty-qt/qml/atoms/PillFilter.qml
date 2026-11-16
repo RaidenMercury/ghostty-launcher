@@ -43,8 +43,9 @@ Rectangle {
     PointerGlow {
         theme: root.theme
         enabledGlow: !root.active
+        cornerRadius: root.radius
         glowRadius: 56
-        maxOpacity: 0.20
+        maxOpacity: 0.22
         activeOverride: pillArea.containsMouse
         manualX: pillArea.containsMouse ? pillArea.mouseX : -1
         manualY: pillArea.containsMouse ? pillArea.mouseY : -1

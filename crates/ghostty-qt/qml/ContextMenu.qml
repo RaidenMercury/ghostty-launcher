@@ -181,6 +181,9 @@ Item {
                         color: itemArea.containsMouse
                             ? (modelData.danger ? "#26ef4444" : (root.theme ? root.theme.rgba(root.theme.accent, 0.18) : "#2210b981"))
                             : "transparent"
+                        scale: itemArea.pressed ? 0.98 : 1.0
+                        Behavior on scale { NumberAnimation { duration: root.theme ? root.theme.durPress : 110; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] } }
+                        Behavior on color { ColorAnimation { duration: 100 } }
 
                         RowLayout {
                             anchors.fill: parent

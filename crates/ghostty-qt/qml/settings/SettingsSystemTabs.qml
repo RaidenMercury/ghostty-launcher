@@ -56,8 +56,16 @@ ColumnLayout {
                 required property var modelData
                 Layout.fillWidth: true; Layout.preferredHeight: 46; radius: 10
                 readonly property bool act: root.selectedJavaPath === modelData.path
-                color: act ? (root.theme ? root.theme.accentSoft : "#2210b981") : (root.theme ? root.theme.bgCard : "#171b23")
-                border.width: 1; border.color: act ? (root.theme ? root.theme.accent : "#10b981") : "#12ffffff"
+                color: act ? (root.theme ? root.theme.accentSoft : "#2210b981") : (rtArea.containsMouse ? (root.theme ? root.theme.bgElevated : "#1d222c") : (root.theme ? root.theme.bgCard : "#171b23"))
+                border.width: 1
+                border.color: act ? (root.theme ? root.theme.accent : "#10b981") : (rtArea.containsMouse ? (root.theme ? root.theme.rgba(root.theme.accent, 0.38) : "#44ffffff") : "#12ffffff")
+                scale: rtArea.pressed ? 0.985 : 1.0
+                Behavior on scale { NumberAnimation { duration: root.theme ? root.theme.durPress : 110; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] } }
+                Behavior on color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
+                PointerGlow {
+                    theme: root.theme; enabledGlow: !rtItem.act; cornerRadius: 10; glowRadius: 100; maxOpacity: 0.22
+                    activeOverride: rtArea.containsMouse; manualX: rtArea.containsMouse ? rtArea.mouseX : -1; manualY: rtArea.containsMouse ? rtArea.mouseY : -1
+                }
                 RowLayout {
                     anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 10
                     Icon { Layout.preferredWidth: 15; Layout.preferredHeight: 15; name: "cpu"; color: rtItem.act ? (root.theme ? root.theme.accent : "#10b981") : "#9ca3af" }
@@ -67,7 +75,7 @@ ColumnLayout {
                         Text { Layout.fillWidth: true; text: modelData.path || ""; color: "#9ca3af"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 10; elide: Text.ElideMiddle }
                     }
                 }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.updateJavaPath(modelData.path) }
+                MouseArea { id: rtArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.updateJavaPath(modelData.path) }
             }
         }
         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.theme ? root.theme.borderHairline : "#0fffffff" }

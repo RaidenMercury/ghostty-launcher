@@ -88,8 +88,19 @@ ModalShell {
                     required property var modelData
                     width: ListView.view.width; height: 54; radius: 10
                     readonly property bool act: !!modelData.is_active
-                    color: act ? (root.theme ? root.theme.accentSoft : "#2210b981") : (root.theme ? root.theme.bgCard : "#171b23")
-                    border.width: 1; border.color: act ? (root.theme ? root.theme.accentBorder : "#6610b981") : (root.theme ? root.theme.borderHairline : "#0fffffff")
+                    color: act ? (root.theme ? root.theme.accentSoft : "#2210b981") : (accRowHover.containsMouse ? (root.theme ? root.theme.bgElevated : "#1d222c") : (root.theme ? root.theme.bgCard : "#171b23"))
+                    border.width: 1
+                    border.color: act ? (root.theme ? root.theme.accentBorder : "#6610b981") : (accRowHover.containsMouse ? (root.theme ? root.theme.rgba(root.theme.accent, 0.36) : "#44ffffff") : (root.theme ? root.theme.borderHairline : "#0fffffff"))
+                    Behavior on color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
+                    Behavior on border.color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
+
+                    PointerGlow {
+                        theme: root.theme; cornerRadius: 10; glowRadius: 96; maxOpacity: 0.22
+                        activeOverride: accRowHover.containsMouse
+                        manualX: accRowHover.containsMouse ? accRowHover.mouseX : -1
+                        manualY: accRowHover.containsMouse ? accRowHover.mouseY : -1
+                    }
+                    MouseArea { id: accRowHover; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
 
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 8; spacing: 9
@@ -133,12 +144,20 @@ ModalShell {
                     Repeater {
                         model: [{ id: "microsoft", label: "Minecraft" }, { id: "elyby", label: "Ely.by" }, { id: "offline", label: "Offline" }]
                         delegate: Rectangle {
+                            id: authTabBtn
                             required property var modelData
                             Layout.fillWidth: true; Layout.fillHeight: true; radius: 7
                             readonly property bool sel: root.authTab === modelData.id
-                            color: sel ? (root.theme ? root.theme.accent : "#10b981") : "transparent"
-                            Text { anchors.centerIn: parent; text: modelData.label; color: parent.sel ? (root.theme ? root.theme.accentFg : "#ffffff") : "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.weight: Font.DemiBold }
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.authTab = modelData.id }
+                            color: sel ? (root.theme ? root.theme.accent : "#10b981") : (authArea.containsMouse ? "#12ffffff" : "transparent")
+                            scale: authArea.pressed ? 0.97 : 1.0
+                            Behavior on scale { NumberAnimation { duration: root.theme ? root.theme.durPress : 110; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] } }
+                            Behavior on color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
+                            PointerGlow {
+                                theme: root.theme; enabledGlow: !authTabBtn.sel; cornerRadius: 7; glowRadius: 56; maxOpacity: 0.22
+                                activeOverride: authArea.containsMouse; manualX: authArea.containsMouse ? authArea.mouseX : -1; manualY: authArea.containsMouse ? authArea.mouseY : -1
+                            }
+                            Text { anchors.centerIn: parent; text: modelData.label; color: parent.sel ? (root.theme ? root.theme.accentFg : "#ffffff") : (authArea.containsMouse ? "#f4f6f9" : "#d1d5db"); font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.weight: Font.DemiBold }
+                            MouseArea { id: authArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.authTab = modelData.id }
                         }
                     }
                 }
@@ -171,7 +190,16 @@ ModalShell {
                     Layout.preferredHeight: Math.max(40, msaRow.implicitHeight + 16)
                     radius: 10
                     color: msaArea.containsMouse ? (root.theme ? root.theme.bgElevated : "#1d222c") : (root.theme ? root.theme.bgCard : "#171b23")
-                    border.width: 1; border.color: root.theme ? root.theme.borderStrong : "#1fffffff"
+                    border.width: 1
+                    border.color: msaArea.containsMouse ? (root.theme ? root.theme.rgba(root.theme.accent, 0.42) : "#5510b981") : (root.theme ? root.theme.borderStrong : "#1fffffff")
+                    scale: msaArea.pressed ? 0.97 : 1.0
+                    Behavior on scale { NumberAnimation { duration: root.theme ? root.theme.durPress : 110; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] } }
+                    Behavior on color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
+                    Behavior on border.color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
+                    PointerGlow {
+                        theme: root.theme; cornerRadius: 10; glowRadius: 96; maxOpacity: 0.24
+                        activeOverride: msaArea.containsMouse; manualX: msaArea.containsMouse ? msaArea.mouseX : -1; manualY: msaArea.containsMouse ? msaArea.mouseY : -1
+                    }
                     RowLayout {
                         id: msaRow; anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                         anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 8
@@ -328,22 +356,63 @@ ModalShell {
             GridView {
                 visible: root.capesList.length > 0
                 Layout.fillWidth: true; Layout.fillHeight: true
-                cellWidth: Math.floor(width / 4); cellHeight: 68
+                cellWidth: Math.floor(width / 3); cellHeight: 96
                 clip: true
                 model: root.capesList
                 delegate: Item {
                     required property var modelData
-                    width: GridView.view.cellWidth; height: 62
+                    width: GridView.view.cellWidth; height: 90
                     Rectangle {
-                        anchors.fill: parent; anchors.margins: 3; radius: 9
-                        color: modelData.active ? (root.theme ? root.theme.accentSoft : "#2210b981") : (root.theme ? root.theme.bgCard : "#171b23")
-                        border.width: 1; border.color: modelData.active ? (root.theme ? root.theme.accent : "#10b981") : "#12ffffff"
-                        ColumnLayout {
-                            anchors.centerIn: parent; spacing: 4
-                            Image { Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 18; Layout.preferredHeight: 28; source: modelData.url || ""; fillMode: Image.PreserveAspectFit; smooth: false }
-                            Text { Layout.alignment: Qt.AlignHCenter; text: modelData.alias || ""; color: "#e2e7ef"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; elide: Text.ElideRight }
+                        anchors.fill: parent; anchors.margins: 4; radius: 10
+                        color: modelData.active ? (root.theme ? root.theme.accentSoft : "#2210b981") : (capeArea.containsMouse ? (root.theme ? root.theme.bgElevated : "#1d222c") : (root.theme ? root.theme.bgCard : "#171b23"))
+                        border.width: modelData.active ? 1.5 : 1
+                        border.color: modelData.active ? (root.theme ? root.theme.accent : "#10b981") : (capeArea.containsMouse ? (root.theme ? root.theme.rgba(root.theme.accent, 0.42) : "#44ffffff") : "#12ffffff")
+                        scale: capeArea.pressed ? 0.97 : 1.0
+                        Behavior on scale { NumberAnimation { duration: root.theme ? root.theme.durPress : 110; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] } }
+                        Behavior on color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
+                        Behavior on border.color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
+
+                        PointerGlow {
+                            theme: root.theme; cornerRadius: 10; glowRadius: 78; maxOpacity: 0.24
+                            activeOverride: capeArea.containsMouse; manualX: capeArea.containsMouse ? capeArea.mouseX : -1; manualY: capeArea.containsMouse ? capeArea.mouseY : -1
                         }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (root.controller) root.controller.set_account_cape(root.controller.active_account_id, modelData.id) }
+
+                        ColumnLayout {
+                            anchors.centerIn: parent; width: parent.width - 14; spacing: 5
+                            // Recorte UV exacto de la cara frontal de la capa (1,1,10,16 sobre textura 64x32) para nitidez pixel-art grande
+                            Canvas {
+                                id: capeFrontCanvas
+                                Layout.alignment: Qt.AlignHCenter
+                                Layout.preferredWidth: 32
+                                Layout.preferredHeight: 50
+                                antialiasing: false
+                                smooth: false
+                                readonly property string safeUrl: {
+                                    var u = modelData.url || ""
+                                    return u.indexOf("http://") === 0 ? ("https://" + u.substring(7)) : u
+                                }
+                                Component.onCompleted: if (safeUrl.length > 0) loadImage(safeUrl)
+                                onSafeUrlChanged: if (safeUrl.length > 0) loadImage(safeUrl)
+                                onImageLoaded: requestPaint()
+                                onPaint: {
+                                    var ctx = getContext("2d")
+                                    ctx.reset()
+                                    ctx.imageSmoothingEnabled = false
+                                    if (safeUrl.length > 0 && isImageLoaded(safeUrl)) {
+                                        ctx.drawImage(safeUrl, 1, 1, 10, 16, 0, 0, width, height)
+                                    } else {
+                                        ctx.fillStyle = "#1f2937"
+                                        ctx.fillRect(0, 0, width, height)
+                                    }
+                                }
+                            }
+                            Text {
+                                Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter
+                                text: modelData.alias || ""; color: "#e2e7ef"
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: modelData.active ? Font.Bold : Font.Medium; elide: Text.ElideRight
+                            }
+                        }
+                        MouseArea { id: capeArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (root.controller) root.controller.set_account_cape(root.controller.active_account_id, modelData.id) }
                     }
                 }
             }

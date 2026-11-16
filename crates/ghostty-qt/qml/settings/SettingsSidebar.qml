@@ -39,9 +39,18 @@ Rectangle {
                 readonly property bool active: root.activeSection === modelData.id
                 color: active
                     ? (root.theme ? root.theme.accent : "#10b981")
-                    : (secArea.containsMouse ? "#0dffffff" : "transparent")
+                    : (secArea.containsMouse ? "#12ffffff" : "transparent")
+                border.width: (!active && secArea.containsMouse) ? 1 : 0
+                border.color: root.theme ? root.theme.rgba(root.theme.accent, 0.32) : "#3310b981"
 
-                Behavior on color { ColorAnimation { duration: 130 } }
+                scale: secArea.pressed ? 0.975 : 1.0
+                Behavior on scale { NumberAnimation { duration: root.theme ? root.theme.durPress : 110; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] } }
+                Behavior on color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
+
+                PointerGlow {
+                    theme: root.theme; enabledGlow: !secCard.active; cornerRadius: 10; glowRadius: 84; maxOpacity: 0.22
+                    activeOverride: secArea.containsMouse; manualX: secArea.containsMouse ? secArea.mouseX : -1; manualY: secArea.containsMouse ? secArea.mouseY : -1
+                }
 
                 RowLayout {
                     anchors.fill: parent

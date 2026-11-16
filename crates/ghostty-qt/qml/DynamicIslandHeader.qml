@@ -434,19 +434,34 @@ Item {
                 radius: 20
                 color: root.theme ? root.theme.rgba(root.theme.bgSurface, 0.92) : "#eb12151b"
                 border.width: 1
-                border.color: root.accountMenuOpen ? (root.theme ? root.theme.accent : "#10b981") : "#14ffffff"
+                border.color: root.accountMenuOpen
+                    ? (root.theme ? root.theme.accent : "#10b981")
+                    : ((accMainArea.containsMouse || chevArea.containsMouse) ? (root.theme ? root.theme.rgba(root.theme.accent, 0.36) : "#4410b981") : "#14ffffff")
+
+                scale: (accMainArea.pressed || chevArea.pressed) ? 0.975 : 1.0
+                Behavior on scale {
+                    NumberAnimation { duration: root.theme ? root.theme.durPress : 110; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] }
+                }
+                Behavior on border.color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
+
+                PointerGlow {
+                    theme: root.theme
+                    cornerRadius: 20
+                    glowRadius: 86
+                    maxOpacity: 0.22
+                    activeOverride: accMainArea.containsMouse || chevArea.containsMouse
+                    manualX: chevArea.containsMouse ? (accSplitRow.width - 32 + chevArea.mouseX) : (accMainArea.containsMouse ? accMainArea.mouseX : -1)
+                    manualY: chevArea.containsMouse ? chevArea.mouseY : (accMainArea.containsMouse ? accMainArea.mouseY : -1)
+                }
 
                 RowLayout {
+                    id: accSplitRow
                     anchors.fill: parent
                     spacing: 0
 
                     Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        Rectangle {
-                            anchors.fill: parent; radius: 20
-                            color: accMainArea.containsMouse ? "#0fffffff" : "transparent"
-                        }
                         Row {
                             id: accNameRow
                             anchors.centerIn: parent
@@ -454,7 +469,7 @@ Item {
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: root.controller ? root.controller.active_account_name : "GhostPlayer"
-                                color: "#e2e7ef"
+                                color: accMainArea.containsMouse ? "#ffffff" : "#e2e7ef"
                                 font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                 font.pixelSize: 12; font.weight: Font.Medium
                                 elide: Text.ElideRight
@@ -482,11 +497,12 @@ Item {
                         Layout.fillHeight: true
                         Icon {
                             anchors.centerIn: parent; width: 13; height: 13; name: "chevron_down"
-                            color: root.accountMenuOpen ? (root.theme ? root.theme.accent : "#10b981") : "#9ca3af"
+                            color: root.accountMenuOpen ? (root.theme ? root.theme.accent : "#10b981") : (chevArea.containsMouse ? "#f4f6f9" : "#9ca3af")
                             rotation: root.accountMenuOpen ? 180 : 0
-                            Behavior on rotation { NumberAnimation { duration: 150 } }
+                            Behavior on rotation { NumberAnimation { duration: 150; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] } }
                         }
                         MouseArea {
+                            id: chevArea
                             anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: root.accountMenuOpen = !root.accountMenuOpen
                         }

@@ -75,13 +75,20 @@ Rectangle {
                             required property var modelData
                             height: 28; width: pRow.implicitWidth + 18; radius: 7
                             readonly property bool active: root.provider === modelData.id
-                            color: active ? (root.theme ? root.theme.accent : "#10b981") : (pArea.containsMouse ? "#0fffffff" : "transparent")
+                            color: active ? (root.theme ? root.theme.accent : "#10b981") : (pArea.containsMouse ? "#12ffffff" : "transparent")
+                            scale: pArea.pressed ? 0.97 : 1.0
+                            Behavior on scale { NumberAnimation { duration: root.theme ? root.theme.durPress : 110; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] } }
+                            Behavior on color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
+                            PointerGlow {
+                                theme: root.theme; enabledGlow: !provBtn.active; cornerRadius: 7; glowRadius: 56; maxOpacity: 0.22
+                                activeOverride: pArea.containsMouse; manualX: pArea.containsMouse ? pArea.mouseX : -1; manualY: pArea.containsMouse ? pArea.mouseY : -1
+                            }
                             Row {
                                 id: pRow; anchors.centerIn: parent; spacing: 6
-                                Icon { width: 13; height: 13; name: modelData.icon; color: provBtn.active ? (root.theme ? root.theme.accentFg : "#ffffff") : "#9ca3af"; anchors.verticalCenter: parent.verticalCenter }
+                                Icon { width: 13; height: 13; name: modelData.icon; color: provBtn.active ? (root.theme ? root.theme.accentFg : "#ffffff") : (pArea.containsMouse ? "#f4f6f9" : "#9ca3af"); anchors.verticalCenter: parent.verticalCenter }
                                 Text {
                                     text: modelData.label
-                                    color: provBtn.active ? (root.theme ? root.theme.accentFg : "#ffffff") : "#d1d5db"
+                                    color: provBtn.active ? (root.theme ? root.theme.accentFg : "#ffffff") : (pArea.containsMouse ? "#f4f6f9" : "#d1d5db")
                                     font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: provBtn.active ? Font.DemiBold : Font.Medium
                                     anchors.verticalCenter: parent.verticalCenter
                                 }
@@ -113,13 +120,20 @@ Rectangle {
                             required property var modelData
                             height: 28; width: kRow.implicitWidth + 18; radius: 7
                             readonly property bool active: root.projectType === modelData.id
-                            color: active ? (root.theme ? root.theme.accent : "#10b981") : (kArea.containsMouse ? "#0fffffff" : "transparent")
+                            color: active ? (root.theme ? root.theme.accent : "#10b981") : (kArea.containsMouse ? "#12ffffff" : "transparent")
+                            scale: kArea.pressed ? 0.97 : 1.0
+                            Behavior on scale { NumberAnimation { duration: root.theme ? root.theme.durPress : 110; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] } }
+                            Behavior on color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
+                            PointerGlow {
+                                theme: root.theme; enabledGlow: !kindBtn.active; cornerRadius: 7; glowRadius: 56; maxOpacity: 0.22
+                                activeOverride: kArea.containsMouse; manualX: kArea.containsMouse ? kArea.mouseX : -1; manualY: kArea.containsMouse ? kArea.mouseY : -1
+                            }
                             Row {
                                 id: kRow; anchors.centerIn: parent; spacing: 6
-                                Icon { width: 13; height: 13; name: modelData.icon; color: kindBtn.active ? (root.theme ? root.theme.accentFg : "#ffffff") : "#9ca3af"; anchors.verticalCenter: parent.verticalCenter }
+                                Icon { width: 13; height: 13; name: modelData.icon; color: kindBtn.active ? (root.theme ? root.theme.accentFg : "#ffffff") : (kArea.containsMouse ? "#f4f6f9" : "#9ca3af"); anchors.verticalCenter: parent.verticalCenter }
                                 Text {
                                     text: root.theme ? root.theme.tr(modelData.labelKey) : modelData.id
-                                    color: kindBtn.active ? (root.theme ? root.theme.accentFg : "#ffffff") : "#d1d5db"
+                                    color: kindBtn.active ? (root.theme ? root.theme.accentFg : "#ffffff") : (kArea.containsMouse ? "#f4f6f9" : "#d1d5db")
                                     font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: kindBtn.active ? Font.DemiBold : Font.Medium
                                     anchors.verticalCenter: parent.verticalCenter
                                 }

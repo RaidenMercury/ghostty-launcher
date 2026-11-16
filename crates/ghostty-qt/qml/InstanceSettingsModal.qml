@@ -85,20 +85,30 @@ ModalShell {
             delegate: Item {
                 id: tabItem
                 required property var modelData
-                width: tRow.implicitWidth + 6
+                width: tRow.implicitWidth + 18
                 height: 36
+                scale: instTabArea.pressed ? 0.97 : 1.0
+                Behavior on scale { NumberAnimation { duration: root.theme ? root.theme.durPress : 110; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] } }
                 readonly property bool act: root.activeTab === modelData.id
+                Rectangle {
+                    anchors.fill: parent; radius: 8
+                    color: (!tabItem.act && instTabArea.containsMouse) ? "#10ffffff" : "transparent"
+                    PointerGlow {
+                        theme: root.theme; enabledGlow: !tabItem.act; cornerRadius: 8; glowRadius: 56; maxOpacity: 0.22
+                        activeOverride: instTabArea.containsMouse; manualX: instTabArea.containsMouse ? instTabArea.mouseX : -1; manualY: instTabArea.containsMouse ? instTabArea.mouseY : -1
+                    }
+                }
                 Row {
                     id: tRow; anchors.centerIn: parent; spacing: 7
-                    Icon { width: 14; height: 14; name: modelData.icon; color: tabItem.act ? (root.theme ? root.theme.accent : "#10b981") : "#9ca3af"; anchors.verticalCenter: parent.verticalCenter }
-                    Text { text: modelData.label; color: tabItem.act ? (root.theme ? root.theme.accent : "#10b981") : "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+                    Icon { width: 14; height: 14; name: modelData.icon; color: tabItem.act ? (root.theme ? root.theme.accent : "#10b981") : (instTabArea.containsMouse ? "#f4f6f9" : "#9ca3af"); anchors.verticalCenter: parent.verticalCenter }
+                    Text { text: modelData.label; color: tabItem.act ? (root.theme ? root.theme.accent : "#10b981") : (instTabArea.containsMouse ? "#f4f6f9" : "#9ca3af"); font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
                 }
                 Rectangle {
                     visible: parent.act
                     anchors.bottom: parent.bottom; anchors.left: parent.left; anchors.right: parent.right
                     height: 2; radius: 1; color: root.theme ? root.theme.accent : "#10b981"
                 }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.activeTab = modelData.id }
+                MouseArea { id: instTabArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.activeTab = modelData.id }
             }
         }
     }
@@ -146,13 +156,22 @@ ModalShell {
                     Repeater {
                         model: ["minecraft", "ghostty", "/icons/minecraft/diamond_sword.png", "/icons/minecraft/diamond_pickaxe.png", "/icons/minecraft/emerald.png", "/icons/minecraft/diamond.png", "/icons/minecraft/ender_pearl.png", "/icons/minecraft/nether_star.png", "/icons/minecraft/crafting_table_front.png", "/icons/minecraft/furnace_front.png", "/icons/minecraft/tnt_side.png", "/icons/minecraft/enchanted_book.png", "/icons/minecraft/totem_of_undying.png", "/icons/minecraft/golden_apple.png", "/icons/minecraft/netherite_ingot.png", "/icons/minecraft/trident.png"]
                         delegate: Rectangle {
+                            id: iconTile
                             required property string modelData
                             width: 52; height: 52; radius: 10
                             readonly property bool sel: root.editIcon === modelData
-                            color: sel ? (root.theme ? root.theme.accentSoft : "#2210b981") : (root.theme ? root.theme.bgCard : "#171b23")
-                            border.width: sel ? 1.5 : 1; border.color: sel ? (root.theme ? root.theme.accent : "#10b981") : "#12ffffff"
+                            color: sel ? (root.theme ? root.theme.accentSoft : "#2210b981") : (iconArea.containsMouse ? (root.theme ? root.theme.bgElevated : "#1d222c") : (root.theme ? root.theme.bgCard : "#171b23"))
+                            border.width: sel ? 1.5 : 1
+                            border.color: sel ? (root.theme ? root.theme.accent : "#10b981") : (iconArea.containsMouse ? (root.theme ? root.theme.rgba(root.theme.accent, 0.42) : "#44ffffff") : "#12ffffff")
+                            scale: iconArea.pressed ? 0.95 : 1.0
+                            Behavior on scale { NumberAnimation { duration: root.theme ? root.theme.durPress : 110; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] } }
+                            Behavior on color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
+                            PointerGlow {
+                                theme: root.theme; enabledGlow: !iconTile.sel; cornerRadius: 10; glowRadius: 48; maxOpacity: 0.24
+                                activeOverride: iconArea.containsMouse; manualX: iconArea.containsMouse ? iconArea.mouseX : -1; manualY: iconArea.containsMouse ? iconArea.mouseY : -1
+                            }
                             InstanceIcon { anchors.centerIn: parent; width: 32; height: 32; iconSource: modelData }
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.editIcon = modelData }
+                            MouseArea { id: iconArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.editIcon = modelData }
                         }
                     }
                 }
