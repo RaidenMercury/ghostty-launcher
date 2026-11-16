@@ -114,8 +114,9 @@ Item {
                     border.color: "#22ffffff"
                     Text {
                         anchors.centerIn: parent
-                        text: (root.theme && root.theme.language === "en") ? "Cancel" : "Cancelar"
+                        text: root.theme ? root.theme.tr("cancel") : "Cancelar"
                         color: "#d1d5db"
+                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                         font.pixelSize: 12
                         font.bold: true
                     }

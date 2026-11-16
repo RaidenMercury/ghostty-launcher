@@ -64,7 +64,7 @@ Item {
                     spacing: 2
                     Text {
                         Layout.fillWidth: true
-                        text: "CONSOLA DE LOGS · " + (root.instancesModel ? root.instancesModel.selected_name : "Minecraft")
+                        text: (root.theme ? root.theme.tr("logs_title") : "CONSOLA DE LOGS") + " · " + (root.instancesModel ? root.instancesModel.selected_name : "Minecraft")
                         color: "#f3f4f6"
                         font.family: root.theme ? root.theme.displayFont : "Sans Serif"
                         font.pixelSize: 15
@@ -74,9 +74,10 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         text: (root.controller && root.controller.playing_instance_id.length > 0)
-                            ? "Proceso activo en ejecución"
-                            : "Proceso finalizado / latest.log"
+                            ? (root.theme ? root.theme.tr("logs_running") : "Proceso activo en ejecución")
+                            : (root.theme ? root.theme.tr("logs_finished") : "Proceso finalizado / latest.log")
                         color: "#9ca3af"
+                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                         font.pixelSize: 11
                         elide: Text.ElideRight
                     }
@@ -89,8 +90,10 @@ Item {
                     color: "#14ffffff"; border.width: 1; border.color: root.theme ? root.theme.accent : "#10b981"
                     Text {
                         anchors.centerIn: parent
-                        text: (root.controller && root.controller.is_analyzing_crash) ? "Analizando..." : "Diagnosticar"
-                        color: "#f3f4f6"; font.pixelSize: 11; font.bold: true
+                        text: (root.controller && root.controller.is_analyzing_crash)
+                            ? (root.theme ? root.theme.tr("logs_diagnosing") : "Analizando...")
+                            : (root.theme ? root.theme.tr("logs_diagnose") : "Diagnosticar")
+                        color: "#f3f4f6"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.bold: true
                     }
                     MouseArea {
                         anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -103,7 +106,7 @@ Item {
                     Layout.preferredWidth: 78
                     height: 30; width: 78; radius: 8
                     color: "#0bffffff"; border.width: 1; border.color: "#1fffffff"
-                    Text { anchors.centerIn: parent; text: "Limpiar"; color: "#d1d5db"; font.pixelSize: 11 }
+                    Text { anchors.centerIn: parent; text: root.theme ? root.theme.tr("logs_clear") : "Limpiar"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
                     MouseArea {
                         anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                         onClicked: if (root.controller) root.controller.clear_logs()
@@ -116,7 +119,7 @@ Item {
                     Layout.preferredWidth: 82
                     height: 30; width: 82; radius: 8
                     color: "#26ef4444"; border.width: 1; border.color: "#59ef4444"
-                    Text { anchors.centerIn: parent; text: "Detener"; color: "#fca5a5"; font.pixelSize: 11; font.bold: true }
+                    Text { anchors.centerIn: parent; text: root.theme ? root.theme.tr("stop_short") : "Detener"; color: "#fca5a5"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.bold: true }
                     MouseArea {
                         anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                         onClicked: if (root.controller) root.controller.stop_instance()

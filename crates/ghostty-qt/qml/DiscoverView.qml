@@ -149,10 +149,10 @@ Rectangle {
 
                             Repeater {
                                 model: [
-                                    { id: "mod", label: "Mods", icon: "box" },
-                                    { id: "modpack", label: "Modpacks", icon: "package" },
-                                    { id: "resourcepack", label: "Textures", icon: "palette" },
-                                    { id: "shader", label: "Shaders", icon: "activity" }
+                                    { id: "mod", key: "disc_mods", icon: "box" },
+                                    { id: "modpack", key: "disc_modpacks", icon: "package" },
+                                    { id: "resourcepack", key: "disc_textures", icon: "palette" },
+                                    { id: "shader", key: "disc_shaders", icon: "activity" }
                                 ]
                                 delegate: Rectangle {
                                     height: 26
@@ -171,8 +171,9 @@ Rectangle {
                                             anchors.verticalCenter: parent.verticalCenter
                                         }
                                         Text {
-                                            text: modelData.label
+                                            text: root.theme ? root.theme.tr(modelData.key) : modelData.id
                                             color: parent.parent.active ? "#ffffff" : "#d1d5db"
+                                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                             font.pixelSize: 10
                                             font.bold: parent.parent.active
                                             anchors.verticalCenter: parent.verticalCenter
@@ -229,13 +230,13 @@ Rectangle {
                     Layout.fillWidth: true
                     spacing: 12
 
-                    Text { text: "LOADER:"; color: "#9ca3af"; font.pixelSize: 10; font.bold: true }
+                    Text { text: root.theme ? root.theme.tr("disc_loader_caps") : "LOADER:"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.bold: true }
 
                     Row {
                         spacing: 4
                         Repeater {
                             model: [
-                                { id: "all", label: "Todos" },
+                                { id: "all", label: root.theme ? root.theme.tr("all") : "Todos" },
                                 { id: "fabric", label: "Fabric" },
                                 { id: "neoforge", label: "NeoForge" },
                                 { id: "forge", label: "Forge" },
@@ -254,6 +255,7 @@ Rectangle {
                                     anchors.centerIn: parent
                                     text: modelData.label
                                     color: parent.active ? "#ffffff" : "#d1d5db"
+                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                     font.pixelSize: 10
                                     font.bold: parent.active
                                 }
@@ -269,15 +271,15 @@ Rectangle {
                         }
                     }
 
-                    Text { text: "ORDEN:"; color: "#9ca3af"; font.pixelSize: 10; font.bold: true }
+                    Text { text: root.theme ? root.theme.tr("disc_sort_caps") : "ORDEN:"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.bold: true }
 
                     Row {
                         spacing: 4
                         Repeater {
                             model: [
-                                { id: "downloads", label: "Populares" },
-                                { id: "relevance", label: "Relevancia" },
-                                { id: "updated", label: "Recientes" }
+                                { id: "downloads", key: "disc_sort_downloads" },
+                                { id: "relevance", key: "disc_sort_relevance" },
+                                { id: "updated", key: "disc_sort_updated" }
                             ]
                             delegate: Rectangle {
                                 height: 24
@@ -290,8 +292,9 @@ Rectangle {
                                 Text {
                                     id: sTxt
                                     anchors.centerIn: parent
-                                    text: modelData.label
+                                    text: root.theme ? root.theme.tr(modelData.key) : modelData.id
                                     color: parent.active ? "#ffffff" : "#d1d5db"
+                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                     font.pixelSize: 10
                                     font.bold: parent.active
                                 }
@@ -311,9 +314,10 @@ Rectangle {
 
                     Text {
                         visible: root.instancesModel && root.instancesModel.selected_id.length > 0 && root.projectType !== "modpack"
-                        text: "Destino: " + (root.instancesModel ? root.instancesModel.selected_name : "") +
+                        text: (root.theme ? root.theme.tr("disc_dest") : "Destino: ") + (root.instancesModel ? root.instancesModel.selected_name : "") +
                               " (" + (root.instancesModel ? root.instancesModel.selected_version : "") + ")"
                         color: "#d1d5db"
+                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                         font.pixelSize: 11
                     }
                 }
@@ -340,7 +344,7 @@ Rectangle {
                 theme: root.theme
                 size: "md"
                 mood: "loading"
-                caption: "Consultando catálogo de " + root.provider.toUpperCase() + "..."
+                caption: (root.theme ? root.theme.tr("disc_loading") : "Consultando catálogo de ") + root.provider.toUpperCase() + "..."
             }
 
             ListView {
@@ -405,7 +409,13 @@ Rectangle {
                                         Rectangle {
                                             Layout.preferredWidth: 34; Layout.preferredHeight: 34
                                             width: 34; height: 34; radius: 8; color: "#14ffffff"; clip: true
+                                            Icon {
+                                                visible: featImg.status !== Image.Ready
+                                                anchors.centerIn: parent
+                                                width: 16; height: 16; name: "package"; color: "#9ca3af"
+                                            }
                                             Image {
+                                                id: featImg
                                                 anchors.fill: parent
                                                 source: modelData.icon_url || ""
                                                 fillMode: Image.PreserveAspectCrop
@@ -475,7 +485,13 @@ Rectangle {
                             border.width: 1
                             border.color: "#1fffffff"
 
+                            Icon {
+                                visible: hitImg.status !== Image.Ready
+                                anchors.centerIn: parent
+                                width: 20; height: 20; name: "package"; color: "#9ca3af"
+                            }
                             Image {
+                                id: hitImg
                                 anchors.fill: parent
                                 anchors.margins: 2
                                 source: modelData.icon_url || "qrc:/qt/qml/com/ghostty/launcher/assets/minecraft-icon.png"
@@ -492,13 +508,15 @@ Rectangle {
                                 Text {
                                     text: modelData.title || ""
                                     color: "#f3f4f6"
+                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                     font.pixelSize: 14
                                     font.bold: true
                                 }
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: "por " + (modelData.author || "Modrinth")
+                                    text: ((root.theme && root.theme.language === "en") ? "by " : "por ") + (modelData.author || root.provider)
                                     color: "#9ca3af"
+                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                     font.pixelSize: 11
                                 }
                             }
@@ -507,14 +525,15 @@ Rectangle {
                                 width: parent.width
                                 text: modelData.description || ""
                                 color: "#d1d5db"
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                 font.pixelSize: 11
                                 elide: Text.ElideRight
                             }
 
                             Text {
-                                text: ((modelData.downloads || 0) / 1000).toFixed(0) + "k descargas · " + (modelData.categories || []).slice(0, 4).join(", ")
+                                text: ((modelData.downloads || 0) / 1000).toFixed(0) + "k" + (root.theme ? root.theme.tr("disc_downloads_suffix") : " descargas") + " · " + (modelData.categories || []).slice(0, 4).join(", ")
                                 color: "#9ca3af"
-                                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                                font.family: root.theme ? root.theme.monoFont : "Monospace"
                                 font.pixelSize: 10
                             }
                         }
@@ -533,7 +552,7 @@ Rectangle {
                                 anchors.centerIn: parent
                                 spacing: 5
                                 Icon { width: 12; height: 12; name: "sliders"; color: "#d1d5db"; anchors.verticalCenter: parent.verticalCenter }
-                                Text { text: "Versiones"; color: "#d1d5db"; font.pixelSize: 11; anchors.verticalCenter: parent.verticalCenter }
+                                Text { text: root.theme ? root.theme.tr("disc_versions") : "Versiones"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; anchors.verticalCenter: parent.verticalCenter }
                             }
 
                             MouseArea {
@@ -567,8 +586,11 @@ Rectangle {
                                 spacing: 6
                                 Icon { width: 12; height: 12; name: "download"; color: "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
                                 Text {
-                                    text: modelData.project_type === "modpack" ? "Crear Estancia" : "Instalar"
+                                    text: modelData.project_type === "modpack"
+                                        ? (root.theme ? root.theme.tr("new_instance") : "Nueva Estancia")
+                                        : (root.theme ? root.theme.tr("disc_install") : "Instalar")
                                     color: "#ffffff"
+                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                     font.pixelSize: 11
                                     font.bold: true
                                     anchors.verticalCenter: parent.verticalCenter
@@ -636,7 +658,7 @@ Rectangle {
                     Layout.fillWidth: true
                     Text {
                         Layout.fillWidth: true
-                        text: root.selectedHitForVersions ? ("Versiones · " + root.selectedHitForVersions.title) : ""
+                        text: root.selectedHitForVersions ? ((root.theme ? root.theme.tr("disc_versions") : "Versiones") + " · " + root.selectedHitForVersions.title) : ""
                         color: "#f3f4f6"
                         font.family: root.theme ? root.theme.displayFont : "Sans Serif"
                         font.pixelSize: 16
@@ -699,8 +721,9 @@ Rectangle {
                                 color: root.theme ? root.theme.accent : "#10b981"
                                 Text {
                                     anchors.centerIn: parent
-                                    text: "Instalar"
+                                    text: root.theme ? root.theme.tr("disc_install") : "Instalar"
                                     color: "#ffffff"
+                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                     font.pixelSize: 11
                                     font.bold: true
                                 }

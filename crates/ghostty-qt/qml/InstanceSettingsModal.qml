@@ -117,7 +117,7 @@ Item {
                 Column {
                     Layout.fillWidth: true
                     Text {
-                        text: "AJUSTES DE ESTANCIA · " + root.editName
+                        text: (root.theme ? root.theme.tr("inst_set_header") : "AJUSTES DE ESTANCIA") + " · " + root.editName
                         color: "#f3f4f6"
                         font.family: root.theme ? root.theme.displayFont : "Sans Serif"
                         font.pixelSize: 18
@@ -127,6 +127,7 @@ Item {
                     Text {
                         text: root.instancesModel ? (root.instancesModel.selected_loader.toUpperCase() + " · " + root.instancesModel.selected_version) : ""
                         color: "#9ca3af"
+                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                         font.pixelSize: 11
                     }
                 }
@@ -143,10 +144,10 @@ Item {
                 spacing: 6
                 Repeater {
                     model: [
-                        { id: "general", label: "General" },
-                        { id: "iconos", label: "Iconos" },
-                        { id: "java", label: "Java y Memoria" },
-                        { id: "display", label: "Pantalla y Red" }
+                        { id: "general", key: "inst_tab_general" },
+                        { id: "iconos", key: "inst_tab_icons" },
+                        { id: "java", key: "inst_tab_java" },
+                        { id: "display", key: "inst_tab_display" }
                     ]
                     delegate: Rectangle {
                         height: 32
@@ -159,8 +160,9 @@ Item {
                         Text {
                             id: tTxt
                             anchors.centerIn: parent
-                            text: modelData.label
+                            text: root.theme ? root.theme.tr(modelData.key) : modelData.id
                             color: "#ffffff"
+                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                             font.pixelSize: 11
                             font.bold: active
                         }
@@ -182,23 +184,25 @@ Item {
                     anchors.fill: parent
                     spacing: 12
 
-                    Text { text: "Nombre de la estancia"; color: "#d1d5db"; font.pixelSize: 11 }
+                    Text { text: root.theme ? root.theme.tr("inst_name_label") : "Nombre de la estancia"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
                     TextField {
                         Layout.fillWidth: true
                         text: root.editName
                         color: "#f3f4f6"
+                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                         font.pixelSize: 12
                         onTextChanged: root.editName = text
                         background: Rectangle { height: 38; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
                     }
 
-                    Text { text: "Grupo / Carpeta lógica"; color: "#d1d5db"; font.pixelSize: 11 }
+                    Text { text: root.theme ? root.theme.tr("inst_group_label") : "Grupo / Carpeta lógica"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
                     TextField {
                         Layout.fillWidth: true
                         text: root.editGroup
-                        placeholderText: "ej. Modpacks, Técnico, PvP (vacío = sin grupo)"
+                        placeholderText: root.theme ? root.theme.tr("inst_group_ph") : "ej. Modpacks, Técnico, PvP"
                         placeholderTextColor: "#6b7280"
                         color: "#f3f4f6"
+                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                         font.pixelSize: 12
                         onTextChanged: root.editGroup = text
                         background: Rectangle { height: 38; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
@@ -227,8 +231,9 @@ Item {
                             }
                             Text {
                                 Layout.fillWidth: true
-                                text: "Marcar como estancia favorita"
+                                text: root.theme ? root.theme.tr("inst_fav_toggle") : "Marcar como estancia favorita"
                                 color: "#e5e7eb"
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                 font.pixelSize: 12
                                 elide: Text.ElideRight
                             }
@@ -252,12 +257,12 @@ Item {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Text { text: "Iconos Oficiales de Minecraft"; color: "#d1d5db"; font.pixelSize: 12; font.bold: true }
+                        Text { text: root.theme ? root.theme.tr("inst_official_icons") : "Iconos Oficiales de Minecraft"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.bold: true }
                         Item { Layout.fillWidth: true }
                         Rectangle {
-                            height: 30; width: 150; radius: 8
+                            height: 30; width: Math.max(150, uploadPngTxt.implicitWidth + 24); radius: 8
                             color: "#14ffffff"; border.width: 1; border.color: "#29ffffff"
-                            Text { anchors.centerIn: parent; text: "Subir PNG propio..."; color: "#f3f4f6"; font.pixelSize: 11; font.bold: true }
+                            Text { id: uploadPngTxt; anchors.centerIn: parent; text: root.theme ? root.theme.tr("inst_upload_png") : "Subir PNG propio..."; color: "#f3f4f6"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.bold: true }
                             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: customIconDialog.open() }
                         }
                     }
@@ -300,9 +305,9 @@ Item {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Text { text: "Memoria RAM Máxima (-Xmx)"; color: "#d1d5db"; font.pixelSize: 12 }
+                        Text { text: root.theme ? root.theme.tr("inst_ram_max") : "Memoria RAM Máxima (-Xmx)"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12 }
                         Item { Layout.fillWidth: true }
-                        Text { text: root.editMaxRam + " MB (" + (root.editMaxRam / 1024.0).toFixed(1) + " GB)"; color: root.theme ? root.theme.accent : "#10b981"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 12; font.bold: true }
+                        Text { text: root.editMaxRam + " MB (" + (root.editMaxRam / 1024.0).toFixed(1) + " GB)"; color: root.theme ? root.theme.accent : "#10b981"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 12; font.bold: true }
                     }
                     Item {
                         id: instSetRamSlider
@@ -346,24 +351,24 @@ Item {
                         }
                     }
 
-                    Text { text: "Ruta Ejecutable Java"; color: "#d1d5db"; font.pixelSize: 11 }
+                    Text { text: root.theme ? root.theme.tr("inst_java_path") : "Ruta Ejecutable Java"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
                     TextField {
                         Layout.fillWidth: true
                         text: root.editJavaPath
-                        placeholderText: "Autodetectar según versión de Minecraft"
+                        placeholderText: root.theme ? root.theme.tr("inst_java_ph") : "Autodetectar según versión de Minecraft"
                         placeholderTextColor: "#6b7280"
-                        color: "#f3f4f6"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 11
+                        color: "#f3f4f6"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 11
                         onTextChanged: root.editJavaPath = text
                         background: Rectangle { height: 34; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
                     }
 
-                    Text { text: "Argumentos JVM"; color: "#d1d5db"; font.pixelSize: 11 }
+                    Text { text: root.theme ? root.theme.tr("jvm_args") : "ARGUMENTOS JVM"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
                     TextField {
                         Layout.fillWidth: true
                         text: root.editJvmArgs
                         placeholderText: "-XX:+UseG1GC"
                         placeholderTextColor: "#6b7280"
-                        color: "#f3f4f6"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 11
+                        color: "#f3f4f6"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 11
                         onTextChanged: root.editJvmArgs = text
                         background: Rectangle { height: 34; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
                     }
@@ -382,18 +387,18 @@ Item {
                         spacing: 12
                         Column {
                             spacing: 4
-                            Text { text: "Ancho (px)"; color: "#d1d5db"; font.pixelSize: 11 }
+                            Text { text: root.theme ? root.theme.tr("width_px") : "Ancho (px)"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
                             TextField {
-                                width: 130; text: "" + root.editResW; color: "#f3f4f6"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 12
+                                width: 130; text: "" + root.editResW; color: "#f3f4f6"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 12
                                 onTextChanged: if (parseInt(text) > 0) root.editResW = parseInt(text)
                                 background: Rectangle { height: 34; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
                             }
                         }
                         Column {
                             spacing: 4
-                            Text { text: "Alto (px)"; color: "#d1d5db"; font.pixelSize: 11 }
+                            Text { text: root.theme ? root.theme.tr("height_px") : "Alto (px)"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
                             TextField {
-                                width: 130; text: "" + root.editResH; color: "#f3f4f6"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 12
+                                width: 130; text: "" + root.editResH; color: "#f3f4f6"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 12
                                 onTextChanged: if (parseInt(text) > 0) root.editResH = parseInt(text)
                                 background: Rectangle { height: 34; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
                             }
@@ -401,7 +406,7 @@ Item {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 4
-                            Text { text: "Modo de Pantalla"; color: "#d1d5db"; font.pixelSize: 11 }
+                            Text { text: root.theme ? root.theme.tr("inst_display_mode") : "Modo de Pantalla"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
                             Rectangle {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 34
@@ -423,7 +428,7 @@ Item {
                                         border.color: root.editFullscreen ? (root.theme ? root.theme.accent : "#10b981") : "#38ffffff"
                                         Icon { visible: root.editFullscreen; anchors.centerIn: parent; width: 11; height: 11; name: "check"; color: "#ffffff" }
                                     }
-                                    Text { Layout.fillWidth: true; text: "Pantalla Completa"; color: "#e5e7eb"; font.pixelSize: 12; elide: Text.ElideRight }
+                                    Text { Layout.fillWidth: true; text: root.theme ? root.theme.tr("inst_fullscreen") : "Pantalla Completa"; color: "#e5e7eb"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; elide: Text.ElideRight }
                                 }
                                 MouseArea {
                                     anchors.fill: parent
@@ -434,13 +439,13 @@ Item {
                         }
                     }
 
-                    Text { text: "Autoconectar a Servidor (IP:Puerto)"; color: "#d1d5db"; font.pixelSize: 11 }
+                    Text { text: root.theme ? root.theme.tr("autoconnect_label") : "Autoconectar a Servidor (IP:Puerto)"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
                     TextField {
                         Layout.fillWidth: true
                         text: root.editServer
                         placeholderText: "ej. mc.hypixel.net"
                         placeholderTextColor: "#6b7280"
-                        color: "#f3f4f6"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 12
+                        color: "#f3f4f6"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 12
                         onTextChanged: root.editServer = text
                         background: Rectangle { height: 36; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
                     }
@@ -459,7 +464,7 @@ Item {
                 Rectangle {
                     height: 36; width: 100; radius: 8
                     color: "#0bffffff"; border.width: 1; border.color: "#1fffffff"
-                    Text { anchors.centerIn: parent; text: "Duplicar"; color: "#e5e7eb"; font.pixelSize: 11; font.bold: true }
+                    Text { anchors.centerIn: parent; text: root.theme ? root.theme.tr("duplicate_label") : "Duplicar"; color: "#e5e7eb"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.bold: true }
                     MouseArea {
                         anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                         onClicked: {
@@ -472,7 +477,7 @@ Item {
                 Rectangle {
                     height: 36; width: 100; radius: 8
                     color: "#26ef4444"; border.width: 1; border.color: "#59ef4444"
-                    Text { anchors.centerIn: parent; text: "Eliminar"; color: "#fca5a5"; font.pixelSize: 11; font.bold: true }
+                    Text { anchors.centerIn: parent; text: root.theme ? root.theme.tr("delete_label") : "Eliminar"; color: "#fca5a5"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.bold: true }
                     MouseArea {
                         anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                         onClicked: {
@@ -485,9 +490,9 @@ Item {
                 Item { Layout.fillWidth: true }
 
                 Rectangle {
-                    height: 36; width: 145; radius: 8
+                    height: 36; width: Math.max(145, instSaveTxt.implicitWidth + 28); radius: 8
                     color: root.theme ? root.theme.accent : "#10b981"
-                    Text { anchors.centerIn: parent; text: "Guardar Cambios"; color: "#ffffff"; font.pixelSize: 12; font.bold: true }
+                    Text { id: instSaveTxt; anchors.centerIn: parent; text: root.theme ? root.theme.tr("save_changes") : "Guardar Cambios"; color: "#ffffff"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.bold: true }
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor

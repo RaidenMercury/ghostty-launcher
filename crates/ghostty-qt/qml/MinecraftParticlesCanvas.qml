@@ -1,11 +1,13 @@
 import QtQuick
 
-Canvas {
+Item {
     id: root
     property var theme
     property int burstSeq: 0
     property string burstKind: "preview"
     property bool paused: false
+
+    readonly property int maxPoolSize: 88
 
     readonly property var spritePacks: ({
         "cherry": [
@@ -46,14 +48,41 @@ Canvas {
         ]
     })
 
-    property var particles: []
-    property real waveProgress: -1.0
-    property int waveRemaining: 0
+    // Parallel state arrays avoid per-frame JS garbage collection
+    property var simState: []
+    property int activeBurstCount: 0
+    property int wavePendingCount: 0
+    property real waveEmitAccum: 0.0
+    property int waveTotalPlanned: 0
+    property int waveEmittedSoFar: 0
+    property bool poolReady: false
+
+    readonly property bool isSoftwareRhi: GraphicsInfo.api === GraphicsInfo.Software || GraphicsInfo.api === GraphicsInfo.Unknown
+    readonly property bool shouldAnimate: root.visible
+        && !root.paused
+        && root.theme !== null && root.theme !== undefined
+        && root.theme.particlesEnabled
+        && root.theme.motionMode !== "reduced"
+        && (root.theme.particlesIdleEnabled || root.activeBurstCount > 0 || root.wavePendingCount > 0)
 
     onBurstSeqChanged: {
         if (burstSeq > 0 && root.theme && root.theme.particlesEnabled) {
             if (burstKind === "launch" && !root.theme.launchBurstEnabled) return
             triggerWave(burstKind)
+        }
+    }
+
+    Connections {
+        target: root.theme
+        function onParticlePackChanged() { refreshAmbientSprites() }
+        function onParticleDensityChanged() { seedInitialAmbient() }
+        function onParticlesIdleEnabledChanged() {
+            if (root.theme && !root.theme.particlesIdleEnabled) clearAmbientParticles()
+            else seedInitialAmbient()
+        }
+        function onParticlesEnabledChanged() {
+            if (root.theme && !root.theme.particlesEnabled) clearAllParticles()
+            else seedInitialAmbient()
         }
     }
 
@@ -69,127 +98,233 @@ Canvas {
         if (!root.theme || !root.theme.particlesEnabled || !root.theme.particlesIdleEnabled) return 0
         if (root.theme.motionMode === "reduced") return 0
         var d = root.theme.particleDensity
-        return d === "subtle" ? 14 : (d === "vivid" ? 42 : 26)
+        return d === "subtle" ? 12 : (d === "vivid" ? 30 : 20)
     }
 
-    function makeParticle(isBurst) {
+    function clearAllParticles() {
+        for (var i = 0; i < maxPoolSize; i++) {
+            if (simState[i]) simState[i].active = false
+            var item = spriteRepeater.itemAt(i)
+            if (item) item.visible = false
+        }
+        activeBurstCount = 0
+        wavePendingCount = 0
+    }
+
+    function clearAmbientParticles() {
+        for (var i = 0; i < maxPoolSize; i++) {
+            var st = simState[i]
+            if (st && st.active && !st.burst) {
+                st.active = false
+                var item = spriteRepeater.itemAt(i)
+                if (item) item.visible = false
+            }
+        }
+    }
+
+    function refreshAmbientSprites() {
         var pool = currentPool()
-        var sp = pool[Math.floor(Math.random() * pool.length)]
-        loadImage(sp)
+        for (var i = 0; i < maxPoolSize; i++) {
+            var st = simState[i]
+            if (st && st.active && !st.burst) {
+                var item = spriteRepeater.itemAt(i)
+                if (item) item.source = pool[Math.floor(Math.random() * pool.length)]
+            }
+        }
+    }
+
+    function spawnSlot(idx, isBurst, randomY, frac) {
+        var pool = currentPool()
         var w = Math.max(400, root.width)
         var h = Math.max(300, root.height)
-        return {
-            sprite: sp,
-            x: Math.random() * w,
-            y: isBurst ? (h + 10 + Math.random() * 50) : (Math.random() * h),
-            vx: (Math.random() - 0.5) * (isBurst ? 55 : 22),
-            vy: isBurst ? -(150 + Math.random() * 190) : -(22 + Math.random() * 38),
-            size: isBurst ? (14 + Math.floor(Math.random() * 12)) : (11 + Math.floor(Math.random() * 9)),
-            rot: (Math.random() - 0.5) * 0.5,
-            vrot: (Math.random() - 0.5) * 1.1,
-            swayPhase: Math.random() * Math.PI * 2,
-            swayAmp: 12 + Math.random() * 20,
-            alpha: isBurst ? 0.92 : (0.38 + Math.random() * 0.42),
-            burst: isBurst
+        var st = simState[idx]
+        var sizePx = isBurst ? (14 + Math.floor(Math.random() * 10)) : (11 + Math.floor(Math.random() * 7))
+
+        var px = 0
+        var py = 0
+        var vy = 0
+        if (isBurst) {
+            // Smooth multi-crest rising wave across bottom edge (no rectangular scan bar!)
+            var crest = Math.pow(Math.abs(Math.sin(frac * Math.PI * 1.8)), 0.72) * 44
+            px = Math.max(12, Math.min(w - 24, frac * w + (Math.random() - 0.5) * 48))
+            py = h + 10 + crest + Math.random() * 28
+            vy = -(165 + Math.random() * 155)
+        } else {
+            px = Math.random() * Math.max(100, w - 24)
+            py = randomY ? (Math.random() * h) : (h + 12 + Math.random() * 36)
+            vy = -(22 + Math.random() * 32)
         }
+
+        st.active = true
+        st.burst = isBurst
+        st.x = px
+        st.y = py
+        st.vx = (Math.random() - 0.5) * (isBurst ? 42 : 16)
+        st.vy = vy
+        st.rotDeg = (Math.random() - 0.5) * 32
+        st.vRotDeg = (Math.random() - 0.5) * (isBurst ? 68 : 34)
+        st.phase = isBurst ? (frac * Math.PI * 3 + Math.random() * 0.5) : (Math.random() * Math.PI * 2)
+        st.swayAmp = isBurst ? (18 + Math.random() * 22) : (10 + Math.random() * 16)
+        st.baseAlpha = isBurst ? 0.88 : (0.36 + Math.random() * 0.34)
+
+        var item = spriteRepeater.itemAt(idx)
+        if (item) {
+            item.source = pool[Math.floor(Math.random() * pool.length)]
+            item.width = sizePx
+            item.height = sizePx
+            item.x = px
+            item.y = py
+            item.rotation = st.rotDeg
+            item.opacity = st.baseAlpha
+            item.visible = true
+        }
+    }
+
+    function findFreeSlot() {
+        for (var i = 0; i < maxPoolSize; i++) {
+            if (!simState[i].active) return i
+        }
+        return -1
     }
 
     function triggerWave(kind) {
-        waveProgress = 0.0
+        if (!poolReady) return
         var d = root.theme ? root.theme.particleDensity : "normal"
         var mult = kind === "launch" ? 1.35 : 1.0
-        var base = d === "subtle" ? 28 : (d === "vivid" ? 68 : 44)
-        waveRemaining = Math.round(base * mult)
+        var base = d === "subtle" ? 28 : (d === "vivid" ? 56 : 42)
+        waveTotalPlanned = Math.min(64, Math.round(base * mult))
+        wavePendingCount = waveTotalPlanned
+        waveEmittedSoFar = 0
+        waveEmitAccum = 1.0
+    }
+
+    function seedInitialAmbient() {
+        if (!poolReady) return
+        var target = targetIdleCount()
+        var currentAmbient = 0
+        for (var i = 0; i < maxPoolSize; i++) {
+            if (simState[i].active && !simState[i].burst) currentAmbient++
+        }
+        while (currentAmbient < target) {
+            var slot = findFreeSlot()
+            if (slot < 0) break
+            spawnSlot(slot, false, true, 0)
+            currentAmbient++
+        }
+    }
+
+    function stepSimulation(dt) {
+        if (!poolReady || !root.theme || !root.theme.particlesEnabled) return
+        var safeDt = Math.min(0.05, Math.max(0.004, dt))
+        var h = Math.max(300, root.height)
+        var w = Math.max(400, root.width)
+
+        var ambientTarget = targetIdleCount()
+        var currentAmbient = 0
+        for (var c = 0; c < maxPoolSize; c++) {
+            if (simState[c].active && !simState[c].burst) currentAmbient++
+        }
+
+        // Top up ambient slots gently if below target
+        if (currentAmbient < ambientTarget) {
+            var slot = findFreeSlot()
+            if (slot >= 0) {
+                spawnSlot(slot, false, false, 0)
+            }
+        }
+
+        // Emit wave crest smoothly over ~0.35s
+        if (wavePendingCount > 0) {
+            waveEmitAccum += safeDt * 18.0
+            while (wavePendingCount > 0 && waveEmitAccum >= 1.0) {
+                waveEmitAccum -= 1.0
+                var wSlot = findFreeSlot()
+                if (wSlot >= 0) {
+                    var frac = (waveEmittedSoFar % Math.max(1, waveTotalPlanned)) / Math.max(1, waveTotalPlanned - 1)
+                    spawnSlot(wSlot, true, false, frac)
+                }
+                waveEmittedSoFar++
+                wavePendingCount--
+            }
+        }
+
+        var burstAlive = 0
+        for (var i = 0; i < maxPoolSize; i++) {
+            var st = simState[i]
+            if (!st.active) continue
+
+            st.phase += safeDt * (st.burst ? 2.6 : 1.7)
+            st.x += (st.vx + Math.sin(st.phase) * st.swayAmp) * safeDt
+            st.y += st.vy * safeDt
+            st.rotDeg += st.vRotDeg * safeDt
+
+            if (st.x < -28) st.x = w + 12
+            if (st.x > w + 28) st.x = -12
+
+            var fadeOut = st.y < 84 ? Math.max(0.0, st.y / 84.0) : 1.0
+            var item = spriteRepeater.itemAt(i)
+
+            if (st.y < -30) {
+                if (st.burst || currentAmbient > ambientTarget) {
+                    st.active = false
+                    if (st.burst === false) currentAmbient--
+                    if (item) item.visible = false
+                } else {
+                    // Recycle ambient particle at bottom edge
+                    spawnSlot(i, false, false, 0)
+                }
+                continue
+            }
+
+            if (st.burst) burstAlive++
+            if (item) {
+                item.x = st.x
+                item.y = st.y
+                item.rotation = st.rotDeg
+                item.opacity = st.baseAlpha * fadeOut
+            }
+        }
+        activeBurstCount = burstAlive
     }
 
     Component.onCompleted: {
-        var all = spritePacks.cherry.concat(spritePacks.crit, spritePacks.potion, spritePacks.enchant, spritePacks.items)
-        for (var i = 0; i < all.length; i++) {
-            loadImage(all[i])
+        var init = []
+        for (var i = 0; i < maxPoolSize; i++) {
+            init.push({
+                active: false, burst: false,
+                x: 0, y: 0, vx: 0, vy: 0,
+                rotDeg: 0, vRotDeg: 0, phase: 0, swayAmp: 12, baseAlpha: 0.5
+            })
         }
+        simState = init
+        poolReady = true
+        seedInitialAmbient()
     }
 
+    // Native VSync 60/120Hz GPU SceneGraph animation loop (zero idle CPU when paused)
+    FrameAnimation {
+        running: root.shouldAnimate && !root.isSoftwareRhi
+        onTriggered: root.stepSimulation(frameTime)
+    }
+
+    // Software RHI fallback (offscreen headless rendering only)
     Timer {
-        interval: 55
-        running: root.visible && !root.paused && root.theme && root.theme.particlesEnabled && root.theme.motionMode !== "reduced"
+        interval: 20
+        running: root.shouldAnimate && root.isSoftwareRhi
         repeat: true
-        onTriggered: {
-            var dt = 0.055
-            var idleTarget = root.targetIdleCount()
-            var list = root.particles
-            var idleCount = 0
-            for (var i = 0; i < list.length; i++) {
-                if (!list[i].burst) idleCount++
-            }
-            while (idleCount < idleTarget && list.length < 130) {
-                list.push(root.makeParticle(false))
-                idleCount++
-            }
-            if (root.waveRemaining > 0) {
-                var spawnNow = Math.min(root.waveRemaining, 4)
-                for (var s = 0; s < spawnNow; s++) {
-                    list.push(root.makeParticle(true))
-                }
-                root.waveRemaining -= spawnNow
-            }
-            if (root.waveProgress >= 0.0) {
-                root.waveProgress += dt / 1.45
-                if (root.waveProgress > 1.0) root.waveProgress = -1.0
-            }
-
-            var h = Math.max(300, root.height)
-            var w = Math.max(400, root.width)
-            for (var j = list.length - 1; j >= 0; j--) {
-                var p = list[j]
-                p.swayPhase += dt * 2.1
-                p.x += (p.vx + Math.sin(p.swayPhase) * p.swayAmp) * dt
-                p.y += p.vy * dt
-                p.rot += p.vrot * dt
-                if (p.y < -36) {
-                    if (p.burst || idleCount > idleTarget) {
-                        if (!p.burst) idleCount--
-                        list.splice(j, 1)
-                    } else {
-                        var pool = root.currentPool()
-                        p.sprite = pool[Math.floor(Math.random() * pool.length)]
-                        p.x = Math.random() * w
-                        p.y = h + 12 + Math.random() * 24
-                    }
-                }
-            }
-            root.requestPaint()
-        }
+        onTriggered: root.stepSimulation(0.020)
     }
 
-    onPaint: {
-        var ctx = getContext("2d")
-        ctx.reset()
-        if (!root.theme || !root.theme.particlesEnabled) return
-        ctx.imageSmoothingEnabled = false
-
-        if (root.waveProgress >= 0.0 && root.waveProgress <= 1.0) {
-            var wy = root.height * (1.0 - root.waveProgress)
-            var bandH = Math.max(120, root.height * 0.24)
-            var wAlpha = Math.sin(root.waveProgress * Math.PI) * 0.20
-            var grad = ctx.createLinearGradient(0, wy - bandH * 0.5, 0, wy + bandH * 0.5)
-            grad.addColorStop(0, "rgba(0,0,0,0)")
-            grad.addColorStop(0.5, root.theme.rgba(root.theme.accent, wAlpha))
-            grad.addColorStop(1, "rgba(0,0,0,0)")
-            ctx.fillStyle = grad
-            ctx.fillRect(0, wy - bandH * 0.5, root.width, bandH)
-        }
-
-        var list = root.particles
-        for (var i = 0; i < list.length; i++) {
-            var p = list[i]
-            if (!isImageLoaded(p.sprite)) continue
-            ctx.save()
-            ctx.globalAlpha = p.alpha
-            ctx.translate(Math.round(p.x), Math.round(p.y))
-            ctx.rotate(p.rot)
-            var half = Math.round(p.size * 0.5)
-            ctx.drawImage(p.sprite, -half, -half, p.size, p.size)
-            ctx.restore()
+    Repeater {
+        id: spriteRepeater
+        model: root.maxPoolSize
+        delegate: Image {
+            visible: false
+            smooth: false
+            mipmap: false
+            cache: true
+            asynchronous: true
+            fillMode: Image.PreserveAspectFit
         }
     }
 }

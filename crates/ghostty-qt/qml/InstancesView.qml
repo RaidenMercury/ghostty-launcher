@@ -21,6 +21,10 @@ Item {
     property string activeGroup: "all"
     property bool heroPaused: false
     property string draggingId: ""
+    property int dragStartIndex: -1
+    property int dragHoverIndex: -1
+    property real dragOffsetY: 0
+    readonly property int dragSlotStride: 76
     property bool showImportBar: false
     property string selectedMrpackUrl: ""
     property string customMrpackName: ""
@@ -30,6 +34,17 @@ Item {
     property bool showExportMenu: false
     property bool javaAccordionOpen: true
     property bool hooksAccordionOpen: false
+
+    function resetDragState() {
+        draggingId = ""
+        dragStartIndex = -1
+        dragHoverIndex = -1
+        dragOffsetY = 0
+    }
+
+    onFilteredInstancesChanged: {
+        if (draggingId.length > 0) resetDragState()
+    }
 
     readonly property var allInstances: {
         try {
@@ -41,10 +56,10 @@ Item {
 
     readonly property var groupTabs: {
         var base = [
-            { id: "all", label: (theme && theme.language === "en") ? "All" : "Todos", custom: false },
-            { id: "favorites", label: (theme && theme.language === "en") ? "Favorites" : "Favoritos", custom: false },
-            { id: "modpacks", label: "Modpacks", custom: false },
-            { id: "vanilla", label: "Vanilla", custom: false }
+            { id: "all", label: root.theme ? root.theme.tr("all") : "Todos", custom: false },
+            { id: "favorites", label: root.theme ? root.theme.tr("favorites") : "Favoritos", custom: false },
+            { id: "modpacks", label: root.theme ? root.theme.tr("modpacks") : "Modpacks", custom: false },
+            { id: "vanilla", label: root.theme ? root.theme.tr("vanilla") : "Vanilla", custom: false }
         ]
         var seen = {}
         for (var i = 0; i < allInstances.length; i++) {
@@ -129,7 +144,7 @@ Item {
                         Layout.fillWidth: true
                         height: 36
                         radius: 10
-                        color: "#0dffffff"
+                        color: root.theme ? root.theme.bgCard : "#161a22"
                         border.width: 1
                         border.color: searchInput.activeFocus
                             ? (root.theme ? root.theme.accent : "#10b981")
@@ -148,9 +163,10 @@ Item {
                             TextField {
                                 id: searchInput
                                 Layout.fillWidth: true
-                                placeholderText: (root.theme && root.theme.language === "en") ? "Search instance..." : "Buscar estancia..."
+                                placeholderText: root.theme ? root.theme.tr("search_instances") : "Buscar estancia..."
                                 placeholderTextColor: "#6b7280"
                                 color: "#f3f4f6"
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                 font.pixelSize: 12
                                 background: Item {}
                                 onTextChanged: root.searchQuery = text
@@ -202,8 +218,9 @@ Item {
                         spacing: 8
 
                         Text {
-                            text: (root.theme && root.theme.language === "en") ? "Import .mrpack / .zip" : "Importar archivo .mrpack / .zip"
+                            text: root.theme ? root.theme.tr("import_mrpack_title") : "Importar archivo .mrpack / .zip"
                             color: "#e5e7eb"
+                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                             font.pixelSize: 11
                             font.bold: true
                         }
@@ -228,8 +245,9 @@ Item {
                                     anchors.margins: 8
                                     text: root.selectedMrpackUrl.length > 0
                                         ? root.selectedMrpackUrl.split("/").pop()
-                                        : "Seleccionar archivo..."
+                                        : (root.theme ? root.theme.tr("select_file") : "Seleccionar archivo...")
                                     color: root.selectedMrpackUrl.length > 0 ? "#f3f4f6" : "#9ca3af"
+                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                     font.pixelSize: 11
                                     elide: Text.ElideMiddle
                                 }
@@ -252,8 +270,9 @@ Item {
 
                                 Text {
                                     anchors.centerIn: parent
-                                    text: "Importar"
+                                    text: root.theme ? root.theme.tr("import_btn") : "Importar"
                                     color: "#ffffff"
+                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                     font.pixelSize: 11
                                     font.bold: true
                                 }
@@ -353,8 +372,9 @@ Item {
                                 spacing: 4
                                 Icon { width: 10; height: 10; name: "plus"; color: "#9ca3af"; anchors.verticalCenter: parent.verticalCenter }
                                 Text {
-                                    text: (root.theme && root.theme.language === "en") ? "Group" : "Grupo"
+                                    text: root.theme ? root.theme.tr("group") : "Grupo"
                                     color: "#9ca3af"
+                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                     font.pixelSize: 11
                                     anchors.verticalCenter: parent.verticalCenter
                                 }
@@ -381,9 +401,10 @@ Item {
 
                             TextField {
                                 anchors.fill: parent
-                                placeholderText: "Nombre..."
+                                placeholderText: root.theme ? root.theme.tr("name_placeholder") : "Nombre..."
                                 placeholderTextColor: "#6b7280"
                                 color: "#f3f4f6"
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                 font.pixelSize: 11
                                 background: Item {}
                                 onAccepted: {
@@ -402,21 +423,28 @@ Item {
                     }
                 }
 
-                // Instances List
-                ListView {
-                    id: instListView
+                // Instances List (with zero-jump ghost-slot drag-to-reorder + empty group mascot)
+                Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+
+                    GhosttyMascot {
+                        visible: root.filteredInstances.length === 0
+                        anchors.centerIn: parent
+                        theme: root.theme
+                        size: "md"
+                        mood: "sad"
+                        caption: root.theme ? root.theme.tr("instances_empty_group") : "No encontramos estancias con ese filtro."
+                    }
+
+                ListView {
+                    id: instListView
+                    visible: root.filteredInstances.length > 0
+                    anchors.fill: parent
                     clip: true
                     spacing: 8
+                    interactive: root.draggingId.length === 0
                     model: root.filteredInstances
-
-                    move: Transition {
-                        NumberAnimation { properties: "y"; duration: 150; easing.type: Easing.OutCubic }
-                    }
-                    displaced: Transition {
-                        NumberAnimation { properties: "y"; duration: 150; easing.type: Easing.OutCubic }
-                    }
 
                     MouseArea {
                         anchors.fill: parent
@@ -437,14 +465,35 @@ Item {
                         readonly property bool isRunningThis: root.controller && root.controller.playing_instance_id === modelData.id
                         readonly property bool isDraggingThis: root.draggingId === modelData.id
 
-                        z: isDraggingThis ? 20 : 1
+                        // Smooth visual displacement for non-dragged cards (never mutates model mid-drag!)
+                        readonly property real otherShiftY: {
+                            if (root.draggingId.length === 0 || root.dragStartIndex < 0 || root.dragHoverIndex < 0) return 0
+                            if (index === root.dragStartIndex) return 0
+                            if (root.dragStartIndex < root.dragHoverIndex && index > root.dragStartIndex && index <= root.dragHoverIndex) {
+                                return -root.dragSlotStride
+                            }
+                            if (root.dragStartIndex > root.dragHoverIndex && index >= root.dragHoverIndex && index < root.dragStartIndex) {
+                                return root.dragSlotStride
+                            }
+                            return 0
+                        }
+                        property real smoothShiftY: otherShiftY
+                        Behavior on smoothShiftY {
+                            enabled: root.draggingId.length > 0
+                            NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+                        }
+                        transform: Translate {
+                            y: isDraggingThis ? root.dragOffsetY : instCardItem.smoothShiftY
+                        }
+
+                        z: isDraggingThis ? 50 : 1
                         scale: isDraggingThis ? 1.03 : 1.0
                         Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
 
                         color: isDraggingThis
-                            ? (root.theme ? root.theme.rgba(root.theme.accent, 0.22) : "#3310b981")
+                            ? (root.theme ? root.theme.bgElevated : "#1b1f28")
                             : (isSelected
-                                ? (root.theme ? root.theme.rgba(root.theme.accent, 0.14) : "#2210b981")
+                                ? (root.theme ? Qt.tint(root.theme.bgSurface, root.theme.rgba(root.theme.accent, 0.18)) : "#142e27")
                                 : (cardArea.containsMouse ? (root.theme ? root.theme.bgElevated : "#1b1f28") : (root.theme ? root.theme.bgSurface : "#14171e")))
                         border.width: isDraggingThis ? 1.5 : 1
                         border.color: isDraggingThis
@@ -461,9 +510,9 @@ Item {
 
                             // Dedicated Individual Drag-to-Reorder Handle
                             Item {
-                                Layout.preferredWidth: 20
-                                Layout.preferredHeight: 40
-                                width: 20; height: 40
+                                Layout.preferredWidth: 22
+                                Layout.preferredHeight: 44
+                                width: 22; height: 44
 
                                 Icon {
                                     anchors.centerIn: parent
@@ -479,33 +528,42 @@ Item {
                                     id: gripMouse
                                     anchors.fill: parent
                                     hoverEnabled: true
+                                    preventStealing: true
                                     cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                                    property real pressStartY: 0
+                                    property real pressSceneY: 0
+
+                                    function finishDrag(commit) {
+                                        var wasDragging = (root.draggingId === modelData.id)
+                                        var startIdx = root.dragStartIndex
+                                        var hoverIdx = root.dragHoverIndex
+                                        root.resetDragState()
+                                        if (commit && wasDragging && hoverIdx !== startIdx && hoverIdx >= 0) {
+                                            var arr = root.filteredInstances
+                                            if (arr[hoverIdx] && root.instancesModel) {
+                                                root.instancesModel.move_instance_to(modelData.id, arr[hoverIdx].id)
+                                            }
+                                        }
+                                    }
+
                                     onPressed: function(mouse) {
+                                        root.dragStartIndex = index
+                                        root.dragHoverIndex = index
+                                        root.dragOffsetY = 0
                                         root.draggingId = modelData.id
-                                        pressStartY = mapToItem(instListView, 0, mouse.y).y
+                                        pressSceneY = mapToItem(instListView, 0, mouse.y).y
                                     }
                                     onPositionChanged: function(mouse) {
                                         if (!pressed || root.draggingId !== modelData.id) return
                                         var curY = mapToItem(instListView, 0, mouse.y).y
-                                        var delta = curY - pressStartY
-                                        if (Math.abs(delta) >= 42) {
-                                            var arr = root.filteredInstances
-                                            var curIdx = -1
-                                            for (var i = 0; i < arr.length; i++) {
-                                                if (arr[i].id === modelData.id) { curIdx = i; break }
-                                            }
-                                            if (curIdx >= 0) {
-                                                var targetIdx = delta > 0 ? Math.min(arr.length - 1, curIdx + 1) : Math.max(0, curIdx - 1)
-                                                if (targetIdx !== curIdx && arr[targetIdx] && root.instancesModel) {
-                                                    pressStartY = curY
-                                                    root.instancesModel.move_instance_to(modelData.id, arr[targetIdx].id)
-                                                }
-                                            }
-                                        }
+                                        var rawDelta = curY - pressSceneY
+                                        var minDelta = -(root.dragStartIndex * root.dragSlotStride)
+                                        var maxDelta = Math.max(0, (root.filteredInstances.length - 1 - root.dragStartIndex) * root.dragSlotStride)
+                                        root.dragOffsetY = Math.max(minDelta, Math.min(maxDelta, rawDelta))
+                                        var target = Math.round(root.dragStartIndex + root.dragOffsetY / root.dragSlotStride)
+                                        root.dragHoverIndex = Math.max(0, Math.min(root.filteredInstances.length - 1, target))
                                     }
-                                    onReleased: root.draggingId = ""
-                                    onCanceled: root.draggingId = ""
+                                    onReleased: finishDrag(true)
+                                    onCanceled: finishDrag(false)
                                 }
                             }
 
@@ -534,6 +592,7 @@ Item {
                                         width: Math.min(implicitWidth, 175)
                                         text: modelData.name || "Instancia"
                                         color: "#f3f4f6"
+                                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                         font.pixelSize: 13
                                         font.bold: true
                                         elide: Text.ElideRight
@@ -551,6 +610,7 @@ Item {
                                     Text {
                                         text: (modelData.loader || "vanilla").toUpperCase()
                                         color: root.theme ? root.theme.accent : "#10b981"
+                                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                         font.pixelSize: 10
                                         font.bold: true
                                     }
@@ -558,14 +618,14 @@ Item {
                                     Text {
                                         text: modelData.mc_version || ""
                                         color: "#9ca3af"
-                                        font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                                        font.family: root.theme ? root.theme.monoFont : "Monospace"
                                         font.pixelSize: 10
                                     }
                                     Text { text: "·"; color: "#6b7280"; font.pixelSize: 10 }
                                     Text {
                                         text: (((modelData.memory_max_mb || 4096) / 1024).toFixed(0)) + " GB"
                                         color: "#9ca3af"
-                                        font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                                        font.family: root.theme ? root.theme.monoFont : "Monospace"
                                         font.pixelSize: 10
                                     }
                                 }
@@ -626,6 +686,7 @@ Item {
                         }
                     }
                 }
+                }
             }
         }
 
@@ -637,7 +698,16 @@ Item {
             color: root.theme ? root.theme.bgSurface : "#14171e"
             border.width: 1
             border.color: root.theme ? root.theme.borderSubtle : "#1affffff"
-            clip: true
+
+            // Outer rounded border drawn ON TOP of child items so Hero canvas never obscures top corners
+            Rectangle {
+                anchors.fill: parent
+                radius: 18
+                color: "transparent"
+                border.width: 1
+                border.color: root.theme ? root.theme.borderSubtle : "#1affffff"
+                z: 20
+            }
 
             // Empty state when no instance is selected
             Item {
@@ -653,19 +723,21 @@ Item {
                         theme: root.theme
                         size: "lg"
                         mood: "sleeping"
-                        caption: "Crea o selecciona una estancia para comenzar"
+                        caption: root.theme ? root.theme.tr("instances_empty_title") : "Crea o selecciona una estancia para comenzar"
                     }
 
                     Rectangle {
                         anchors.horizontalCenter: parent.horizontalCenter
                         height: 40
-                        width: 180
+                        width: Math.max(180, emptyCreateTxt.implicitWidth + 36)
                         radius: 12
                         color: root.theme ? root.theme.accent : "#10b981"
                         Text {
+                            id: emptyCreateTxt
                             anchors.centerIn: parent
-                            text: "+ Crear Primera Estancia"
+                            text: root.theme ? root.theme.tr("create_first_instance") : "+ Crear Primera Estancia"
                             color: "#ffffff"
+                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                             font.pixelSize: 13
                             font.bold: true
                         }
@@ -683,27 +755,16 @@ Item {
                 anchors.fill: parent
                 spacing: 0
 
-                // Top Hero Banner (height: 248)
+                // Top Hero Banner (HeroMovingCanvas already clips its top corners cleanly to radius 18)
                 Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 248
-                    clip: true
 
                     HeroMovingCanvas {
                         anchors.fill: parent
                         theme: root.theme
                         iconSource: root.instancesModel ? root.instancesModel.selected_icon : "minecraft"
                         active: !root.heroPaused && !(root.controller && root.controller.playing_instance_id.length > 0)
-                    }
-
-                    // Seamless Vertical Fade into bgSurface (replaces hard 1px line)
-                    Rectangle {
-                        anchors.fill: parent
-                        gradient: Gradient {
-                            GradientStop { position: 0.0; color: "transparent" }
-                            GradientStop { position: 0.65; color: root.theme ? root.theme.rgba(root.theme.bgSurface, 0.72) : "#b814171e" }
-                            GradientStop { position: 1.0; color: root.theme ? root.theme.bgSurface : "#14171e" }
-                        }
                     }
 
                     RowLayout {
@@ -787,10 +848,10 @@ Item {
                                         id: playBadgeText
                                         anchors.centerIn: parent
                                         text: root.instancesModel
-                                            ? ((root.instancesModel.selected_playtime / 60.0).toFixed(1) + ((root.theme && root.theme.language === "en") ? " h played" : " h jugadas"))
+                                            ? ((root.instancesModel.selected_playtime / 60.0).toFixed(1) + (root.theme ? root.theme.tr("hours_played") : " h jugadas"))
                                             : "0.0 h"
                                         color: "#d1d5db"
-                                        font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                                        font.family: root.theme ? root.theme.monoFont : "Monospace"
                                         font.pixelSize: 10
                                     }
                                 }
@@ -818,9 +879,10 @@ Item {
                                     text: (root.controller && root.controller.is_launching)
                                         ? root.controller.launch_status
                                         : (root.isCurrentPlaying
-                                            ? ((root.theme && root.theme.language === "en") ? "Session running" : "Sesión en ejecución")
-                                            : ((root.theme && root.theme.language === "en") ? "Ready to play" : "Listo para jugar"))
+                                            ? (root.theme ? root.theme.tr("session_running") : "Sesión en ejecución")
+                                            : (root.theme ? root.theme.tr("ready_to_play") : "Listo para jugar"))
                                     color: "#d1d5db"
+                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                     font.pixelSize: 12
                                 }
                                 Text {
@@ -830,7 +892,7 @@ Item {
                                            root.instancesModel.selected_res_width + "×" + root.instancesModel.selected_res_height)
                                         : ""
                                     color: "#9ca3af"
-                                    font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                                    font.family: root.theme ? root.theme.monoFont : "Monospace"
                                     font.pixelSize: 12
                                 }
                             }
@@ -867,10 +929,10 @@ Item {
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: root.isCurrentPlaying
-                                        ? ((root.theme && root.theme.language === "en") ? "STOP" : "DETENER")
+                                        ? (root.theme ? root.theme.tr("stop_game") : "DETENER")
                                         : ((root.controller && root.controller.is_launching)
-                                            ? ((root.theme && root.theme.language === "en") ? "STARTING..." : "INICIANDO...")
-                                            : ((root.theme && root.theme.language === "en") ? "PLAY NOW" : "JUGAR AHORA"))
+                                            ? (root.theme ? root.theme.tr("starting_game") : "INICIANDO...")
+                                            : (root.theme ? root.theme.tr("play_now") : "JUGAR AHORA"))
                                     color: "#ffffff"
                                     font.family: root.theme ? root.theme.displayFont : "Sans Serif"
                                     font.pixelSize: 15
@@ -911,21 +973,89 @@ Item {
                         y: 20
                         spacing: 18
 
-                        // Action Buttons Bar
-                        RowLayout {
+                        // Launching / Installing Mascot Activity Card (animated Ghostty during launch or download)
+                        Rectangle {
+                            visible: root.controller && (root.controller.is_launching || (root.controller.launch_progress > 0 && root.controller.launch_progress < 100))
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 68
+                            height: 68
+                            radius: 14
+                            color: root.theme ? root.theme.rgba(root.theme.accent, 0.10) : "#1a10b981"
+                            border.width: 1
+                            border.color: root.theme ? root.theme.rgba(root.theme.accent, 0.35) : "#5910b981"
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 14
+                                anchors.rightMargin: 16
+                                spacing: 14
+
+                                GhosttyMascot {
+                                    theme: root.theme
+                                    size: "sm"
+                                    showFrame: false
+                                    interactive: false
+                                    mood: "launching"
+                                }
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 6
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: (root.controller && root.controller.launch_status.length > 0)
+                                                ? root.controller.launch_status
+                                                : (root.theme ? root.theme.tr("starting_game") : "INICIANDO...")
+                                            color: "#f3f4f6"
+                                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                                            font.pixelSize: 12
+                                            font.bold: true
+                                            elide: Text.ElideRight
+                                        }
+                                        Text {
+                                            text: (root.controller ? root.controller.launch_progress : 0) + "%"
+                                            color: root.theme ? root.theme.accent : "#10b981"
+                                            font.family: root.theme ? root.theme.monoFont : "Monospace"
+                                            font.pixelSize: 12
+                                            font.bold: true
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        height: 6
+                                        radius: 3
+                                        color: "#1fffffff"
+                                        Rectangle {
+                                            width: parent.width * Math.min(1.0, Math.max(0.06, (root.controller ? root.controller.launch_progress : 0) / 100.0))
+                                            height: parent.height
+                                            radius: 3
+                                            color: root.theme ? root.theme.accent : "#10b981"
+                                            Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Action Buttons Bar (Flow wraps gracefully so Delete button is never clipped off-edge!)
+                        Flow {
                             Layout.fillWidth: true
                             spacing: 8
 
                             Repeater {
                                 model: [
-                                    { id: "mods", label: (root.theme && root.theme.language === "en") ? "Mods Manager" : "Gestor de Mods", icon: "package" },
-                                    { id: "settings", label: (root.theme && root.theme.language === "en") ? "Instance Settings" : "Ajustes de Estancia", icon: "sliders" },
-                                    { id: "folder", label: (root.theme && root.theme.language === "en") ? "Open Folder" : "Abrir Carpeta", icon: "folder" },
-                                    { id: "logs", label: (root.theme && root.theme.language === "en") ? "Console" : "Consola", icon: "terminal" }
+                                    { id: "mods", label: root.theme ? root.theme.tr("mods_manager") : "Gestor de Mods", icon: "package" },
+                                    { id: "settings", label: root.theme ? root.theme.tr("instance_settings") : "Ajustes de Estancia", icon: "sliders" },
+                                    { id: "folder", label: root.theme ? root.theme.tr("open_folder") : "Abrir Carpeta", icon: "folder" },
+                                    { id: "logs", label: root.theme ? root.theme.tr("console") : "Consola", icon: "terminal" }
                                 ]
                                 delegate: Rectangle {
                                     height: 36
-                                    width: actRow.implicitWidth + 24
+                                    width: actRow.implicitWidth + 22
                                     radius: 10
                                     color: actArea.containsMouse ? "#1affffff" : "#0bffffff"
                                     border.width: 1
@@ -934,7 +1064,7 @@ Item {
                                     Row {
                                         id: actRow
                                         anchors.centerIn: parent
-                                        spacing: 7
+                                        spacing: 6
                                         Icon {
                                             width: 14; height: 14; name: modelData.icon
                                             color: root.theme ? root.theme.accent : "#10b981"
@@ -943,6 +1073,7 @@ Item {
                                         Text {
                                             text: modelData.label
                                             color: "#e5e7eb"
+                                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                             font.pixelSize: 12
                                             font.bold: true
                                             anchors.verticalCenter: parent.verticalCenter
@@ -973,7 +1104,7 @@ Item {
                                 Rectangle {
                                     id: expBtn
                                     height: 36
-                                    width: expRow.implicitWidth + 24
+                                    width: expRow.implicitWidth + 22
                                     radius: 10
                                     color: expArea.containsMouse ? "#1affffff" : "#0bffffff"
                                     border.width: 1
@@ -985,8 +1116,9 @@ Item {
                                         spacing: 6
                                         Icon { width: 14; height: 14; name: "download"; color: root.theme ? root.theme.accent : "#10b981"; anchors.verticalCenter: parent.verticalCenter }
                                         Text {
-                                            text: (root.theme && root.theme.language === "en") ? "Export" : "Exportar"
+                                            text: root.theme ? root.theme.tr("export_label") : "Exportar"
                                             color: "#e5e7eb"
+                                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                             font.pixelSize: 12
                                             font.bold: true
                                             anchors.verticalCenter: parent.verticalCenter
@@ -1037,6 +1169,7 @@ Item {
                                                     anchors.leftMargin: 8
                                                     text: modelData.label
                                                     color: "#e5e7eb"
+                                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                                     font.pixelSize: 11
                                                 }
                                                 MouseArea {
@@ -1057,12 +1190,10 @@ Item {
                                 }
                             }
 
-                            Item { Layout.fillWidth: true }
-
                             // Delete button
                             Rectangle {
                                 height: 36
-                                width: delRow.implicitWidth + 24
+                                width: delRow.implicitWidth + 22
                                 radius: 10
                                 color: delArea.containsMouse ? "#26ef4444" : "#0bffffff"
                                 border.width: 1
@@ -1074,8 +1205,9 @@ Item {
                                     spacing: 6
                                     Icon { width: 14; height: 14; name: "trash"; color: "#f87171"; anchors.verticalCenter: parent.verticalCenter }
                                     Text {
-                                        text: (root.theme && root.theme.language === "en") ? "Delete" : "Eliminar"
+                                        text: root.theme ? root.theme.tr("delete_label") : "Eliminar"
                                         color: "#fca5a5"
+                                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                         font.pixelSize: 12
                                         font.bold: true
                                         anchors.verticalCenter: parent.verticalCenter
@@ -1116,14 +1248,16 @@ Item {
                                     Column {
                                         Layout.fillWidth: true
                                         Text {
-                                            text: (root.theme && root.theme.language === "en") ? "Memory & Java Allocation" : "Asignación de Memoria y Java"
+                                            text: root.theme ? root.theme.tr("mem_java_title") : "Asignación de Memoria y Java"
                                             color: "#f3f4f6"
+                                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                             font.pixelSize: 13
                                             font.bold: true
                                         }
                                         Text {
-                                            text: (root.theme && root.theme.language === "en") ? "Active JVM parameters for this instance" : "Parámetros de la máquina virtual activos para esta estancia"
+                                            text: root.theme ? root.theme.tr("mem_java_sub") : "Parámetros de la máquina virtual activos para esta estancia"
                                             color: "#9ca3af"
+                                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                             font.pixelSize: 11
                                         }
                                     }
@@ -1137,7 +1271,7 @@ Item {
                                             anchors.centerIn: parent
                                             text: root.instancesModel ? ((root.instancesModel.selected_ram_mb / 1024.0).toFixed(1) + " GB") : "4.0 GB"
                                             color: root.theme ? root.theme.accent : "#10b981"
-                                            font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                                            font.family: root.theme ? root.theme.monoFont : "Monospace"
                                             font.pixelSize: 11
                                             font.bold: true
                                         }
@@ -1167,48 +1301,52 @@ Item {
                                 Repeater {
                                     model: [
                                         {
-                                            title: (root.theme && root.theme.language === "en") ? "JAVA EXECUTABLE" : "EJECUTABLE JAVA",
+                                            title: root.theme ? root.theme.tr("java_exec") : "EJECUTABLE JAVA",
                                             val: (root.instancesModel && root.instancesModel.selected_java_path.length > 0)
                                                 ? root.instancesModel.selected_java_path
-                                                : ((root.theme && root.theme.language === "en") ? "Auto-detected by version" : "Autodetectado según versión")
+                                                : (root.theme ? root.theme.tr("java_autodetect") : "Autodetectado según versión")
                                         },
                                         {
-                                            title: (root.theme && root.theme.language === "en") ? "JVM ARGUMENTS" : "ARGUMENTOS JVM",
+                                            title: root.theme ? root.theme.tr("jvm_args") : "ARGUMENTOS JVM",
                                             val: (root.instancesModel && root.instancesModel.selected_jvm_args.length > 0)
                                                 ? root.instancesModel.selected_jvm_args
-                                                : "-XX:+UseG1GC (Perfil predeterminado)"
+                                                : (root.theme ? root.theme.tr("jvm_default_profile") : "-XX:+UseG1GC (Perfil predeterminado)")
                                         },
                                         {
-                                            title: (root.theme && root.theme.language === "en") ? "RESOLUTION" : "RESOLUCIÓN",
+                                            title: root.theme ? root.theme.tr("resolution") : "RESOLUCIÓN",
                                             val: root.instancesModel
                                                 ? (root.instancesModel.selected_res_width + " × " + root.instancesModel.selected_res_height +
-                                                   (root.instancesModel.selected_fullscreen ? " · Fullscreen" : ""))
+                                                   (root.instancesModel.selected_fullscreen ? (root.theme ? root.theme.tr("fullscreen_badge") : " · Pantalla Completa") : ""))
                                                 : "854 × 480"
                                         }
                                     ]
                                     delegate: Rectangle {
                                         Layout.fillWidth: true
+                                        Layout.preferredWidth: 1
                                         height: 58
                                         radius: 10
                                         color: "#0bffffff"
                                         border.width: 1
                                         border.color: "#1affffff"
 
-                                        Column {
+                                        ColumnLayout {
                                             anchors.fill: parent
                                             anchors.margins: 10
                                             spacing: 4
                                             Text {
+                                                Layout.fillWidth: true
                                                 text: modelData.title
                                                 color: "#9ca3af"
+                                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                                 font.pixelSize: 10
                                                 font.bold: true
+                                                elide: Text.ElideRight
                                             }
                                             Text {
-                                                width: parent.width
+                                                Layout.fillWidth: true
                                                 text: modelData.val
                                                 color: "#e5e7eb"
-                                                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                                                font.family: root.theme ? root.theme.monoFont : "Monospace"
                                                 font.pixelSize: 11
                                                 elide: Text.ElideRight
                                             }
@@ -1238,14 +1376,16 @@ Item {
                                     Column {
                                         Layout.fillWidth: true
                                         Text {
-                                            text: (root.theme && root.theme.language === "en") ? "Execution Hooks & Environment" : "Hooks de Ejecución y Entorno"
+                                            text: root.theme ? root.theme.tr("hooks_env_title") : "Hooks de Ejecución y Entorno"
                                             color: "#f3f4f6"
+                                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                             font.pixelSize: 13
                                             font.bold: true
                                         }
                                         Text {
-                                            text: (root.theme && root.theme.language === "en") ? "Pre-launch and post-exit scripts" : "Comandos previos al inicio y posteriores al cierre"
+                                            text: root.theme ? root.theme.tr("hooks_env_sub") : "Comandos previos al inicio y posteriores al cierre"
                                             color: "#9ca3af"
+                                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                             font.pixelSize: 11
                                         }
                                     }
@@ -1273,41 +1413,45 @@ Item {
                                 Repeater {
                                     model: [
                                         {
-                                            title: "PRE-LANZAMIENTO",
+                                            title: root.theme ? root.theme.tr("pre_launch_caps") : "PRE-LANZAMIENTO",
                                             val: (root.instancesModel && root.instancesModel.selected_pre_launch.length > 0)
                                                 ? root.instancesModel.selected_pre_launch
-                                                : "Ninguno"
+                                                : (root.theme ? root.theme.tr("none_label") : "Ninguno")
                                         },
                                         {
-                                            title: "POST-CIERRE",
+                                            title: root.theme ? root.theme.tr("post_exit_caps") : "POST-CIERRE",
                                             val: (root.instancesModel && root.instancesModel.selected_post_exit.length > 0)
                                                 ? root.instancesModel.selected_post_exit
-                                                : "Ninguno"
+                                                : (root.theme ? root.theme.tr("none_label") : "Ninguno")
                                         }
                                     ]
                                     delegate: Rectangle {
                                         Layout.fillWidth: true
+                                        Layout.preferredWidth: 1
                                         height: 58
                                         radius: 10
                                         color: "#0bffffff"
                                         border.width: 1
                                         border.color: "#1affffff"
 
-                                        Column {
+                                        ColumnLayout {
                                             anchors.fill: parent
                                             anchors.margins: 10
                                             spacing: 4
                                             Text {
+                                                Layout.fillWidth: true
                                                 text: modelData.title
                                                 color: "#9ca3af"
+                                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                                 font.pixelSize: 10
                                                 font.bold: true
+                                                elide: Text.ElideRight
                                             }
                                             Text {
-                                                width: parent.width
+                                                Layout.fillWidth: true
                                                 text: modelData.val
                                                 color: "#e5e7eb"
-                                                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                                                font.family: root.theme ? root.theme.monoFont : "Monospace"
                                                 font.pixelSize: 11
                                                 elide: Text.ElideRight
                                             }

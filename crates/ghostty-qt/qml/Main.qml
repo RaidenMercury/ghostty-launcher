@@ -35,14 +35,15 @@ ApplicationWindow {
     property string contextModFilename: ""
     property string contextModUpdateVer: ""
 
+    readonly property real effectiveScale: Math.max(0.85, Math.min(1.25, theme ? theme.uiScale : 1.0))
     readonly property bool isExpandedIslandActive: window.isIslandExpanded && controller.active_tab !== "instances"
+    // Do NOT include contextMenu.isOpen so right-click menus keep the background crisp without full-screen blur
     readonly property bool isAnyOverlayOpen: isExpandedIslandActive
         || accountModal.isOpen
         || createModal.isOpen
         || instanceSettingsModal.isOpen
         || logsModal.isOpen
         || confirmModal.isOpen
-        || contextMenu.isOpen
 
     function switchTab(tabId) {
         controller.active_tab = tabId
@@ -76,66 +77,66 @@ ApplicationWindow {
             if (step === 1) {
                 window.switchTab("instances")
             } else if (step === 3) {
-                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/01_qt_instances.png") })
+                windowBg.grabToImage(function(res) { res.saveToFile(dir + "/01_qt_instances.png") })
             } else if (step === 4) {
                 window.switchTab("discover")
             } else if (step === 7) {
-                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/02_qt_discover.png") })
+                windowBg.grabToImage(function(res) { res.saveToFile(dir + "/02_qt_discover.png") })
             } else if (step === 8) {
                 window.switchTab("mods")
             } else if (step === 11) {
-                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/03_qt_mods.png") })
+                windowBg.grabToImage(function(res) { res.saveToFile(dir + "/03_qt_mods.png") })
             } else if (step === 12) {
                 window.switchTab("settings")
                 settingsView.activeSection = "general"
             } else if (step === 14) {
-                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/04_qt_settings_0.png") })
+                windowBg.grabToImage(function(res) { res.saveToFile(dir + "/04_qt_settings_0.png") })
             } else if (step === 15) {
                 settingsView.activeSection = "java"
             } else if (step === 17) {
-                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/04_qt_settings_1.png") })
+                windowBg.grabToImage(function(res) { res.saveToFile(dir + "/04_qt_settings_1.png") })
             } else if (step === 18) {
                 settingsView.activeSection = "memory"
             } else if (step === 20) {
-                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/04_qt_settings_2.png") })
+                windowBg.grabToImage(function(res) { res.saveToFile(dir + "/04_qt_settings_2.png") })
             } else if (step === 21) {
                 settingsView.activeSection = "discord"
             } else if (step === 23) {
-                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/04_qt_settings_3.png") })
+                windowBg.grabToImage(function(res) { res.saveToFile(dir + "/04_qt_settings_3.png") })
             } else if (step === 24) {
                 settingsView.activeSection = "appearance"
             } else if (step === 26) {
-                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/04_qt_settings_4.png") })
+                windowBg.grabToImage(function(res) { res.saveToFile(dir + "/04_qt_settings_4.png") })
             } else if (step === 27) {
                 settingsView.activeSection = "advanced"
             } else if (step === 29) {
-                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/04_qt_settings_5.png") })
+                windowBg.grabToImage(function(res) { res.saveToFile(dir + "/04_qt_settings_5.png") })
             } else if (step === 30) {
                 window.switchTab("instances")
                 createModal.isOpen = true
             } else if (step === 32) {
-                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/05_qt_create_modal.png") })
+                windowBg.grabToImage(function(res) { res.saveToFile(dir + "/05_qt_create_modal.png") })
             } else if (step === 33) {
                 createModal.isOpen = false
                 accountModal.isOpen = true
             } else if (step === 35) {
-                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/06_qt_account_modal.png") })
+                windowBg.grabToImage(function(res) { res.saveToFile(dir + "/06_qt_account_modal.png") })
             } else if (step === 36) {
                 accountModal.isOpen = false
                 instanceSettingsModal.activeTab = "general"
                 instanceSettingsModal.isOpen = true
             } else if (step === 38) {
-                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/07_qt_instance_settings.png") })
+                windowBg.grabToImage(function(res) { res.saveToFile(dir + "/07_qt_instance_settings.png") })
             } else if (step === 39) {
                 instanceSettingsModal.isOpen = false
                 logsModal.isOpen = true
             } else if (step === 41) {
-                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/08_qt_logs_modal.png") })
+                windowBg.grabToImage(function(res) { res.saveToFile(dir + "/08_qt_logs_modal.png") })
             } else if (step === 42) {
                 logsModal.isOpen = false
                 contextMenu.openAt(180, 210, "instance", instancesModel.selected_name, instancesModel.selected_loader.toUpperCase() + " · " + instancesModel.selected_version, instancesModel.selected_favorite, false)
             } else if (step === 44) {
-                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/09_qt_context_menu.png") })
+                windowBg.grabToImage(function(res) { res.saveToFile(dir + "/09_qt_context_menu.png") })
             } else if (step >= 46) {
                 controller.exit_app(0)
             }
@@ -185,11 +186,12 @@ ApplicationWindow {
     Shortcut { sequence: "Alt+N"; onActivated: createModal.isOpen = true }
 
     Rectangle {
-        id: rootViewport
+        id: windowBg
         anchors.fill: parent
+        clip: true
         color: theme.bgVoid
 
-        // LAYER 1 (z: 1): Global Minecraft Particles Canvas behind UI (pauses when unfocused or modal open)
+        // LAYER 1 (z: 1): Native 1:1 Global Minecraft Particles (zero scale transform overhead)
         MinecraftParticlesCanvas {
             anchors.fill: parent
             z: 1
@@ -198,6 +200,15 @@ ApplicationWindow {
             burstKind: controller.burst_kind
             paused: window.isAnyOverlayOpen || !window.active
         }
+
+        // LAYER 2..5 Scaled UI Root (supports 90% / 100% / 108% / 115% seamlessly with no parent clip)
+        Item {
+            id: rootViewport
+            width: parent.width / window.effectiveScale
+            height: parent.height / window.effectiveScale
+            scale: window.effectiveScale
+            transformOrigin: Item.TopLeft
+            z: 5
 
     // LAYER 2 (z: 40): Top Dynamic Island Header
     DynamicIslandHeader {
@@ -279,9 +290,9 @@ ApplicationWindow {
             }
             onRequestDeleteInstance: function(instId, instName) {
                 confirmModal.openConfirm(
-                    "Eliminar Estancia",
-                    "¿Estás seguro de eliminar permanentemente \"" + instName + "\" y todos sus archivos?",
-                    "Eliminar",
+                    theme.tr("delete_instance_title"),
+                    theme.trFmt("delete_instance_confirm", instName),
+                    theme.tr("delete_label"),
                     true,
                     function() { controller.delete_instance_by_id(instId) }
                 )
@@ -477,9 +488,9 @@ ApplicationWindow {
         instancesModel: instancesModel
         onRequestDelete: function(instId, instName) {
             confirmModal.openConfirm(
-                "Eliminar Estancia",
-                "¿Estás seguro de eliminar permanentemente \"" + instName + "\" y todos sus archivos?",
-                "Eliminar",
+                theme.tr("delete_instance_title"),
+                theme.trFmt("delete_instance_confirm", instName),
+                theme.tr("delete_label"),
                 true,
                 function() { controller.delete_instance_by_id(instId) }
             )
@@ -509,22 +520,22 @@ ApplicationWindow {
             else if (actionId === "toggle_favorite") instancesModel.toggle_favorite_by_id(instancesModel.selected_id)
             else if (actionId === "assign_group") {
                 confirmModal.openPrompt(
-                    "Asignar a Grupo",
-                    "Introduce el nombre del grupo para \"" + instancesModel.selected_name + "\":",
-                    "ej. Modpacks, Técnico...",
+                    theme.tr("assign_group_title"),
+                    theme.trFmt("assign_group_desc", instancesModel.selected_name),
+                    theme.tr("assign_group_ph"),
                     instancesModel.selected_group,
-                    "Guardar",
+                    theme.tr("save_btn"),
                     false,
                     function(val) { instancesModel.assign_group_by_id(instancesModel.selected_id, val) }
                 )
             } else if (actionId === "rename_group") {
                 var oldG = window.activeGroupTarget
                 confirmModal.openPrompt(
-                    "Renombrar Grupo",
-                    "Nuevo nombre para el grupo \"" + oldG + "\":",
-                    "Nuevo nombre...",
+                    theme.tr("rename_group_title"),
+                    theme.trFmt("rename_group_desc", oldG),
+                    theme.tr("rename_group_ph"),
                     oldG,
-                    "Renombrar",
+                    theme.tr("rename_group_btn"),
                     false,
                     function(val) { instancesModel.rename_group_all(oldG, val) }
                 )
@@ -537,9 +548,9 @@ ApplicationWindow {
                 controller.duplicate_instance_by_id(instancesModel.selected_id)
             } else if (actionId === "delete_instance") {
                 confirmModal.openConfirm(
-                    "Eliminar Estancia",
-                    "¿Estás seguro de eliminar permanentemente \"" + instancesModel.selected_name + "\"?",
-                    "Eliminar",
+                    theme.tr("delete_instance_title"),
+                    theme.trFmt("delete_instance_confirm", instancesModel.selected_name),
+                    theme.tr("delete_label"),
                     true,
                     function() { controller.delete_instance_by_id(instancesModel.selected_id) }
                 )
@@ -569,5 +580,6 @@ ApplicationWindow {
             theme: theme
             controller: controller
         }
+    }
     }
 }

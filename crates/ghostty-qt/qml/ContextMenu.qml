@@ -89,54 +89,55 @@ Item {
 
             Repeater {
                 model: {
+                    var T = root.theme
                     if (root.contextKind === "group") {
                         return [
-                            { id: "new_instance", label: "Nueva Estancia", icon: "plus", shortcut: "" },
-                            { id: "rename_group", label: "Renombrar Grupo...", icon: "sliders", shortcut: "" },
-                            { id: "delete_group", label: "Eliminar Grupo", icon: "trash", danger: true, shortcut: "" }
+                            { id: "new_instance", label: T ? T.tr("ctx_new_instance") : "Nueva Estancia", icon: "plus", shortcut: "" },
+                            { id: "rename_group", label: T ? T.tr("ctx_rename_group") : "Renombrar Grupo...", icon: "sliders", shortcut: "" },
+                            { id: "delete_group", label: T ? T.tr("ctx_delete_group") : "Eliminar Grupo", icon: "trash", danger: true, shortcut: "" }
                         ]
                     }
                     if (root.contextKind === "empty") {
                         return [
-                            { id: "new_instance", label: "Nueva Estancia", icon: "plus", shortcut: "Alt+N" },
-                            { id: "import_modpack", label: "Importar .mrpack / .zip", icon: "upload", shortcut: "Alt+I" },
+                            { id: "new_instance", label: T ? T.tr("ctx_new_instance") : "Nueva Estancia", icon: "plus", shortcut: "Alt+N" },
+                            { id: "import_modpack", label: T ? T.tr("ctx_import_modpack") : "Importar .mrpack / .zip", icon: "upload", shortcut: "Alt+I" },
                             { id: "divider", divider: true },
-                            { id: "cycle_theme", label: "Cambiar Tema", icon: "palette", shortcut: root.theme ? root.theme.currentPreset.label : "" },
-                            { id: "open_settings", label: "Configuración Global...", icon: "settings", shortcut: "Alt+4" }
+                            { id: "cycle_theme", label: T ? T.tr("ctx_cycle_theme") : "Cambiar Tema", icon: "palette", shortcut: root.theme ? root.theme.currentPreset.label : "" },
+                            { id: "open_settings", label: T ? T.tr("ctx_global_settings") : "Configuración Global...", icon: "settings", shortcut: "Alt+4" }
                         ]
                     }
                     if (root.contextKind === "content") {
                         var items = []
                         if (root.updateVersion.length > 0) {
-                            items.push({ id: "mod_update", label: "Actualizar archivo", icon: "upload", accent: true, shortcut: root.updateVersion })
+                            items.push({ id: "mod_update", label: T ? T.tr("ctx_mod_update") : "Actualizar archivo", icon: "upload", accent: true, shortcut: root.updateVersion })
                         }
-                        items.push({ id: "mod_pin", label: root.isPinnedMod ? "Desfijar versión" : "Fijar versión (Pin Lock)", icon: "pin", shortcut: "" })
-                        items.push({ id: "mod_toggle", label: root.isEnabledMod ? "Desactivar en esta estancia" : "Activar en esta estancia", icon: "check", shortcut: "" })
-                        items.push({ id: "open_folder", label: "Abrir carpeta contenedora", icon: "folder", shortcut: "" })
+                        items.push({ id: "mod_pin", label: root.isPinnedMod ? (T ? T.tr("ctx_mod_unpin") : "Desfijar versión") : (T ? T.tr("ctx_mod_pin") : "Fijar versión (Pin Lock)"), icon: "pin", shortcut: "" })
+                        items.push({ id: "mod_toggle", label: root.isEnabledMod ? (T ? T.tr("ctx_mod_disable") : "Desactivar en esta estancia") : (T ? T.tr("ctx_mod_enable") : "Activar en esta estancia"), icon: "check", shortcut: "" })
+                        items.push({ id: "open_folder", label: T ? T.tr("ctx_open_parent_folder") : "Abrir carpeta contenedora", icon: "folder", shortcut: "" })
                         items.push({ id: "divider", divider: true })
-                        items.push({ id: "mod_delete", label: "Eliminar archivo", icon: "trash", danger: true, shortcut: "" })
+                        items.push({ id: "mod_delete", label: T ? T.tr("ctx_mod_delete") : "Eliminar archivo", icon: "trash", danger: true, shortcut: "" })
                         return items
                     }
                     return [
-                        { id: root.isPlaying ? "stop" : "launch", label: root.isPlaying ? "Detener Estancia en Juego" : ("Jugar " + root.targetName), icon: root.isPlaying ? "square" : "play", accent: !root.isPlaying, danger: root.isPlaying, shortcut: "Enter" },
-                        { id: "new_instance", label: "Nueva Estancia", icon: "plus", shortcut: "Alt+N" },
-                        { id: "import_modpack", label: "Importar Modpack (.mrpack)", icon: "upload", shortcut: "Alt+I" },
+                        { id: root.isPlaying ? "stop" : "launch", label: root.isPlaying ? (T ? T.tr("ctx_stop_running") : "Detener Estancia en Juego") : ((T ? T.tr("ctx_play_prefix") : "Jugar ") + root.targetName), icon: root.isPlaying ? "square" : "play", accent: !root.isPlaying, danger: root.isPlaying, shortcut: "Enter" },
+                        { id: "new_instance", label: T ? T.tr("ctx_new_instance") : "Nueva Estancia", icon: "plus", shortcut: "Alt+N" },
+                        { id: "import_modpack", label: T ? T.tr("ctx_import_modpack") : "Importar Modpack (.mrpack)", icon: "upload", shortcut: "Alt+I" },
                         { id: "divider1", divider: true },
-                        { id: "toggle_favorite", label: root.isFavorite ? "Quitar de Favoritos" : "Añadir a Favoritos", icon: "star", shortcut: "" },
-                        { id: "assign_group", label: "Añadir a grupo...", icon: "folder", shortcut: "" },
-                        { id: "change_icon", label: "Cambiar Icono...", icon: "palette", shortcut: "" },
-                        { id: "duplicate", label: "Duplicar Estancia", icon: "copy", shortcut: "" },
-                        { id: "delete_instance", label: "Eliminar Estancia", icon: "trash", danger: true, shortcut: "" },
+                        { id: "toggle_favorite", label: root.isFavorite ? (T ? T.tr("ctx_fav_remove") : "Quitar de Favoritos") : (T ? T.tr("ctx_fav_add") : "Añadir a Favoritos"), icon: "star", shortcut: "" },
+                        { id: "assign_group", label: T ? T.tr("ctx_assign_group") : "Añadir a grupo...", icon: "folder", shortcut: "" },
+                        { id: "change_icon", label: T ? T.tr("ctx_change_icon") : "Cambiar Icono...", icon: "palette", shortcut: "" },
+                        { id: "duplicate", label: T ? T.tr("ctx_duplicate") : "Duplicar Estancia", icon: "copy", shortcut: "" },
+                        { id: "delete_instance", label: T ? T.tr("ctx_delete_inst") : "Eliminar Estancia", icon: "trash", danger: true, shortcut: "" },
                         { id: "divider2", divider: true },
-                        { id: "open_mods", label: "Gestor de Mods", icon: "package", shortcut: "Alt+3" },
-                        { id: "open_discover", label: "Explorar Modrinth", icon: "compass", shortcut: "Alt+2" },
-                        { id: "instance_settings", label: "Ajustes de la Estancia", icon: "sliders", shortcut: "" },
-                        { id: "open_folder", label: "Abrir Carpeta de Archivos", icon: "folder", shortcut: "" },
+                        { id: "open_mods", label: T ? T.tr("ctx_open_mods") : "Gestor de Mods", icon: "package", shortcut: "Alt+3" },
+                        { id: "open_discover", label: T ? T.tr("ctx_open_discover") : "Explorar Catálogo", icon: "compass", shortcut: "Alt+2" },
+                        { id: "instance_settings", label: T ? T.tr("ctx_inst_settings") : "Ajustes de la Estancia", icon: "sliders", shortcut: "" },
+                        { id: "open_folder", label: T ? T.tr("ctx_open_folder") : "Abrir Carpeta de Archivos", icon: "folder", shortcut: "" },
                         { id: "divider3", divider: true },
-                        { id: "open_accounts", label: "Cuentas y Estudio de Skin...", icon: "user", shortcut: "" },
-                        { id: "open_logs", label: "Consola de Logs JVM", icon: "terminal", shortcut: "" },
-                        { id: "cycle_theme", label: "Cambiar Tema", icon: "palette", shortcut: root.theme ? root.theme.currentPreset.label : "" },
-                        { id: "open_settings", label: "Configuración Global...", icon: "settings", shortcut: "Alt+4" }
+                        { id: "open_accounts", label: T ? T.tr("ctx_accounts_skins") : "Cuentas y Estudio de Skin...", icon: "user", shortcut: "" },
+                        { id: "open_logs", label: T ? T.tr("ctx_logs_console") : "Consola de Logs JVM", icon: "terminal", shortcut: "" },
+                        { id: "cycle_theme", label: T ? T.tr("ctx_cycle_theme") : "Cambiar Tema", icon: "palette", shortcut: root.theme ? root.theme.currentPreset.label : "" },
+                        { id: "open_settings", label: T ? T.tr("ctx_global_settings") : "Configuración Global...", icon: "settings", shortcut: "Alt+4" }
                     ]
                 }
 
@@ -179,6 +180,7 @@ Item {
                                 Layout.fillWidth: true
                                 text: modelData.label || ""
                                 color: modelData.danger ? "#fca5a5" : "#f3f4f6"
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                 font.pixelSize: 11
                                 font.bold: !!modelData.accent
                                 elide: Text.ElideRight
@@ -188,7 +190,7 @@ Item {
                                 visible: (modelData.shortcut || "").length > 0
                                 text: modelData.shortcut || ""
                                 color: "#9ca3af"
-                                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                                font.family: root.theme ? root.theme.monoFont : "Monospace"
                                 font.pixelSize: 9
                             }
                         }

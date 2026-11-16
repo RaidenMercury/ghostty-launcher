@@ -107,17 +107,16 @@ Item {
                     Layout.fillWidth: true
                     spacing: 2
                     Text {
-                        text: (root.theme && root.theme.language === "en") ? "ACCOUNT MANAGEMENT" : "ADMINISTRACIÓN DE CUENTAS"
+                        text: root.theme ? root.theme.tr("acc_title") : "ADMINISTRACIÓN DE CUENTAS"
                         color: "#f3f4f6"
                         font.family: root.theme ? root.theme.displayFont : "Sans Serif"
                         font.pixelSize: 22
                         font.bold: true
                     }
                     Text {
-                        text: (root.theme && root.theme.language === "en")
-                            ? "Manage your accounts, skins and capes from a single place"
-                            : "Gestiona tus cuentas, skins y capas desde un solo lugar"
+                        text: root.theme ? root.theme.tr("acc_sub") : "Gestiona tus cuentas, skins y capas desde un solo lugar"
                         color: "#9ca3af"
+                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                         font.pixelSize: 12
                     }
                 }
@@ -150,18 +149,26 @@ Item {
                     Layout.preferredWidth: 280
                     Layout.maximumWidth: 280
                     Layout.fillHeight: true
+                    Layout.alignment: Qt.AlignTop
                     spacing: 10
 
-                    Row {
-                        spacing: 6
-                        Icon { width: 14; height: 14; name: "user"; color: root.theme ? root.theme.accent : "#10b981"; anchors.verticalCenter: parent.verticalCenter }
-                        Text {
-                            text: "CUENTAS REGISTRADAS (" + root.accountsList.length + ")"
-                            color: "#9ca3af"
-                            font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
-                            font.pixelSize: 11
-                            font.bold: true
-                            anchors.verticalCenter: parent.verticalCenter
+                    // Exact header bar matching RIGHT COLUMN ESTUDIO DE SKIN height without clipping larger fonts
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.minimumHeight: 28
+                        Layout.preferredHeight: Math.max(28, implicitHeight)
+                        Row {
+                            Layout.alignment: Qt.AlignVCenter
+                            spacing: 6
+                            Icon { width: 14; height: 14; name: "user"; color: root.theme ? root.theme.accent : "#10b981"; anchors.verticalCenter: parent.verticalCenter }
+                            Text {
+                                text: (root.theme ? root.theme.tr("acc_registered") : "CUENTAS REGISTRADAS") + " (" + root.accountsList.length + ")"
+                                color: "#9ca3af"
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                                font.pixelSize: 11
+                                font.bold: true
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
                         }
                     }
 
@@ -344,9 +351,9 @@ Item {
                             spacing: 8
 
                             Text {
-                                text: "Autenticación Oficial Microsoft OAuth 2.0"
+                                text: root.theme ? root.theme.tr("acc_msa_official") : "Autenticación Oficial Microsoft OAuth 2.0"
                                 color: "#9ca3af"
-                                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                 font.pixelSize: 10
                             }
 
@@ -368,14 +375,16 @@ Item {
                                     RowLayout {
                                         Layout.fillWidth: true
                                         Text {
-                                            text: "Introduce este código en microsoft.com/link:"
+                                            text: root.theme ? root.theme.tr("acc_msa_code_prompt") : "Introduce este código en microsoft.com/link:"
                                             color: "#d1d5db"
+                                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                             font.pixelSize: 10
                                         }
                                         Item { Layout.fillWidth: true }
                                         Text {
-                                            text: "Abrir enlace"
+                                            text: root.theme ? root.theme.tr("acc_msa_open_link") : "Abrir enlace"
                                             color: root.theme ? root.theme.accent : "#10b981"
+                                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                             font.pixelSize: 10
                                             font.underline: true
                                             MouseArea {
@@ -390,7 +399,7 @@ Item {
                                         Layout.alignment: Qt.AlignHCenter
                                         text: root.deviceCode ? root.deviceCode.user_code : ""
                                         color: root.theme ? root.theme.accent : "#10b981"
-                                        font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                                        font.family: root.theme ? root.theme.monoFont : "Monospace"
                                         font.pixelSize: 18
                                         font.bold: true
                                         font.letterSpacing: 3
@@ -398,11 +407,12 @@ Item {
 
                                     RowLayout {
                                         Layout.fillWidth: true
-                                        Text { text: "Esperando autorización en el navegador..."; color: "#9ca3af"; font.pixelSize: 10 }
+                                        Text { text: root.theme ? root.theme.tr("acc_msa_waiting") : "Esperando autorización en el navegador..."; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10 }
                                         Item { Layout.fillWidth: true }
                                         Text {
-                                            text: "Cancelar"
+                                            text: root.theme ? root.theme.tr("cancel") : "Cancelar"
                                             color: "#f87171"
+                                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                             font.pixelSize: 10
                                             MouseArea {
                                                 anchors.fill: parent
@@ -442,9 +452,10 @@ Item {
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: (root.controller && root.controller.is_busy_account)
-                                            ? "Solicitando código..."
-                                            : "Iniciar Sesión con Microsoft"
+                                            ? (root.theme ? root.theme.tr("acc_msa_waiting") : "Solicitando código...")
+                                            : (root.theme ? root.theme.tr("acc_msa_btn") : "Iniciar Sesión con Microsoft")
                                         color: "#f3f4f6"
+                                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                         font.pixelSize: 12
                                         font.bold: true
                                     }
@@ -461,9 +472,11 @@ Item {
 
                             Text {
                                 visible: root.deviceCode === null
-                                text: root.showManualMsa ? "Ocultar vinculación manual" : "¿Vincular por Gamertag o Token directo?"
+                                text: root.showManualMsa
+                                    ? (root.theme ? root.theme.tr("acc_manual_hide") : "Ocultar vinculación manual")
+                                    : (root.theme ? root.theme.tr("acc_manual_show") : "¿Vincular por Gamertag o Token directo?")
                                 color: "#9ca3af"
-                                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                 font.pixelSize: 10
                                 font.underline: true
                                 MouseArea {
@@ -483,7 +496,7 @@ Item {
                                     placeholderText: "Gamertag / MSA Token..."
                                     placeholderTextColor: "#6b7280"
                                     color: "#f3f4f6"
-                                    font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                                    font.family: root.theme ? root.theme.monoFont : "Monospace"
                                     font.pixelSize: 11
                                     onTextChanged: root.msaIdentifier = text
                                     background: Rectangle { height: 30; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
@@ -493,7 +506,7 @@ Item {
                                     Layout.preferredWidth: 74
                                     height: 30; width: 74; radius: 8
                                     color: root.theme ? root.theme.accent : "#10b981"
-                                    Text { anchors.centerIn: parent; text: "Vincular"; color: "#ffffff"; font.pixelSize: 11; font.bold: true }
+                                    Text { anchors.centerIn: parent; text: root.theme ? root.theme.tr("acc_link_btn") : "Vincular"; color: "#ffffff"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.bold: true }
                                     MouseArea {
                                         anchors.fill: parent
                                         cursorShape: Qt.PointingHandCursor
@@ -512,10 +525,10 @@ Item {
                             TextField {
                                 Layout.fillWidth: true
                                 text: root.elyUser
-                                placeholderText: "Usuario o Correo de Ely.by..."
+                                placeholderText: root.theme ? root.theme.tr("acc_ely_user_ph") : "Usuario o Correo de Ely.by..."
                                 placeholderTextColor: "#6b7280"
                                 color: "#f3f4f6"
-                                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                 font.pixelSize: 11
                                 onTextChanged: root.elyUser = text
                                 background: Rectangle { height: 32; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
@@ -528,10 +541,10 @@ Item {
                                     Layout.fillWidth: true
                                     text: root.elyPass
                                     echoMode: TextInput.Password
-                                    placeholderText: "Contraseña..."
+                                    placeholderText: root.theme ? root.theme.tr("acc_ely_pass_ph") : "Contraseña..."
                                     placeholderTextColor: "#6b7280"
                                     color: "#f3f4f6"
-                                    font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                     font.pixelSize: 11
                                     onTextChanged: root.elyPass = text
                                     background: Rectangle { height: 32; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
@@ -539,10 +552,10 @@ Item {
                                 TextField {
                                     Layout.preferredWidth: 80
                                     text: root.elyTotp
-                                    placeholderText: "2FA (opc)"
+                                    placeholderText: root.theme ? root.theme.tr("acc_ely_2fa_ph") : "2FA (opc)"
                                     placeholderTextColor: "#6b7280"
                                     color: "#f3f4f6"
-                                    font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                                    font.family: root.theme ? root.theme.monoFont : "Monospace"
                                     font.pixelSize: 11
                                     onTextChanged: root.elyTotp = text
                                     background: Rectangle { height: 32; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
@@ -555,7 +568,7 @@ Item {
                                 height: 34
                                 radius: 8
                                 color: root.theme ? root.theme.accent : "#10b981"
-                                Text { anchors.centerIn: parent; text: "Conectar con Ely.by"; color: "#ffffff"; font.pixelSize: 12; font.bold: true }
+                                Text { anchors.centerIn: parent; text: root.theme ? root.theme.tr("acc_ely_connect") : "Conectar con Ely.by"; color: "#ffffff"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.bold: true }
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
@@ -571,9 +584,9 @@ Item {
                             spacing: 8
 
                             Text {
-                                text: "Perfil Local Offline (UUID v3 Determinista)"
+                                text: root.theme ? root.theme.tr("acc_offline_note") : "Perfil Local Offline (UUID v3 Determinista)"
                                 color: "#9ca3af"
-                                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                 font.pixelSize: 10
                             }
 
@@ -583,10 +596,10 @@ Item {
                                 TextField {
                                     Layout.fillWidth: true
                                     text: root.offlineName
-                                    placeholderText: "Nombre de jugador..."
+                                    placeholderText: root.theme ? root.theme.tr("acc_offline_ph") : "Nombre de jugador..."
                                     placeholderTextColor: "#6b7280"
                                     color: "#f3f4f6"
-                                    font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                     font.pixelSize: 12
                                     onTextChanged: root.offlineName = text
                                     background: Rectangle { height: 36; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
@@ -596,7 +609,7 @@ Item {
                                     Layout.preferredWidth: 100
                                     height: 36; width: 100; radius: 8
                                     color: root.theme ? root.theme.accent : "#10b981"
-                                    Text { anchors.centerIn: parent; text: "+ Crear"; color: "#ffffff"; font.pixelSize: 12; font.bold: true }
+                                    Text { anchors.centerIn: parent; text: root.theme ? root.theme.tr("acc_offline_create") : "+ Crear"; color: "#ffffff"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.bold: true }
                                     MouseArea {
                                         anchors.fill: parent
                                         cursorShape: Qt.PointingHandCursor
@@ -613,23 +626,27 @@ Item {
                     }
                 }
 
-                // RIGHT COLUMN: 3D Skin & Cape Studio
+                // RIGHT COLUMN: 3D Skin & Cape Studio (aligned symmetrically to LEFT COLUMN header at Y=0)
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    Layout.alignment: Qt.AlignTop
                     spacing: 12
 
-                    // Header: ESTUDIO DE SKIN + Recargar Sesión
+                    // Header: ESTUDIO DE SKIN + Recargar Sesión (matches Left header bar!)
                     RowLayout {
                         Layout.fillWidth: true
+                        Layout.minimumHeight: 28
+                        Layout.preferredHeight: Math.max(28, implicitHeight)
                         Row {
+                            Layout.alignment: Qt.AlignVCenter
                             spacing: 6
                             Icon { width: 14; height: 14; name: "shirt"; color: root.theme ? root.theme.accent : "#10b981"; anchors.verticalCenter: parent.verticalCenter }
                             Text {
-                                text: "ESTUDIO DE SKIN: " + (root.controller ? root.controller.active_account_name : "GhostPlayer")
+                                text: (root.theme ? root.theme.tr("acc_skin_studio") : "ESTUDIO DE SKIN") + ": " + (root.controller ? root.controller.active_account_name : "GhostPlayer")
                                 color: "#f3f4f6"
-                                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
-                                font.pixelSize: 12
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                                font.pixelSize: 11
                                 font.bold: true
                                 anchors.verticalCenter: parent.verticalCenter
                             }
@@ -639,6 +656,7 @@ Item {
                             visible: root.controller && root.controller.active_account_type !== "Offline"
                             Layout.preferredHeight: 28
                             Layout.preferredWidth: relRow.implicitWidth + 18
+                            Layout.alignment: Qt.AlignVCenter
                             height: 28
                             width: relRow.implicitWidth + 18
                             radius: 8
@@ -650,7 +668,7 @@ Item {
                                 anchors.centerIn: parent
                                 spacing: 6
                                 Icon { width: 12; height: 12; name: "refresh"; color: "#d1d5db"; anchors.verticalCenter: parent.verticalCenter }
-                                Text { text: "Recargar Sesión"; color: "#e5e7eb"; font.pixelSize: 11; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
+                                Text { text: root.theme ? root.theme.tr("acc_reload_session") : "Recargar Sesión"; color: "#e5e7eb"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
                             }
                             MouseArea {
                                 id: relArea
@@ -705,15 +723,15 @@ Item {
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 5
-                                Text { text: "GEOMETRÍA DE BRAZOS"; color: "#9ca3af"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 10 }
+                                Text { text: root.theme ? root.theme.tr("acc_arm_geometry") : "GEOMETRÍA DE BRAZOS"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.bold: true }
                                 RowLayout {
                                     Layout.fillWidth: true
                                     spacing: 8
 
                                     Repeater {
                                         model: [
-                                            { id: "classic", label: "Clásico (4px)" },
-                                            { id: "slim", label: "Slim (3px)" }
+                                            { id: "classic", label: root.theme ? root.theme.tr("acc_classic_4px") : "Clásico (4px)" },
+                                            { id: "slim", label: root.theme ? root.theme.tr("acc_slim_3px") : "Slim (3px)" }
                                         ]
                                         delegate: Rectangle {
                                             Layout.fillWidth: true
@@ -729,6 +747,7 @@ Item {
                                                 anchors.centerIn: parent
                                                 text: modelData.label
                                                 color: "#f3f4f6"
+                                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                                 font.pixelSize: 11
                                                 font.bold: parent.active
                                             }
@@ -754,7 +773,7 @@ Item {
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 5
-                                Text { text: "ARCHIVO LOCAL (.PNG 64×64)"; color: "#9ca3af"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 10 }
+                                Text { text: root.theme ? root.theme.tr("acc_local_file") : "ARCHIVO LOCAL (.PNG 64×64)"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.bold: true }
                                 RowLayout {
                                     Layout.fillWidth: true
                                     spacing: 8
@@ -772,7 +791,7 @@ Item {
                                             anchors.centerIn: parent
                                             spacing: 6
                                             Icon { width: 13; height: 13; name: "upload"; color: root.theme ? root.theme.accent : "#10b981"; anchors.verticalCenter: parent.verticalCenter }
-                                            Text { text: "Subir Skin (.png)"; color: "#f3f4f6"; font.pixelSize: 11; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
+                                            Text { text: root.theme ? root.theme.tr("acc_upload_skin") : "Subir Skin (.png)"; color: "#f3f4f6"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
                                         }
 
                                         MouseArea {
@@ -812,7 +831,7 @@ Item {
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 5
-                                Text { text: "IMPORTAR POR NICK PREMIUM O URL"; color: "#9ca3af"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 10 }
+                                Text { text: root.theme ? root.theme.tr("acc_import_nick") : "IMPORTAR POR NICK PREMIUM O URL"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.bold: true }
                                 RowLayout {
                                     Layout.fillWidth: true
                                     spacing: 8
@@ -820,9 +839,10 @@ Item {
                                     TextField {
                                         Layout.fillWidth: true
                                         text: root.skinInput
-                                        placeholderText: "ej. RaidenMercury, Technoblade o URL..."
+                                        placeholderText: root.theme ? root.theme.tr("acc_import_ph") : "ej. RaidenMercury, Technoblade o URL..."
                                         placeholderTextColor: "#6b7280"
                                         color: "#f3f4f6"
+                                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                         font.pixelSize: 12
                                         onTextChanged: root.skinInput = text
                                         background: Rectangle { height: 34; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
@@ -835,7 +855,7 @@ Item {
                                         width: 82
                                         radius: 8
                                         color: root.theme ? root.theme.accent : "#10b981"
-                                        Text { anchors.centerIn: parent; text: "Aplicar"; color: "#ffffff"; font.pixelSize: 12; font.bold: true }
+                                        Text { anchors.centerIn: parent; text: root.theme ? root.theme.tr("acc_apply") : "Aplicar"; color: "#ffffff"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.bold: true }
                                         MouseArea {
                                             anchors.fill: parent
                                             cursorShape: Qt.PointingHandCursor
@@ -866,19 +886,20 @@ Item {
                         RowLayout {
                             Layout.fillWidth: true
                             Text {
-                                text: "CAPAS DE LA CUENTA"
+                                text: root.theme ? root.theme.tr("acc_capes") : "CAPAS DE LA CUENTA"
                                 color: "#9ca3af"
-                                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                 font.pixelSize: 10
+                                font.bold: true
                             }
                             Item { Layout.fillWidth: true }
                             Rectangle {
                                 visible: root.activeCapeUrl.length > 0
                                 Layout.preferredHeight: 24
-                                Layout.preferredWidth: 88
-                                height: 24; width: 88; radius: 6
+                                Layout.preferredWidth: Math.max(88, remCapeTxt.implicitWidth + 18)
+                                height: 24; width: Math.max(88, remCapeTxt.implicitWidth + 18); radius: 6
                                 color: "#0bffffff"; border.width: 1; border.color: "#1fffffff"
-                                Text { anchors.centerIn: parent; text: "Quitar capa"; color: "#d1d5db"; font.pixelSize: 10 }
+                                Text { id: remCapeTxt; anchors.centerIn: parent; text: root.theme ? root.theme.tr("acc_remove_cape") : "Quitar capa"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10 }
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
@@ -890,9 +911,10 @@ Item {
                         Text {
                             visible: root.capesList.length === 0
                             text: (root.controller && root.controller.active_account_type !== "Microsoft")
-                                ? "Solo disponible para cuentas Microsoft. Ely.by gestiona sus capas en su web."
-                                : "Esta cuenta no tiene capas activas o Mojang limitó temporalmente la consulta."
+                                ? (root.theme ? root.theme.tr("acc_capes_non_msa") : "Solo disponible para cuentas Microsoft.")
+                                : (root.theme ? root.theme.tr("acc_capes_empty") : "Esta cuenta no tiene capas activas.")
                             color: "#9ca3af"
+                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                             font.pixelSize: 11
                             wrapMode: Text.WordWrap
                             Layout.fillWidth: true
@@ -985,9 +1007,9 @@ Item {
                             Icon { Layout.preferredWidth: 13; Layout.preferredHeight: 13; width: 13; height: 13; name: "shield"; color: root.theme ? root.theme.accent : "#10b981" }
                             Text {
                                 Layout.fillWidth: true
-                                text: "Inyección automática de tokens MSA (`--accessToken`) y propiedades JVM de Ely.by (`-Dminecraft.api.*`)."
+                                text: root.theme ? root.theme.tr("acc_security_note") : "Inyección automática de tokens MSA (`--accessToken`) y propiedades JVM de Ely.by (`-Dminecraft.api.*`)."
                                 color: "#9ca3af"
-                                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                                font.family: root.theme ? root.theme.monoFont : "Monospace"
                                 font.pixelSize: 10
                                 elide: Text.ElideRight
                             }

@@ -100,15 +100,16 @@ Item {
                 Column {
                     Layout.fillWidth: true
                     Text {
-                        text: (root.theme && root.theme.language === "en") ? "CREATE NEW INSTANCE" : "CREAR NUEVA ESTANCIA"
+                        text: root.theme ? root.theme.tr("create_title") : "CREAR NUEVA ESTANCIA"
                         color: "#f3f4f6"
                         font.family: root.theme ? root.theme.displayFont : "Sans Serif"
                         font.pixelSize: 20
                         font.bold: true
                     }
                     Text {
-                        text: "Configura el motor, versión de Minecraft y memoria RAM dedicada"
+                        text: root.theme ? root.theme.tr("create_sub") : "Configura el motor, versión de Minecraft y memoria RAM dedicada"
                         color: "#9ca3af"
+                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                         font.pixelSize: 11
                     }
                 }
@@ -126,14 +127,15 @@ Item {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 5
-                Text { text: "NOMBRE DE LA ESTANCIA"; color: "#9ca3af"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 10; font.bold: true }
+                Text { text: root.theme ? root.theme.tr("create_name_caps") : "NOMBRE DE LA ESTANCIA"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.bold: true }
                 TextField {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 40
                     text: root.instName
-                    placeholderText: "ej. Survival Técnico 1.21, Cobblemon, PvP..."
+                    placeholderText: root.theme ? root.theme.tr("create_name_ph") : "ej. Survival Técnico 1.21, Cobblemon, PvP..."
                     placeholderTextColor: "#6b7280"
                     color: "#f3f4f6"
+                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                     font.pixelSize: 13
                     onTextChanged: root.instName = text
                     background: Rectangle { radius: 10; color: "#0bffffff"; border.width: 1; border.color: parent.activeFocus ? (root.theme ? root.theme.accent : "#10b981") : "#1fffffff" }
@@ -144,7 +146,7 @@ Item {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 6
-                Text { text: "MODLOADER / MOTOR"; color: "#9ca3af"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 10; font.bold: true }
+                Text { text: root.theme ? root.theme.tr("create_loader_caps") : "MODLOADER / MOTOR"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.bold: true }
 
                 GridLayout {
                     Layout.fillWidth: true
@@ -154,12 +156,12 @@ Item {
 
                     Repeater {
                         model: [
-                            { id: "vanilla", label: "Vanilla", sub: "Oficial Mojang" },
-                            { id: "fabric", label: "Fabric", sub: "Ligero & Moderno" },
-                            { id: "quilt", label: "Quilt", sub: "Fork Comunidad" },
-                            { id: "neoforge", label: "NeoForge", sub: "Modpacks Modernos" },
-                            { id: "forge", label: "Forge", sub: "Clásico & Legacy" },
-                            { id: "horizon", label: "Horizon Rust", sub: "Cliente Nativo Rust" }
+                            { id: "vanilla", label: "Vanilla", subKey: "loader_vanilla_desc" },
+                            { id: "fabric", label: "Fabric", subKey: "loader_fabric_desc" },
+                            { id: "quilt", label: "Quilt", subKey: "loader_quilt_desc" },
+                            { id: "neoforge", label: "NeoForge", subKey: "loader_neoforge_desc" },
+                            { id: "forge", label: "Forge", subKey: "loader_forge_desc" },
+                            { id: "horizon", label: "Horizon Rust", subKey: "loader_horizon_desc" }
                         ]
                         delegate: Rectangle {
                             Layout.fillWidth: true
@@ -177,13 +179,15 @@ Item {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     text: modelData.label
                                     color: "#f3f4f6"
+                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                     font.pixelSize: 12
                                     font.bold: true
                                 }
                                 Text {
                                     anchors.horizontalCenter: parent.horizontalCenter
-                                    text: modelData.sub
+                                    text: root.theme ? root.theme.tr(modelData.subKey) : ""
                                     color: "#9ca3af"
+                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                     font.pixelSize: 10
                                 }
                             }
@@ -217,9 +221,9 @@ Item {
                     RowLayout {
                         Layout.fillWidth: true
                         Text {
-                            text: (root.theme && root.theme.language === "en") ? "Minecraft Version" : "Versión de Minecraft"
+                            text: root.theme ? root.theme.tr("create_version_caps") : "VERSIÓN DE MINECRAFT"
                             color: "#f3f4f6"
-                            font.family: root.theme ? root.theme.monoFont : "Monospace"
+                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                             font.pixelSize: 11
                             font.bold: true
                         }
@@ -228,15 +232,15 @@ Item {
                             spacing: 4
                             Repeater {
                                 model: [
-                                    { id: "release", label: "Releases" },
-                                    { id: "snapshot", label: "Snapshots" },
-                                    { id: "all", label: (root.theme && root.theme.language === "en") ? "All" : "Todas" }
+                                    { id: "release", key: "create_releases" },
+                                    { id: "snapshot", key: "create_snapshots" },
+                                    { id: "all", key: "create_all_vers" }
                                 ]
                                 delegate: Rectangle {
                                     height: 22; width: 70; radius: 6
                                     readonly property bool active: root.versionFilter === modelData.id
                                     color: active ? (root.theme ? root.theme.accent : "#10b981") : "#0bffffff"
-                                    Text { anchors.centerIn: parent; text: modelData.label; color: "#ffffff"; font.pixelSize: 10; font.bold: active }
+                                    Text { anchors.centerIn: parent; text: root.theme ? root.theme.tr(modelData.key) : modelData.id; color: "#ffffff"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.bold: active }
                                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.versionFilter = modelData.id }
                                 }
                             }
@@ -275,7 +279,7 @@ Item {
                                 Text {
                                     id: vTypeBadge
                                     anchors.centerIn: parent
-                                    text: root.filteredVersions.length + " disponibles"
+                                    text: root.filteredVersions.length + ((root.theme && root.theme.language === "en") ? " available" : " disponibles")
                                     color: root.theme ? root.theme.accent : "#10b981"
                                     font.family: root.theme ? root.theme.monoFont : "Monospace"
                                     font.pixelSize: 9
@@ -319,7 +323,7 @@ Item {
 
                             TextField {
                                 Layout.fillWidth: true
-                                placeholderText: "Filtrar versión (ej. 1.20.1, 1.12.2, 1.8.9)..."
+                                placeholderText: root.theme ? root.theme.tr("create_filter_ver_ph") : "Filtrar versión..."
                                 placeholderTextColor: "#6b7280"
                                 color: "#f3f4f6"
                                 font.family: root.theme ? root.theme.monoFont : "Monospace"
@@ -400,8 +404,9 @@ Item {
                             Layout.fillWidth: true
                             Text {
                                 Layout.fillWidth: true
-                                text: "Motor Nativo Horizon Rust (" + (root.horizonStatus ? root.horizonStatus.release_tag : "latest") + ")"
+                                text: (root.theme ? root.theme.tr("horizon_engine_badge") : "Motor Nativo Horizon Rust") + " (" + (root.horizonStatus ? root.horizonStatus.release_tag : "latest") + ")"
                                 color: "#f3f4f6"
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                 font.pixelSize: 13
                                 font.bold: true
                             }
@@ -410,8 +415,10 @@ Item {
                                 color: root.theme ? root.theme.accent : "#10b981"
                                 Text {
                                     anchors.centerIn: parent
-                                    text: (root.controller && root.controller.is_preparing_horizon) ? "Preparando..." : "Preparar Horizon"
-                                    color: "#ffffff"; font.pixelSize: 11; font.bold: true
+                                    text: (root.controller && root.controller.is_preparing_horizon)
+                                        ? (root.theme ? root.theme.tr("horizon_preparing") : "Preparando...")
+                                        : (root.theme ? root.theme.tr("horizon_setup") : "Configurar")
+                                    color: "#ffffff"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.bold: true
                                 }
                                 MouseArea {
                                     anchors.fill: parent
@@ -424,10 +431,10 @@ Item {
                         Text {
                             Layout.fillWidth: true
                             text: root.horizonStatus
-                                ? ("Estado: " + root.horizonStatus.ready_state.toUpperCase() + " · Target MC: " + root.horizonStatus.target_mc_version + " · Requiere Java " + root.horizonStatus.required_java_major)
-                                : "Descarga y verifica automáticamente los binarios nativos de Horizon y Java 25."
+                                ? (root.horizonStatus.ready_state.toUpperCase() + " · Target MC: " + root.horizonStatus.target_mc_version + " · Java " + root.horizonStatus.required_java_major)
+                                : (root.theme ? root.theme.tr("horizon_warning") : "")
                             color: "#9ca3af"
-                            font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                            font.family: root.theme ? root.theme.monoFont : "Monospace"
                             font.pixelSize: 11
                             wrapMode: Text.WordWrap
                         }
@@ -441,9 +448,9 @@ Item {
                 spacing: 6
                 RowLayout {
                     Layout.fillWidth: true
-                    Text { text: "MEMORIA RAM ASIGNADA"; color: "#9ca3af"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 10; font.bold: true }
+                    Text { text: root.theme ? root.theme.tr("create_ram_caps") : "MEMORIA RAM ASIGNADA"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.bold: true }
                     Item { Layout.fillWidth: true }
-                    Text { text: root.ramGb + " GB (" + (root.ramGb * 1024) + " MB)"; color: root.theme ? root.theme.accent : "#10b981"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 12; font.bold: true }
+                    Text { text: root.ramGb + " GB (" + (root.ramGb * 1024) + " MB)"; color: root.theme ? root.theme.accent : "#10b981"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 12; font.bold: true }
                 }
                 Item {
                     id: createRamSlider
@@ -499,16 +506,16 @@ Item {
                     Layout.preferredWidth: 100
                     height: 38; width: 100; radius: 10
                     color: "#0bffffff"; border.width: 1; border.color: "#1fffffff"
-                    Text { anchors.centerIn: parent; text: "Cancelar"; color: "#d1d5db"; font.pixelSize: 12; font.bold: true }
+                    Text { anchors.centerIn: parent; text: root.theme ? root.theme.tr("cancel") : "Cancelar"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.bold: true }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.isOpen = false }
                 }
 
                 Rectangle {
                     Layout.preferredHeight: 38
-                    Layout.preferredWidth: 156
-                    height: 38; width: 156; radius: 10
+                    Layout.preferredWidth: Math.max(156, createSubmitTxt.implicitWidth + 28)
+                    height: 38; width: Math.max(156, createSubmitTxt.implicitWidth + 28); radius: 10
                     color: root.theme ? root.theme.accent : "#10b981"
-                    Text { anchors.centerIn: parent; text: "+ Crear Instancia"; color: "#ffffff"; font.pixelSize: 12; font.bold: true }
+                    Text { id: createSubmitTxt; anchors.centerIn: parent; text: root.theme ? root.theme.tr("create_btn") : "+ Crear Instancia"; color: "#ffffff"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.bold: true }
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor

@@ -55,11 +55,11 @@ Item {
     }
 
     Timer {
-        interval: 66
+        interval: 34
         running: root.visible && root.active && (!root.theme || (root.theme.ambientArtworkEnabled && root.theme.motionMode !== "reduced"))
         repeat: true
         onTriggered: {
-            root.phase += 0.055
+            root.phase += 0.032
             heroCanvas.requestPaint()
         }
     }
@@ -78,6 +78,18 @@ Item {
             var w = width
             var h = height
             if (w <= 0 || h <= 0) return
+
+            // Clip drawing strictly to the hero card's top rounded corners (radius 18)
+            var cr = Math.min(18, w * 0.5, h * 0.5)
+            ctx.beginPath()
+            ctx.moveTo(0, h)
+            ctx.lineTo(0, cr)
+            ctx.arcTo(0, 0, cr, 0, cr)
+            ctx.lineTo(w - cr, 0)
+            ctx.arcTo(w, 0, w, cr, cr)
+            ctx.lineTo(w, h)
+            ctx.closePath()
+            ctx.clip()
 
             var bgVoid = root.theme ? root.theme.bgVoid : "#0c0e12"
             var bgSurface = root.theme ? root.theme.bgSurface : "#14171e"

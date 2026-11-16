@@ -470,8 +470,9 @@ Rectangle {
                                                 anchors.verticalCenter: parent.verticalCenter
                                             }
                                             Text {
-                                                text: modelData.label
+                                                text: root.theme ? root.theme.tr(modelData.key) : modelData.id
                                                 color: "#f3f4f6"
+                                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                                 font.pixelSize: 11
                                                 font.bold: parent.parent.active
                                                 anchors.verticalCenter: parent.verticalCenter
@@ -493,7 +494,7 @@ Rectangle {
                             }
                         }
 
-                        // Typography Selector
+                        // Typography Selector (all 6 modes + Custom validated family input)
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 8
@@ -506,14 +507,17 @@ Rectangle {
                                 font.bold: true
                             }
 
-                            Row {
+                            Flow {
+                                Layout.fillWidth: true
                                 spacing: 8
                                 Repeater {
                                     model: [
-                                        { id: "minecraft", label: "Minecraft (Oficial)" },
-                                        { id: "pixel", label: "Pixel Títulos + Sans" },
-                                        { id: "sans", label: "Sans Moderna" },
-                                        { id: "mono", label: "JetBrains Mono" }
+                                        { id: "minecraft", key: "font_minecraft" },
+                                        { id: "pixel", key: "font_pixel" },
+                                        { id: "sans", key: "font_sans" },
+                                        { id: "mono", key: "font_mono" },
+                                        { id: "system", key: "font_system" },
+                                        { id: "custom", key: "font_custom" }
                                     ]
                                     delegate: Rectangle {
                                         height: 34
@@ -527,8 +531,9 @@ Rectangle {
                                         Text {
                                             id: fntTxt
                                             anchors.centerIn: parent
-                                            text: modelData.label
+                                            text: root.theme ? root.theme.tr(modelData.key) : modelData.id
                                             color: "#f3f4f6"
+                                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                             font.pixelSize: 11
                                             font.bold: parent.active
                                         }
@@ -546,6 +551,49 @@ Rectangle {
                                     }
                                 }
                             }
+
+                            RowLayout {
+                                visible: root.theme && root.theme.uiFont === "custom"
+                                Layout.fillWidth: true
+                                spacing: 10
+
+                                TextField {
+                                    Layout.fillWidth: true
+                                    text: root.theme ? root.theme.customFontFamily : ""
+                                    placeholderText: root.theme ? root.theme.tr("font_custom_ph") : "Nombre exacto de fuente..."
+                                    placeholderTextColor: "#6b7280"
+                                    color: "#f3f4f6"
+                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                                    font.pixelSize: 12
+                                    onTextChanged: {
+                                        if (root.theme && root.theme.customFontFamily !== text) {
+                                            root.theme.customFontFamily = text
+                                        }
+                                    }
+                                    onEditingFinished: root.persistTheme()
+                                    background: Rectangle { height: 34; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
+                                }
+
+                                Rectangle {
+                                    height: 28
+                                    width: fValidTxt.implicitWidth + 18
+                                    radius: 7
+                                    color: (root.theme && root.theme.isCustomFontValid) ? "#2210b981" : "#22f59e0b"
+                                    border.width: 1
+                                    border.color: (root.theme && root.theme.isCustomFontValid) ? "#5910b981" : "#59f59e0b"
+                                    Text {
+                                        id: fValidTxt
+                                        anchors.centerIn: parent
+                                        text: (root.theme && root.theme.isCustomFontValid)
+                                            ? (root.theme ? root.theme.tr("font_found") : "Encontrada")
+                                            : (root.theme ? root.theme.tr("font_not_found") : "No encontrada")
+                                        color: (root.theme && root.theme.isCustomFontValid) ? "#6ee7b7" : "#fcd34d"
+                                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                                        font.pixelSize: 10
+                                        font.bold: true
+                                    }
+                                }
+                            }
                         }
 
                         // Minecraft Particles Controls
@@ -558,15 +606,16 @@ Rectangle {
                                 Column {
                                     Layout.fillWidth: true
                                     Text {
-                                        text: "Partículas Oficiales de Minecraft"
+                                        text: root.theme ? root.theme.tr("particles_title") : "Partículas Oficiales de Minecraft"
                                         color: "#f3f4f6"
                                         font.family: root.theme ? root.theme.displayFont : "Sans Serif"
                                         font.pixelSize: 16
                                         font.bold: true
                                     }
                                     Text {
-                                        text: "Sprites pixel-art originales que emergen desde el borde inferior en reposo y al iniciar."
+                                        text: root.theme ? root.theme.tr("particles_sub") : "Sprites pixel-art originales que emergen desde el borde inferior en reposo y al iniciar."
                                         color: "#9ca3af"
+                                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                         font.pixelSize: 11
                                     }
                                 }
@@ -586,7 +635,7 @@ Rectangle {
                                         anchors.centerIn: parent
                                         spacing: 6
                                         Icon { width: 12; height: 12; name: "play"; filled: true; color: root.theme ? root.theme.accent : "#10b981"; anchors.verticalCenter: parent.verticalCenter }
-                                        Text { text: "Probar ola"; color: "#f3f4f6"; font.pixelSize: 11; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
+                                        Text { text: root.theme ? root.theme.tr("test_wave") : "Probar ola"; color: "#f3f4f6"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
                                     }
 
                                     MouseArea {
@@ -604,15 +653,16 @@ Rectangle {
 
                                 Repeater {
                                     model: [
-                                        { key: "particlesEnabled", title: "Activar sistema de partículas", sub: "Habilita el lienzo global de partículas" },
-                                        { key: "particlesIdleEnabled", title: "Flujo continuo en reposo", sub: "Partículas ascendiendo suavemente en el fondo" },
-                                        { key: "launchBurstEnabled", title: "Ola al pulsar Jugar", sub: "Ráfaga de partículas al lanzar o instalar" }
+                                        { key: "particlesEnabled", tKey: "particle_toggle_main", sKey: "particle_toggle_main_sub" },
+                                        { key: "particlesIdleEnabled", tKey: "particle_toggle_idle", sKey: "particle_toggle_idle_sub" },
+                                        { key: "launchBurstEnabled", tKey: "particle_toggle_burst", sKey: "particle_toggle_burst_sub" }
                                     ]
                                     delegate: Rectangle {
                                         readonly property bool isChecked: root.theme ? !!root.theme[modelData.key] : true
                                         Layout.fillWidth: true
-                                        Layout.preferredHeight: 54
-                                        height: 54
+                                        Layout.preferredWidth: 1
+                                        Layout.preferredHeight: 68
+                                        height: 68
                                         radius: 10
                                         color: "#0bffffff"
                                         border.width: 1
@@ -620,14 +670,14 @@ Rectangle {
 
                                         RowLayout {
                                             anchors.fill: parent
-                                            anchors.margins: 12
-                                            spacing: 10
+                                            anchors.margins: 11
+                                            spacing: 8
 
                                             ColumnLayout {
                                                 Layout.fillWidth: true
                                                 spacing: 2
-                                                Text { Layout.fillWidth: true; text: modelData.title; color: "#f3f4f6"; font.pixelSize: 11; font.bold: true; elide: Text.ElideRight }
-                                                Text { Layout.fillWidth: true; text: modelData.sub; color: "#9ca3af"; font.pixelSize: 10; elide: Text.ElideRight }
+                                                Text { Layout.fillWidth: true; text: root.theme ? root.theme.tr(modelData.tKey) : ""; color: "#f3f4f6"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.bold: true; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight }
+                                                Text { Layout.fillWidth: true; text: root.theme ? root.theme.tr(modelData.sKey) : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight }
                                             }
 
                                             // Custom Animated Toggle Switch (38x20)
@@ -669,18 +719,18 @@ Rectangle {
                                 Column {
                                     Layout.fillWidth: true
                                     spacing: 6
-                                    Text { text: "Estilo de partículas"; color: "#d1d5db"; font.pixelSize: 11; font.bold: true }
+                                    Text { text: root.theme ? root.theme.tr("particle_style") : "Estilo de partículas"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.bold: true }
                                     Flow {
                                         width: parent.width
                                         spacing: 6
                                         Repeater {
                                             model: [
-                                                { id: "cherry", label: "Flores de Cerezo" },
-                                                { id: "crit", label: "Críticos" },
-                                                { id: "potion", label: "Pociones" },
-                                                { id: "enchant", label: "Runas de Mesa" },
-                                                { id: "items", label: "Corazones & Notas" },
-                                                { id: "all", label: "Mix Minecraft" }
+                                                { id: "cherry", key: "pack_cherry" },
+                                                { id: "crit", key: "pack_crit" },
+                                                { id: "potion", key: "pack_potion" },
+                                                { id: "enchant", key: "pack_enchant" },
+                                                { id: "items", key: "pack_items" },
+                                                { id: "all", key: "pack_all" }
                                             ]
                                             delegate: Rectangle {
                                                 height: 28
@@ -693,8 +743,9 @@ Rectangle {
                                                 Text {
                                                     id: pkTxt
                                                     anchors.centerIn: parent
-                                                    text: modelData.label
+                                                    text: root.theme ? root.theme.tr(modelData.key) : modelData.id
                                                     color: parent.active ? "#ffffff" : "#d1d5db"
+                                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                                     font.pixelSize: 11
                                                     font.bold: parent.active
                                                 }
@@ -717,14 +768,14 @@ Rectangle {
                                 Column {
                                     Layout.preferredWidth: 260
                                     spacing: 6
-                                    Text { text: "Densidad"; color: "#d1d5db"; font.pixelSize: 11; font.bold: true }
+                                    Text { text: root.theme ? root.theme.tr("density_label") : "Densidad"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.bold: true }
                                     Row {
                                         spacing: 6
                                         Repeater {
                                             model: [
-                                                { id: "subtle", label: "Sutil" },
-                                                { id: "normal", label: "Normal" },
-                                                { id: "vivid", label: "Vívido" }
+                                                { id: "subtle", key: "density_subtle" },
+                                                { id: "normal", key: "density_normal" },
+                                                { id: "vivid", key: "density_vivid" }
                                             ]
                                             delegate: Rectangle {
                                                 height: 28
@@ -736,8 +787,9 @@ Rectangle {
                                                 border.color: active ? "transparent" : "#1fffffff"
                                                 Text {
                                                     anchors.centerIn: parent
-                                                    text: modelData.label
+                                                    text: root.theme ? root.theme.tr(modelData.key) : modelData.id
                                                     color: parent.active ? "#ffffff" : "#d1d5db"
+                                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                                     font.pixelSize: 11
                                                     font.bold: parent.active
                                                 }
@@ -766,7 +818,7 @@ Rectangle {
                         spacing: 18
 
                         Text {
-                            text: "Idioma y Resolución de Ventana"
+                            text: root.theme ? root.theme.tr("lang_res_title") : "Idioma y Resolución de Ventana"
                             color: "#f3f4f6"
                             font.family: root.theme ? root.theme.displayFont : "Sans Serif"
                             font.pixelSize: 16
@@ -792,6 +844,7 @@ Rectangle {
                                         anchors.centerIn: parent
                                         text: modelData.label
                                         color: "#ffffff"
+                                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                         font.pixelSize: 12
                                         font.bold: true
                                     }
@@ -809,18 +862,104 @@ Rectangle {
                             }
                         }
 
+                        // UI Scale Selector (90% / 100% / 108% / 115%)
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            Text {
+                                text: root.theme ? root.theme.tr("ui_scale_title") : "Escala de la Interfaz"
+                                color: "#f3f4f6"
+                                font.family: root.theme ? root.theme.displayFont : "Sans Serif"
+                                font.pixelSize: 15
+                                font.bold: true
+                            }
+                            Text {
+                                text: root.theme ? root.theme.tr("ui_scale_sub") : "Reescala toda la interfaz para adaptarla a tu monitor."
+                                color: "#9ca3af"
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                                font.pixelSize: 11
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 10
+
+                                Repeater {
+                                    model: [
+                                        { val: 0.90, key: "scale_compact", pct: "90%" },
+                                        { val: 1.00, key: "scale_standard", pct: "100%" },
+                                        { val: 1.08, key: "scale_comfortable", pct: "108%" },
+                                        { val: 1.15, key: "scale_wide", pct: "115%" }
+                                    ]
+                                    delegate: Rectangle {
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 54
+                                        height: 54
+                                        radius: 10
+                                        readonly property bool active: root.theme && Math.abs(root.theme.uiScale - modelData.val) < 0.01
+                                        color: active ? (root.theme ? root.theme.rgba(root.theme.accent, 0.18) : "#2210b981") : "#0bffffff"
+                                        border.width: active ? 1.5 : 1
+                                        border.color: active ? (root.theme ? root.theme.accent : "#10b981") : "#1fffffff"
+
+                                        Column {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            anchors.left: parent.left
+                                            anchors.right: parent.right
+                                            anchors.margins: 12
+                                            spacing: 2
+
+                                            RowLayout {
+                                                width: parent.width
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    text: root.theme ? root.theme.tr(modelData.key) : modelData.key
+                                                    color: "#f3f4f6"
+                                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                                                    font.pixelSize: 12
+                                                    font.bold: true
+                                                }
+                                                Icon {
+                                                    visible: active
+                                                    width: 13; height: 13; name: "check"
+                                                    color: root.theme ? root.theme.accent : "#10b981"
+                                                }
+                                            }
+                                            Text {
+                                                text: modelData.pct
+                                                color: active ? (root.theme ? root.theme.accent : "#10b981") : "#9ca3af"
+                                                font.family: root.theme ? root.theme.monoFont : "Monospace"
+                                                font.pixelSize: 11
+                                            }
+                                        }
+
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                if (root.theme) {
+                                                    root.theme.uiScale = modelData.val
+                                                    root.persistTheme()
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 12
 
                             Column {
                                 spacing: 4
-                                Text { text: "Ancho (px)"; color: "#9ca3af"; font.pixelSize: 11 }
+                                Text { text: root.theme ? root.theme.tr("width_px") : "Ancho (px)"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
                                 TextField {
                                     width: 140
                                     text: "" + root.resWidth
                                     color: "#f3f4f6"
-                                    font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                                    font.family: root.theme ? root.theme.monoFont : "Monospace"
                                     font.pixelSize: 12
                                     onTextChanged: if (parseInt(text) > 0) root.resWidth = parseInt(text)
                                     background: Rectangle { height: 36; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
@@ -829,12 +968,12 @@ Rectangle {
 
                             Column {
                                 spacing: 4
-                                Text { text: "Alto (px)"; color: "#9ca3af"; font.pixelSize: 11 }
+                                Text { text: root.theme ? root.theme.tr("height_px") : "Alto (px)"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
                                 TextField {
                                     width: 140
                                     text: "" + root.resHeight
                                     color: "#f3f4f6"
-                                    font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                                    font.family: root.theme ? root.theme.monoFont : "Monospace"
                                     font.pixelSize: 12
                                     onTextChanged: if (parseInt(text) > 0) root.resHeight = parseInt(text)
                                     background: Rectangle { height: 36; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
@@ -844,7 +983,7 @@ Rectangle {
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 4
-                                Text { text: "Modo de Ventana"; color: "#9ca3af"; font.pixelSize: 11 }
+                                Text { text: root.theme ? root.theme.tr("window_mode") : "Modo de Ventana"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
                                 Rectangle {
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 36
@@ -880,8 +1019,9 @@ Rectangle {
 
                                         Text {
                                             Layout.fillWidth: true
-                                            text: "Iniciar en Pantalla Completa (Fullscreen)"
+                                            text: root.theme ? root.theme.tr("fullscreen_opt") : "Iniciar en Pantalla Completa (Fullscreen)"
                                             color: "#e5e7eb"
+                                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                             font.pixelSize: 12
                                             elide: Text.ElideRight
                                         }
@@ -910,14 +1050,14 @@ Rectangle {
                                 anchors.fill: parent
                                 anchors.margins: 14
                                 spacing: 8
-                                Text { text: "Auto-conectar a Servidor (IP:Puerto)"; color: "#d1d5db"; font.pixelSize: 12; font.bold: true }
+                                Text { text: root.theme ? root.theme.tr("autoconnect_label") : "Auto-conectar a Servidor (IP:Puerto)"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.bold: true }
                                 TextField {
                                     Layout.fillWidth: true
                                     text: root.serverConnect
-                                    placeholderText: "Ej: play.hypixel.net:25565 (Opcional)"
+                                    placeholderText: root.theme ? root.theme.tr("autoconnect_ph") : "Ej: play.hypixel.net:25565 (Opcional)"
                                     placeholderTextColor: "#6b7280"
                                     color: "#f3f4f6"
-                                    font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                                    font.family: root.theme ? root.theme.monoFont : "Monospace"
                                     font.pixelSize: 12
                                     onTextChanged: root.serverConnect = text
                                     background: Rectangle { height: 36; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
@@ -938,11 +1078,12 @@ Rectangle {
                                 anchors.fill: parent
                                 anchors.margins: 14
                                 spacing: 4
-                                Text { text: "AVISO LEGAL Y MARCA REGISTRADA"; color: "#9ca3af"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 10; font.bold: true }
+                                Text { text: root.theme ? root.theme.tr("legal_title") : "AVISO LEGAL Y MARCA REGISTRADA"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.bold: true }
                                 Text {
                                     Layout.fillWidth: true
-                                    text: "\"Minecraft\" es una marca registrada de Mojang Synergies AB. Ghostty Launcher es un proyecto independiente y no está afiliado con Mojang Studios ni Microsoft."
+                                    text: root.theme ? root.theme.tr("legal_desc") : "\"Minecraft\" es una marca registrada de Mojang Synergies AB."
                                     color: "#9ca3af"
+                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                     font.pixelSize: 11
                                     wrapMode: Text.WordWrap
                                 }
@@ -960,7 +1101,7 @@ Rectangle {
                             Layout.fillWidth: true
                             Text {
                                 Layout.fillWidth: true
-                                text: "Entornos Java Detectados y Descarga Oficial"
+                                text: root.theme ? root.theme.tr("java_section_title") : "Entornos Java Detectados y Descarga Oficial"
                                 color: "#f3f4f6"
                                 font.family: root.theme ? root.theme.displayFont : "Sans Serif"
                                 font.pixelSize: 16
@@ -968,17 +1109,21 @@ Rectangle {
                             }
                             Rectangle {
                                 Layout.preferredHeight: 32
-                                Layout.preferredWidth: 140
+                                Layout.preferredWidth: Math.max(140, scanJvmTxt.implicitWidth + 24)
                                 height: 32
-                                width: 140
+                                width: Math.max(140, scanJvmTxt.implicitWidth + 24)
                                 radius: 8
                                 color: "#14ffffff"
                                 border.width: 1
                                 border.color: "#24ffffff"
                                 Text {
+                                    id: scanJvmTxt
                                     anchors.centerIn: parent
-                                    text: (root.controller && root.controller.is_scanning_java) ? "Escaneando..." : "Re-escanear JVMs"
+                                    text: (root.controller && root.controller.is_scanning_java)
+                                        ? (root.theme ? root.theme.tr("scanning") : "Escaneando...")
+                                        : (root.theme ? root.theme.tr("rescan_jvms") : "Re-escanear JVMs")
                                     color: "#f3f4f6"
+                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                     font.pixelSize: 11
                                     font.bold: true
                                 }
@@ -993,10 +1138,10 @@ Rectangle {
                         TextField {
                             Layout.fillWidth: true
                             text: root.selectedJavaPath
-                            placeholderText: "Ruta al binario java (vacío = autodetectar según versión de Minecraft)"
+                            placeholderText: root.theme ? root.theme.tr("java_path_ph") : "Ruta al binario java..."
                             placeholderTextColor: "#6b7280"
                             color: "#f3f4f6"
-                            font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                            font.family: root.theme ? root.theme.monoFont : "Monospace"
                             font.pixelSize: 12
                             onTextChanged: root.selectedJavaPath = text
                             background: Rectangle { height: 38; radius: 10; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
@@ -1020,13 +1165,14 @@ Rectangle {
                                     ColumnLayout {
                                         Layout.fillWidth: true
                                         spacing: 2
-                                        Text { Layout.fillWidth: true; text: "Java " + modelData.major_version + " (" + modelData.version + ")"; color: "#f3f4f6"; font.pixelSize: 12; font.bold: true; elide: Text.ElideRight }
-                                        Text { Layout.fillWidth: true; text: modelData.path; color: "#9ca3af"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 10; elide: Text.ElideMiddle }
+                                        Text { Layout.fillWidth: true; text: "Java " + modelData.major_version + " (" + modelData.version + ")"; color: "#f3f4f6"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.bold: true; elide: Text.ElideRight }
+                                        Text { Layout.fillWidth: true; text: modelData.path; color: "#9ca3af"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 10; elide: Text.ElideMiddle }
                                     }
                                     Text {
                                         visible: active
-                                        text: "SELECCIONADO"
+                                        text: root.theme ? root.theme.tr("selected_badge") : "SELECCIONADO"
                                         color: root.theme ? root.theme.accent : "#10b981"
+                                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                         font.pixelSize: 10
                                         font.bold: true
                                     }
@@ -1056,8 +1202,9 @@ Rectangle {
                                 spacing: 8
 
                                 Text {
-                                    text: "Descargar Runtime Oficial (Adoptium Temurin / Azul Zulu)"
+                                    text: root.theme ? root.theme.tr("download_java_official") : "Descargar Runtime Oficial (Adoptium Temurin / Azul Zulu)"
                                     color: "#e5e7eb"
+                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                     font.pixelSize: 12
                                     font.bold: true
                                 }
@@ -1073,8 +1220,11 @@ Rectangle {
                                             color: root.theme ? root.theme.accent : "#10b981"
                                             Text {
                                                 anchors.centerIn: parent
-                                                text: (root.controller && root.controller.is_downloading_java) ? "Instalando..." : ("Instalar Java " + modelData)
+                                                text: (root.controller && root.controller.is_downloading_java)
+                                                    ? (root.theme ? root.theme.tr("installing_short") : "Instalando...")
+                                                    : ((root.theme ? root.theme.tr("install_java_prefix") : "Instalar Java ") + modelData)
                                                 color: "#ffffff"
+                                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                                 font.pixelSize: 11
                                                 font.bold: true
                                             }
@@ -1097,7 +1247,7 @@ Rectangle {
                         spacing: 16
 
                         Text {
-                            text: "Asignación de Memoria RAM y Flags JVM"
+                            text: root.theme ? root.theme.tr("ram_section_title") : "Asignación de Memoria RAM y Flags JVM"
                             color: "#f3f4f6"
                             font.family: root.theme ? root.theme.displayFont : "Sans Serif"
                             font.pixelSize: 16
@@ -1126,12 +1276,12 @@ Rectangle {
 
                         RowLayout {
                             Layout.fillWidth: true
-                            Text { text: "Memoria Máxima (-Xmx)"; color: "#d1d5db"; font.pixelSize: 12 }
+                            Text { text: root.theme ? root.theme.tr("ram_max_label") : "Memoria Máxima (-Xmx)"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12 }
                             Item { Layout.fillWidth: true }
                             Text {
                                 text: root.maxRamMb + " MB (" + (root.maxRamMb / 1024.0).toFixed(1) + " GB)"
                                 color: root.theme ? root.theme.accent : "#10b981"
-                                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                                font.family: root.theme ? root.theme.monoFont : "Monospace"
                                 font.pixelSize: 13
                                 font.bold: true
                             }
@@ -1181,16 +1331,16 @@ Rectangle {
                             }
                         }
 
-                        Text { text: "Perfiles de Recolector de Basura (GC) & Argumentos JVM"; color: "#d1d5db"; font.pixelSize: 12; font.bold: true }
+                        Text { text: root.theme ? root.theme.tr("gc_profiles_title") : "Perfiles de Recolector de Basura (GC) & Argumentos JVM"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.bold: true }
 
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 8
                             Repeater {
                                 model: [
-                                    { label: "G1GC (Aikar Standard)", flags: "-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:+AlwaysPreTouch" },
-                                    { label: "Shenandoah (Baja Latencia)", flags: "-XX:+UnlockExperimentalVMOptions -XX:+UseShenandoahGC -XX:ShenandoahGCHeuristics=compact -XX:+AlwaysPreTouch" },
-                                    { label: "ZGC Generacional (Java 21+)", flags: "-XX:+UseZGC -XX:+ZGenerational -XX:+AlwaysPreTouch -XX:+DisableExplicitGC" }
+                                    { key: "gc_g1", flags: "-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:+AlwaysPreTouch" },
+                                    { key: "gc_shenandoah", flags: "-XX:+UnlockExperimentalVMOptions -XX:+UseShenandoahGC -XX:ShenandoahGCHeuristics=compact -XX:+AlwaysPreTouch" },
+                                    { key: "gc_zgc", flags: "-XX:+UseZGC -XX:+ZGenerational -XX:+AlwaysPreTouch -XX:+DisableExplicitGC" }
                                 ]
                                 delegate: Rectangle {
                                     Layout.fillWidth: true
@@ -1204,8 +1354,9 @@ Rectangle {
 
                                     Text {
                                         anchors.centerIn: parent
-                                        text: modelData.label
+                                        text: root.theme ? root.theme.tr(modelData.key) : modelData.key
                                         color: parent.matched ? "#ffffff" : "#d1d5db"
+                                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                         font.pixelSize: 11
                                         font.bold: parent.matched
                                     }
@@ -1223,7 +1374,7 @@ Rectangle {
                             Layout.fillWidth: true
                             text: root.jvmArgs
                             color: "#f3f4f6"
-                            font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                            font.family: root.theme ? root.theme.monoFont : "Monospace"
                             font.pixelSize: 11
                             onTextChanged: root.jvmArgs = text
                             background: Rectangle { height: 38; radius: 10; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
@@ -1242,15 +1393,16 @@ Rectangle {
                                 Layout.fillWidth: true
                                 spacing: 2
                                 Text {
-                                    text: "Discord Rich Presence Personalizado"
+                                    text: root.theme ? root.theme.tr("discord_title") : "Discord Rich Presence Personalizado"
                                     color: "#f3f4f6"
                                     font.family: root.theme ? root.theme.displayFont : "Sans Serif"
                                     font.pixelSize: 16
                                     font.bold: true
                                 }
                                 Text {
-                                    text: "Muestra tu actividad de GhosttyLauncher en tiempo real dentro de Discord"
+                                    text: root.theme ? root.theme.tr("discord_sub") : "Muestra tu actividad de GhosttyLauncher en tiempo real dentro de Discord"
                                     color: "#9ca3af"
+                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                     font.pixelSize: 11
                                 }
                             }
@@ -1281,8 +1433,9 @@ Rectangle {
                         TextField {
                             Layout.fillWidth: true
                             text: root.discordDetails
-                            placeholderText: "Detalles (ej. Jugando Minecraft)"
+                            placeholderText: root.theme ? root.theme.tr("discord_details_ph") : "Detalles (ej. Jugando Minecraft)"
                             color: "#f3f4f6"
+                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                             font.pixelSize: 12
                             onTextChanged: root.discordDetails = text
                             background: Rectangle { height: 38; radius: 10; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
@@ -1291,8 +1444,9 @@ Rectangle {
                         TextField {
                             Layout.fillWidth: true
                             text: root.discordState
-                            placeholderText: "Estado secundario"
+                            placeholderText: root.theme ? root.theme.tr("discord_state_ph") : "Estado secundario"
                             color: "#f3f4f6"
+                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                             font.pixelSize: 12
                             onTextChanged: root.discordState = text
                             background: Rectangle { height: 38; radius: 10; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
@@ -1313,8 +1467,9 @@ Rectangle {
                                 spacing: 6
 
                                 Text {
-                                    text: "JUGANDO A UN JUEGO"
+                                    text: root.theme ? root.theme.tr("discord_playing_game") : "JUGANDO A UN JUEGO"
                                     color: "#949ba4"
+                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                     font.pixelSize: 9
                                     font.bold: true
                                     font.letterSpacing: 0.6
@@ -1350,9 +1505,9 @@ Rectangle {
                                     ColumnLayout {
                                         Layout.fillWidth: true
                                         spacing: 1
-                                        Text { text: "Ghostty Launcher"; color: "#f2f3f5"; font.pixelSize: 12; font.bold: true }
-                                        Text { Layout.fillWidth: true; text: root.discordDetails; color: "#dbdee1"; font.pixelSize: 11; elide: Text.ElideRight }
-                                        Text { Layout.fillWidth: true; text: root.discordState; color: "#23a55a"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 10; elide: Text.ElideRight }
+                                        Text { text: "Ghostty Launcher"; color: "#f2f3f5"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.bold: true }
+                                        Text { Layout.fillWidth: true; text: root.discordDetails; color: "#dbdee1"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; elide: Text.ElideRight }
+                                        Text { Layout.fillWidth: true; text: root.discordState; color: "#23a55a"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 10; elide: Text.ElideRight }
                                     }
                                 }
                             }
@@ -1366,34 +1521,34 @@ Rectangle {
                         spacing: 14
 
                         Text {
-                            text: "Hooks de Ejecución y Red"
+                            text: root.theme ? root.theme.tr("hooks_net_title") : "Hooks de Ejecución y Red"
                             color: "#f3f4f6"
                             font.family: root.theme ? root.theme.displayFont : "Sans Serif"
                             font.pixelSize: 16
                             font.bold: true
                         }
 
-                        Text { text: "Comando Pre-Lanzamiento"; color: "#d1d5db"; font.pixelSize: 11 }
+                        Text { text: root.theme ? root.theme.tr("pre_launch_label") : "Comando Pre-Lanzamiento"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
                         TextField {
                             Layout.fillWidth: true
                             text: root.preLaunch
-                            placeholderText: "ej. gamemoderun, mangohud"
+                            placeholderText: root.theme ? root.theme.tr("pre_launch_ph") : "ej. gamemoderun, mangohud"
                             placeholderTextColor: "#6b7280"
                             color: "#f3f4f6"
-                            font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                            font.family: root.theme ? root.theme.monoFont : "Monospace"
                             font.pixelSize: 12
                             onTextChanged: root.preLaunch = text
                             background: Rectangle { height: 36; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
                         }
 
-                        Text { text: "Comando Post-Cierre"; color: "#d1d5db"; font.pixelSize: 11 }
+                        Text { text: root.theme ? root.theme.tr("post_exit_label") : "Comando Post-Cierre"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
                         TextField {
                             Layout.fillWidth: true
                             text: root.postExit
-                            placeholderText: "ej. backup-world.sh"
+                            placeholderText: root.theme ? root.theme.tr("post_exit_ph") : "ej. backup-world.sh"
                             placeholderTextColor: "#6b7280"
                             color: "#f3f4f6"
-                            font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                            font.family: root.theme ? root.theme.monoFont : "Monospace"
                             font.pixelSize: 12
                             onTextChanged: root.postExit = text
                             background: Rectangle { height: 36; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
@@ -1401,9 +1556,9 @@ Rectangle {
 
                         RowLayout {
                             Layout.fillWidth: true
-                            Text { text: "Descargas simultáneas:"; color: "#d1d5db"; font.pixelSize: 12 }
+                            Text { text: root.theme ? root.theme.tr("concurrent_dl") : "Descargas simultáneas:"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12 }
                             Item { Layout.fillWidth: true }
-                            Text { text: root.concurrentDownloads + " hilos"; color: root.theme ? root.theme.accent : "#10b981"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 12; font.bold: true }
+                            Text { text: root.concurrentDownloads + (root.theme ? root.theme.tr("threads_unit") : " hilos"); color: root.theme ? root.theme.accent : "#10b981"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 12; font.bold: true }
                         }
 
                         // Custom Smooth Concurrent Downloads Slider

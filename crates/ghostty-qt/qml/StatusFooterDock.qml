@@ -51,11 +51,12 @@ Rectangle {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.isRunning
-                            ? ((root.theme && root.theme.language === "en") ? "Session running" : "Sesión en ejecución")
+                            ? (root.theme ? root.theme.tr("session_running") : "Sesión en ejecución")
                             : (root.instancesModel && root.instancesModel.selected_id.length > 0
                                 ? (root.instancesModel.selected_name + " · " + root.instancesModel.selected_version)
-                                : ((root.theme && root.theme.language === "en") ? "Ready" : "Listo"))
+                                : (root.theme ? root.theme.tr("status_ready") : "Listo"))
                         color: statusArea.containsMouse ? "#ffffff" : "#d1d5db"
+                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                         font.pixelSize: 11
                         font.bold: root.isRunning
                     }
@@ -139,8 +140,9 @@ Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                     }
                     Text {
-                        text: (root.theme && root.theme.language === "en") ? "Reload session" : "Recargar sesión"
+                        text: root.theme ? root.theme.tr("reload_session") : "Recargar sesión"
                         color: "#e5e7eb"
+                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                         font.pixelSize: 10
                         font.bold: true
                         anchors.verticalCenter: parent.verticalCenter

@@ -31,10 +31,10 @@ Item {
     }
 
     readonly property var navTabs: [
-        { id: "instances", label: (theme && theme.language === "en") ? "Instances" : "Estancias", icon: "gamepad" },
-        { id: "discover",  label: (theme && theme.language === "en") ? "Discover"  : "Explorar",  icon: "compass" },
-        { id: "mods",      label: (theme && theme.language === "en") ? "Content"   : "Contenido", icon: "package" },
-        { id: "settings",  label: (theme && theme.language === "en") ? "Settings"  : "Ajustes",   icon: "settings" }
+        { id: "instances", label: root.theme ? root.theme.tr("nav_instances") : "Estancias", icon: "gamepad" },
+        { id: "discover",  label: root.theme ? root.theme.tr("nav_discover")  : "Explorar",  icon: "compass" },
+        { id: "mods",      label: root.theme ? root.theme.tr("nav_mods")      : "Contenido", icon: "package" },
+        { id: "settings",  label: root.theme ? root.theme.tr("nav_settings")  : "Ajustes",   icon: "settings" }
     ]
 
     function formatElapsed(sec) {
@@ -62,8 +62,9 @@ Item {
             theme: root.theme
             size: "sm"
             showFrame: false
-            mood: (root.controller && root.controller.is_launching) ? "loading" :
-                  ((root.controller && root.controller.playing_instance_id.length > 0) ? "happy" : "idle")
+            mood: (root.controller && root.controller.is_launching) ? "launching" :
+                  ((root.controller && (root.controller.is_searching_discover || root.controller.is_downloading_java || root.controller.is_auditing_mods || root.controller.is_preparing_horizon)) ? "loading" :
+                  ((root.controller && root.controller.playing_instance_id.length > 0) ? "happy" : "idle"))
         }
 
         Column {
@@ -273,9 +274,9 @@ Item {
                                 color: root.theme ? root.theme.accent : "#10b981"
                             }
                             Text {
-                                text: ((root.theme && root.theme.language === "en") ? "In game · " : "En partida · ") + root.formatElapsed(root.sessionSeconds)
+                                text: ((root.theme ? root.theme.tr("in_game_dot") : "En partida · ")) + root.formatElapsed(root.sessionSeconds)
                                 color: root.theme ? root.theme.accent : "#10b981"
-                                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                                font.family: root.theme ? root.theme.monoFont : "Monospace"
                                 font.pixelSize: 10
                             }
                         }
@@ -295,7 +296,7 @@ Item {
                             anchors.centerIn: parent
                             spacing: 4
                             Icon { width: 12; height: 12; name: "terminal"; color: "#e5e7eb"; anchors.verticalCenter: parent.verticalCenter }
-                            Text { text: "Logs"; color: "#e5e7eb"; font.pixelSize: 11; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
+                            Text { text: root.theme ? root.theme.tr("logs_short") : "Logs"; color: "#e5e7eb"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
                         }
                         MouseArea {
                             id: logsArea
@@ -321,8 +322,9 @@ Item {
                             spacing: 4
                             Icon { width: 10; height: 10; name: "square"; filled: true; color: "#fca5a5"; anchors.verticalCenter: parent.verticalCenter }
                             Text {
-                                text: (root.theme && root.theme.language === "en") ? "Stop" : "Detener"
+                                text: root.theme ? root.theme.tr("stop_short") : "Detener"
                                 color: "#fecaca"
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                 font.pixelSize: 11
                                 font.bold: true
                                 anchors.verticalCenter: parent.verticalCenter
@@ -397,34 +399,38 @@ Item {
             anchors.centerIn: parent
             text: root.hoveredTabLabel
             color: "#f3f4f6"
+            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
             font.pixelSize: 11
             font.bold: true
         }
     }
 
-    // Right: + Nueva Estancia + Split Account Capsule
+    // Right: Symmetric + Nueva Estancia (40px, r20) + Split Account Capsule (40px, r20)
     Row {
         anchors.right: parent.right
-        anchors.rightMargin: 44
+        anchors.rightMargin: 24
         anchors.verticalCenter: parent.verticalCenter
         spacing: 10
 
         Rectangle {
-            height: 38
-            width: newInstRow.implicitWidth + 24
-            radius: 19
-            color: newInstArea.containsMouse ? "#1affffff" : "#0dffffff"
+            height: 40
+            width: newInstRow.implicitWidth + 28
+            radius: 20
+            anchors.verticalCenter: parent.verticalCenter
+            color: newInstArea.containsMouse
+                ? (root.theme ? root.theme.rgba(root.theme.bgElevated, 0.96) : "#1b1f28")
+                : (root.theme ? root.theme.rgba(root.theme.bgSurface, 0.92) : "#14171e")
             border.width: 1
             border.color: newInstArea.containsMouse
-                ? (root.theme ? root.theme.rgba(root.theme.accent, 0.45) : "#10b981")
-                : "#1fffffff"
+                ? (root.theme ? root.theme.rgba(root.theme.accent, 0.55) : "#10b981")
+                : "#1affffff"
             scale: newInstArea.pressed ? 0.96 : 1.0
             Behavior on scale { NumberAnimation { duration: 100 } }
 
             Row {
                 id: newInstRow
                 anchors.centerIn: parent
-                spacing: 6
+                spacing: 7
                 Icon {
                     width: 14
                     height: 14
@@ -434,8 +440,9 @@ Item {
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: (root.theme && root.theme.language === "en") ? "New Instance" : "Nueva Estancia"
+                    text: root.theme ? root.theme.tr("new_instance") : "Nueva Estancia"
                     color: "#f3f4f6"
+                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                     font.pixelSize: 12
                     font.bold: true
                 }
@@ -450,22 +457,25 @@ Item {
             }
         }
 
-        // Split Account Capsule
+        // Split Account Capsule (identical 40px height & 20px pill radius)
         Rectangle {
             id: accountCapsule
             height: 40
             width: leftAccBtn.width + 1 + rightAccChevron.width
             radius: 20
-            color: "#0dffffff"
+            anchors.verticalCenter: parent.verticalCenter
+            color: root.theme ? root.theme.rgba(root.theme.bgSurface, 0.92) : "#14171e"
             border.width: 1
-            border.color: "#1fffffff"
+            border.color: root.accountMenuOpen
+                ? (root.theme ? root.theme.rgba(root.theme.accent, 0.55) : "#10b981")
+                : "#1affffff"
 
             Row {
                 anchors.fill: parent
 
                 Item {
                     id: leftAccBtn
-                    width: accInnerRow.implicitWidth + 22
+                    width: accInnerRow.implicitWidth + 24
                     height: parent.height
 
                     Row {
@@ -477,6 +487,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             text: root.controller ? root.controller.active_account_name : "GhostPlayer"
                             color: accMainArea.containsMouse ? "#ffffff" : "#e5e7eb"
+                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                             font.pixelSize: 12
                             font.bold: true
                         }
@@ -541,7 +552,7 @@ Item {
     Rectangle {
         visible: root.accountMenuOpen
         anchors.right: parent.right
-        anchors.rightMargin: 44
+        anchors.rightMargin: 24
         anchors.top: parent.bottom
         anchors.topMargin: -4
         width: 248
@@ -560,8 +571,9 @@ Item {
 
             Text {
                 x: 8
-                text: (root.theme && root.theme.language === "en") ? "QUICK ACCOUNT SWITCH" : "CAMBIO RÁPIDO DE CUENTA"
+                text: root.theme ? root.theme.tr("quick_acc_switch") : "CAMBIO RÁPIDO DE CUENTA"
                 color: "#9ca3af"
+                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                 font.pixelSize: 10
                 font.bold: true
             }
@@ -598,14 +610,19 @@ Item {
                             Text {
                                 text: modelData.username || "Player"
                                 color: "#f3f4f6"
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                 font.pixelSize: 12
                                 font.bold: true
                                 elide: Text.ElideRight
                             }
                             Text {
-                                text: modelData.account_type === "Microsoft" ? "Microsoft Oficial" :
-                                      (modelData.account_type === "ElyBy" ? "Ely.by Auth" : "Perfil Offline")
+                                text: modelData.account_type === "Microsoft"
+                                    ? (root.theme ? root.theme.tr("acc_ms_official") : "Microsoft Oficial")
+                                    : (modelData.account_type === "ElyBy"
+                                        ? (root.theme ? root.theme.tr("acc_elyby_short") : "Ely.by Auth")
+                                        : (root.theme ? root.theme.tr("acc_offline_short") : "Perfil Offline"))
                                 color: "#9ca3af"
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                 font.pixelSize: 10
                             }
                         }
@@ -655,8 +672,9 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                     }
                     Text {
-                        text: (root.theme && root.theme.language === "en") ? "Manage accounts & skins..." : "Gestionar cuentas y skins..."
+                        text: root.theme ? root.theme.tr("manage_acc_skins") : "Gestionar cuentas y skins..."
                         color: root.theme ? root.theme.accent : "#10b981"
+                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                         font.pixelSize: 11
                         font.bold: true
                         anchors.verticalCenter: parent.verticalCenter

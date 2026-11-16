@@ -152,7 +152,7 @@ Rectangle {
                         spacing: 2
                         Text {
                             Layout.fillWidth: true
-                            text: root.instancesModel ? root.instancesModel.selected_name : "Sin estancia seleccionada"
+                            text: root.instancesModel ? root.instancesModel.selected_name : (root.theme ? root.theme.tr("mods_no_instance") : "Sin estancia seleccionada")
                             color: "#f3f4f6"
                             font.family: root.theme ? root.theme.displayFont : "Sans Serif"
                             font.pixelSize: 16
@@ -165,6 +165,7 @@ Rectangle {
                                 ? (root.instancesModel.selected_loader.toUpperCase() + " · Minecraft " + root.instancesModel.selected_version)
                                 : ""
                             color: "#9ca3af"
+                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                             font.pixelSize: 11
                             elide: Text.ElideRight
                         }
@@ -174,20 +175,20 @@ Rectangle {
                         spacing: 16
                         ColumnLayout {
                             spacing: 1
-                            Text { Layout.alignment: Qt.AlignRight; text: "ACTIVOS"; color: "#9ca3af"; font.pixelSize: 9; font.bold: true }
-                            Text { Layout.alignment: Qt.AlignRight; text: "" + root.enabledCount; color: "#10b981"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 14; font.bold: true }
+                            Text { Layout.alignment: Qt.AlignRight; text: root.theme ? root.theme.tr("mods_active_caps") : "ACTIVOS"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 9; font.bold: true }
+                            Text { Layout.alignment: Qt.AlignRight; text: "" + root.enabledCount; color: "#10b981"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 14; font.bold: true }
                         }
                         Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 26; color: "#1affffff" }
                         ColumnLayout {
                             spacing: 1
-                            Text { Layout.alignment: Qt.AlignRight; text: "INACTIVOS"; color: "#9ca3af"; font.pixelSize: 9; font.bold: true }
-                            Text { Layout.alignment: Qt.AlignRight; text: "" + (root.modsList.length - root.enabledCount); color: "#d1d5db"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 14; font.bold: true }
+                            Text { Layout.alignment: Qt.AlignRight; text: root.theme ? root.theme.tr("mods_inactive_caps") : "INACTIVOS"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 9; font.bold: true }
+                            Text { Layout.alignment: Qt.AlignRight; text: "" + (root.modsList.length - root.enabledCount); color: "#d1d5db"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 14; font.bold: true }
                         }
                         Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 26; color: "#1affffff" }
                         ColumnLayout {
                             spacing: 1
-                            Text { Layout.alignment: Qt.AlignRight; text: "PESO TOTAL"; color: "#9ca3af"; font.pixelSize: 9; font.bold: true }
-                            Text { Layout.alignment: Qt.AlignRight; text: root.totalMb.toFixed(1) + " MB"; color: "#f3f4f6"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 14; font.bold: true }
+                            Text { Layout.alignment: Qt.AlignRight; text: root.theme ? root.theme.tr("mods_size_caps") : "PESO TOTAL"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 9; font.bold: true }
+                            Text { Layout.alignment: Qt.AlignRight; text: root.totalMb.toFixed(1) + " MB"; color: "#f3f4f6"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 14; font.bold: true }
                         }
                     }
                 }
@@ -213,9 +214,9 @@ Rectangle {
                             spacing: 4
                             Repeater {
                                 model: [
-                                    { id: "mods", label: "Mods (.jar)" },
-                                    { id: "resourcepacks", label: "Resource Packs" },
-                                    { id: "shaderpacks", label: "Shaders" }
+                                    { id: "mods", key: "mods_tab_mods" },
+                                    { id: "resourcepacks", key: "mods_tab_res" },
+                                    { id: "shaderpacks", key: "mods_tab_shaders" }
                                 ]
                                 delegate: Rectangle {
                                     height: 24
@@ -226,8 +227,9 @@ Rectangle {
                                     Text {
                                         id: kTxt
                                         anchors.centerIn: parent
-                                        text: modelData.label
+                                        text: root.theme ? root.theme.tr(modelData.key) : modelData.id
                                         color: parent.active ? "#ffffff" : "#d1d5db"
+                                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                         font.pixelSize: 11
                                         font.bold: parent.active
                                     }
@@ -259,9 +261,10 @@ Rectangle {
                             Icon { Layout.preferredWidth: 13; Layout.preferredHeight: 13; width: 13; height: 13; name: "search"; color: "#9ca3af" }
                             TextField {
                                 Layout.fillWidth: true
-                                placeholderText: "Filtrar archivos..."
+                                placeholderText: root.theme ? root.theme.tr("mods_filter_placeholder") : "Filtrar archivos..."
                                 placeholderTextColor: "#6b7280"
                                 color: "#f3f4f6"
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                 font.pixelSize: 11
                                 background: Item {}
                                 onTextChanged: root.searchQuery = text
@@ -286,9 +289,9 @@ Rectangle {
                             spacing: 4
                             Repeater {
                                 model: [
-                                    { id: "all", label: "Todos" },
-                                    { id: "enabled", label: "Activos" },
-                                    { id: "disabled", label: "Inactivos" }
+                                    { id: "all", key: "all" },
+                                    { id: "enabled", key: "mods_filter_enabled" },
+                                    { id: "disabled", key: "mods_filter_disabled" }
                                 ]
                                 delegate: Rectangle {
                                     height: 24
@@ -299,8 +302,9 @@ Rectangle {
                                     Text {
                                         id: fTxt
                                         anchors.centerIn: parent
-                                        text: modelData.label
+                                        text: root.theme ? root.theme.tr(modelData.key) : modelData.id
                                         color: parent.active ? "#ffffff" : "#9ca3af"
+                                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                         font.pixelSize: 11
                                         font.bold: parent.active
                                     }
@@ -337,8 +341,11 @@ Rectangle {
                             spacing: 6
                             Icon { width: 13; height: 13; name: "shield"; color: "#f59e0b"; anchors.verticalCenter: parent.verticalCenter }
                             Text {
-                                text: (root.controller && root.controller.is_auditing_mods) ? "Auditando..." : "Auditar Mods"
+                                text: (root.controller && root.controller.is_auditing_mods)
+                                    ? (root.theme ? root.theme.tr("mods_auditing") : "Auditando...")
+                                    : (root.theme ? root.theme.tr("mods_audit_btn") : "Auditar Mods")
                                 color: "#e5e7eb"
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                 font.pixelSize: 11
                                 font.bold: true
                                 anchors.verticalCenter: parent.verticalCenter
@@ -375,8 +382,11 @@ Rectangle {
                             spacing: 6
                             Icon { width: 13; height: 13; name: "refresh"; color: root.theme ? root.theme.accent : "#10b981"; anchors.verticalCenter: parent.verticalCenter }
                             Text {
-                                text: (root.controller && root.controller.is_checking_updates) ? "Revisando..." : "Buscar Actualizaciones"
+                                text: (root.controller && root.controller.is_checking_updates)
+                                    ? (root.theme ? root.theme.tr("mods_checking") : "Revisando...")
+                                    : (root.theme ? root.theme.tr("mods_check_updates") : "Buscar Actualizaciones")
                                 color: "#e5e7eb"
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                 font.pixelSize: 11
                                 font.bold: true
                                 anchors.verticalCenter: parent.verticalCenter
@@ -412,8 +422,9 @@ Rectangle {
                             spacing: 6
                             Icon { width: 13; height: 13; name: "upload"; color: "#e5e7eb"; anchors.verticalCenter: parent.verticalCenter }
                             Text {
-                                text: "Importar"
+                                text: root.theme ? root.theme.tr("import_btn") : "Importar"
                                 color: "#e5e7eb"
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                 font.pixelSize: 11
                                 font.bold: true
                                 anchors.verticalCenter: parent.verticalCenter
@@ -443,8 +454,9 @@ Rectangle {
                             spacing: 6
                             Icon { width: 13; height: 13; name: "plus"; color: "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
                             Text {
-                                text: "Añadir recursos"
+                                text: root.theme ? root.theme.tr("mods_add_resources") : "Añadir recursos"
                                 color: "#ffffff"
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                 font.pixelSize: 11
                                 font.bold: true
                                 anchors.verticalCenter: parent.verticalCenter
@@ -476,8 +488,9 @@ Rectangle {
                             spacing: 6
                             Icon { width: 13; height: 13; name: "folder"; color: "#d1d5db"; anchors.verticalCenter: parent.verticalCenter }
                             Text {
-                                text: "Carpeta"
+                                text: root.theme ? root.theme.tr("mods_folder_btn") : "Carpeta"
                                 color: "#d1d5db"
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                 font.pixelSize: 11
                                 font.bold: true
                                 anchors.verticalCenter: parent.verticalCenter
@@ -516,9 +529,10 @@ Rectangle {
                     Text {
                         Layout.fillWidth: true
                         text: root.auditReport && root.auditReport.issues && root.auditReport.issues.length === 0
-                            ? "Auditoría completada: Sin archivos corruptos, duplicados ni dependencias faltantes."
-                            : ("Auditoría de Mods: " + (root.auditReport && root.auditReport.issues ? root.auditReport.issues.length : 0) + " observación(es)")
+                            ? (root.theme ? root.theme.tr("mods_audit_ok") : "Auditoría completada.")
+                            : (root.theme ? root.theme.trFmt("mods_audit_warn", "" + (root.auditReport && root.auditReport.issues ? root.auditReport.issues.length : 0)) : "")
                         color: "#fef3c7"
+                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                         font.pixelSize: 11
                         font.bold: true
                     }
@@ -549,12 +563,22 @@ Rectangle {
             Layout.fillHeight: true
 
             GhosttyMascot {
-                visible: root.filteredMods.length === 0
+                visible: root.controller && (root.controller.is_auditing_mods || root.controller.is_checking_updates)
+                anchors.centerIn: parent
+                theme: root.theme
+                size: "md"
+                mood: "loading"
+                caption: root.theme ? root.theme.tr("mods_scanning") : "Escaneando archivos locales..."
+                z: 5
+            }
+
+            GhosttyMascot {
+                visible: root.filteredMods.length === 0 && !(root.controller && (root.controller.is_auditing_mods || root.controller.is_checking_updates))
                 anchors.centerIn: parent
                 theme: root.theme
                 size: "md"
                 mood: "idle"
-                caption: "No hay archivos en esta categoría todavía"
+                caption: root.theme ? root.theme.tr("mods_empty") : "No hay archivos en esta categoría todavía"
             }
 
             ListView {
