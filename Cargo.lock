@@ -1154,7 +1154,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "ghostty-launcher"
+name = "ghostty-core"
 version = "0.1.2"
 dependencies = [
  "chrono",
@@ -1168,14 +1168,25 @@ dependencies = [
  "sha1",
  "sha2",
  "tar",
+ "tokio",
+ "uuid",
+ "walkdir",
+ "zip",
+]
+
+[[package]]
+name = "ghostty-launcher"
+version = "0.1.2"
+dependencies = [
+ "ghostty-core",
+ "log",
+ "serde",
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-log",
  "tokio",
- "uuid",
- "walkdir",
  "webkit2gtk",
- "zip",
 ]
 
 [[package]]

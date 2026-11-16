@@ -377,9 +377,10 @@ pub async fn launch_instance(app: AppHandle, instance_id: String) -> Result<Stri
 
     ensure_supported_loader(&target.loader)?;
 
+    let sink = crate::TauriEventSink::shared(&app);
     let loader = target.loader.to_ascii_lowercase();
     if loader == "horizon" {
-        return HorizonManager::launch_instance(app, target).await;
+        return HorizonManager::launch_instance(sink, target).await;
     }
 
     if loader == "forge" || loader == "neoforge" {
@@ -401,7 +402,7 @@ pub async fn launch_instance(app: AppHandle, instance_id: String) -> Result<Stri
         }
     }
 
-    GameEngine::launch_game_real(app, target).await
+    GameEngine::launch_game_real(sink, target).await
 }
 
 #[tauri::command]
@@ -482,7 +483,8 @@ pub async fn import_mrpack(
     path: String,
     custom_name: Option<String>,
 ) -> Result<Instance, String> {
-    ModpackEngine::import_mrpack(&app, Path::new(&path), custom_name, None).await
+    let sink = crate::TauriEventSink::shared(&app);
+    ModpackEngine::import_mrpack(sink.as_ref(), Path::new(&path), custom_name, None).await
 }
 
 #[tauri::command]
@@ -501,7 +503,8 @@ pub async fn finish_modpack_upload(
     temp_path: String,
     custom_name: Option<String>,
 ) -> Result<Instance, String> {
-    ModpackEngine::finish_upload(&app, &temp_path, custom_name).await
+    let sink = crate::TauriEventSink::shared(&app);
+    ModpackEngine::finish_upload(sink.as_ref(), &temp_path, custom_name).await
 }
 
 #[tauri::command]
@@ -511,7 +514,8 @@ pub async fn import_mrpack_bytes(
     file_name: String,
     custom_name: Option<String>,
 ) -> Result<Instance, String> {
-    ModpackEngine::import_mrpack_bytes(&app, &bytes, &file_name, custom_name, None).await
+    let sink = crate::TauriEventSink::shared(&app);
+    ModpackEngine::import_mrpack_bytes(sink.as_ref(), &bytes, &file_name, custom_name, None).await
 }
 
 #[tauri::command]
@@ -521,7 +525,8 @@ pub async fn install_online_modpack(
     name: String,
     icon_url: Option<String>,
 ) -> Result<Instance, String> {
-    ModpackEngine::install_online_modpack(&app, &download_url, Some(name), icon_url).await
+    let sink = crate::TauriEventSink::shared(&app);
+    ModpackEngine::install_online_modpack(sink.as_ref(), &download_url, Some(name), icon_url).await
 }
 
 #[tauri::command]
@@ -586,8 +591,9 @@ pub async fn prepare_horizon_runtime(
     allow_java_install: Option<bool>,
     force_update: Option<bool>,
 ) -> Result<HorizonStatus, String> {
+    let sink = crate::TauriEventSink::shared(&app);
     HorizonManager::prepare_runtime(
-        &app,
+        sink.as_ref(),
         allow_java_install.unwrap_or(false),
         force_update.unwrap_or(false),
     )

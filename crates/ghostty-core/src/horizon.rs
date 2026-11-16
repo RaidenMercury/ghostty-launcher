@@ -9,6 +9,7 @@
 
 use crate::accounts::AccountManager;
 use crate::engine::GameEngine;
+use crate::events::{EventSink, SharedEventSink};
 use crate::instances::InstanceManager;
 use crate::java::JavaDetector;
 use crate::launcher::LauncherManager;
@@ -25,7 +26,6 @@ use std::io::{BufRead, BufReader, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
-use tauri::AppHandle;
 use uuid::Uuid;
 use zip::ZipArchive;
 
@@ -512,7 +512,7 @@ impl HorizonManager {
     }
 
     pub async fn prepare_runtime(
-        app: &AppHandle,
+        app: &dyn EventSink,
         allow_java_install: bool,
         force_update: bool,
     ) -> Result<HorizonStatus, String> {
@@ -738,12 +738,13 @@ impl HorizonManager {
         Ok(Self::fetch_status().await)
     }
 
-    pub async fn launch_instance(app: AppHandle, instance: Instance) -> Result<String, String> {
+    pub async fn launch_instance(app: SharedEventSink, instance: Instance) -> Result<String, String> {
+        let _flight_guard = GameEngine::acquire_launch_flight()?;
         GameEngine::ensure_no_running_game()?;
 
         let mut status = Self::fetch_status().await;
         if status.ready_state != "ready" {
-            status = Self::prepare_runtime(&app, false, false).await?;
+            status = Self::prepare_runtime(app.as_ref(), false, false).await?;
         }
 
         let current_dir = Self::horizon_current_dir()?;
@@ -839,7 +840,7 @@ impl HorizonManager {
                             }
                             Err(err) => {
                                 GameEngine::emit_log(
-                                    &app,
+                                    app.as_ref(),
                                     &format!("[Horizon] No se pudo renovar la sesión Microsoft: {err}"),
                                     "WARN",
                                 );
@@ -847,7 +848,7 @@ impl HorizonManager {
                         }
                     } else {
                         GameEngine::emit_log(
-                            &app,
+                            app.as_ref(),
                             "[Horizon] Aviso: Horizon requiere cuenta Microsoft propietaria para servidores en línea; iniciando sin sesión MSA.",
                             "WARN",
                         );
@@ -868,7 +869,7 @@ impl HorizonManager {
         cmd.stderr(Stdio::piped());
 
         GameEngine::emit_log(
-            &app,
+            app.as_ref(),
             &format!(
                 "[Horizon] Iniciando cliente nativo Rust para '{}' (MC {}, recursos: {})",
                 instance.name,
@@ -1065,7 +1066,7 @@ impl HorizonManager {
     }
 
     async fn ensure_mojang_resources(
-        app: &AppHandle,
+        app: &dyn EventSink,
         root_dir: &Path,
         mc_version: &str,
         expected_client_sha1: &str,
@@ -1151,7 +1152,7 @@ impl HorizonManager {
     }
 
     fn run_horizon_prepare(
-        app: &AppHandle,
+        app: &dyn EventSink,
         current_dir: &Path,
         prepared_dir: &Path,
         mojang: &HorizonMojangPaths,

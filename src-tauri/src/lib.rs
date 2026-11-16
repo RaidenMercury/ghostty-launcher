@@ -1,22 +1,41 @@
-pub mod accounts;
-pub mod capes;
 pub mod commands;
-pub mod diagnostics;
-pub mod discord;
-pub mod engine;
-pub mod export;
-pub mod forge;
-pub mod game;
-pub mod horizon;
-pub mod instances;
-pub mod java;
-pub mod launcher;
-pub mod models;
-pub mod modpack;
-pub mod modrinth;
-pub mod versions;
+pub use ghostty_core::{
+    accounts, capes, diagnostics, discord, engine, events, export, forge, game, horizon,
+    instances, java, launcher, models, modpack, modrinth, versions,
+};
 
 use commands::*;
+use ghostty_core::events::{CoreEvent, EventSink, SharedEventSink};
+use tauri::{AppHandle, Emitter};
+
+/// Adaptador de eventos que puentea `ghostty_core::events::EventSink` hacia `tauri::AppHandle`.
+pub struct TauriEventSink(AppHandle);
+
+impl TauriEventSink {
+    pub fn shared(app: &AppHandle) -> SharedEventSink {
+        std::sync::Arc::new(Self(app.clone()))
+    }
+}
+
+impl EventSink for TauriEventSink {
+    fn emit(&self, event: CoreEvent) {
+        let name = event.name();
+        match event {
+            CoreEvent::LaunchProgress(payload) => {
+                let _ = self.0.emit(name, payload);
+            }
+            CoreEvent::GameLog(payload) => {
+                let _ = self.0.emit(name, payload);
+            }
+            CoreEvent::GameExited => {
+                let _ = self.0.emit(name, ());
+            }
+            CoreEvent::ModpackProgress(payload) => {
+                let _ = self.0.emit(name, payload);
+            }
+        }
+    }
+}
 
 const RENDER_MODE_PREFIX: &str = "v2:";
 static RENDER_MODE_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);

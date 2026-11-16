@@ -1,3 +1,4 @@
+use crate::events::{CoreEvent, EventSink};
 use crate::instances::InstanceManager;
 use crate::launcher::LauncherManager;
 use crate::models::Instance;
@@ -11,7 +12,6 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter};
 use uuid::Uuid;
 use zip::ZipArchive;
 
@@ -43,7 +43,7 @@ pub struct ModpackFile {
     pub file_size: u64,
 }
 
-#[derive(Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ModpackProgress {
     pub current: usize,
     pub total: usize,
@@ -516,7 +516,7 @@ impl ModpackEngine {
     }
 
     pub async fn finish_upload(
-        app: &AppHandle,
+        app: &dyn EventSink,
         temp_path: &str,
         custom_name: Option<String>,
     ) -> Result<Instance, String> {
@@ -560,7 +560,7 @@ impl ModpackEngine {
     }
 
     pub async fn install_online_modpack(
-        app: &AppHandle,
+        app: &dyn EventSink,
         download_url: &str,
         custom_name: Option<String>,
         custom_icon: Option<String>,
@@ -569,14 +569,11 @@ impl ModpackEngine {
         let cache_dir = root.join("caches");
         fs::create_dir_all(&cache_dir).map_err(|e| e.to_string())?;
 
-        let _ = app.emit(
-            "modpack-progress",
-            ModpackProgress {
-                current: 1,
-                total: 100,
-                filename: "Descargando archivo .mrpack...".to_string(),
-            },
-        );
+        app.emit(CoreEvent::ModpackProgress(ModpackProgress {
+            current: 1,
+            total: 100,
+            filename: "Descargando archivo .mrpack...".to_string(),
+        }));
 
         let client = reqwest::Client::builder()
             .user_agent("GhosttyLauncher/0.1.0 (contact@ghostty.dev)")
@@ -603,7 +600,7 @@ impl ModpackEngine {
     }
 
     pub async fn import_mrpack_bytes(
-        app: &AppHandle,
+        app: &dyn EventSink,
         bytes: &[u8],
         file_name: &str,
         custom_name: Option<String>,
@@ -617,7 +614,7 @@ impl ModpackEngine {
     }
 
     pub async fn import_mrpack(
-        app: &AppHandle,
+        app: &dyn EventSink,
         mrpack_path: &Path,
         custom_name: Option<String>,
         custom_icon: Option<String>,
@@ -635,18 +632,15 @@ impl ModpackEngine {
         let loader_lower = scan.loader.to_ascii_lowercase();
 
         if loader_lower == "forge" || loader_lower == "neoforge" {
-            let _ = app.emit(
-                "modpack-progress",
-                ModpackProgress {
-                    current: 1,
-                    total: 100,
-                    filename: format!(
-                        "Instalando {} {}...",
-                        loader_lower.to_uppercase(),
-                        loader_version.as_deref().unwrap_or("latest")
-                    ),
-                },
-            );
+            app.emit(CoreEvent::ModpackProgress(ModpackProgress {
+                current: 1,
+                total: 100,
+                filename: format!(
+                    "Instalando {} {}...",
+                    loader_lower.to_uppercase(),
+                    loader_version.as_deref().unwrap_or("latest")
+                ),
+            }));
 
             let id = crate::forge::ForgeInstaller::install(
                 &scan.mc_version,
@@ -763,14 +757,11 @@ impl ModpackEngine {
                     };
 
                     if should_emit {
-                        let _ = app.emit(
-                            "modpack-progress",
-                            ModpackProgress {
-                                current: current_num,
-                                total,
-                                filename: short_name,
-                            },
-                        );
+                        app.emit(CoreEvent::ModpackProgress(ModpackProgress {
+                            current: current_num,
+                            total,
+                            filename: short_name,
+                        }));
                     }
 
                     if let Some(url) = mod_file.downloads.first().cloned() {

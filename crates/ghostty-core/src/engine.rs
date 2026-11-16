@@ -1,4 +1,5 @@
 use crate::accounts::AccountManager;
+use crate::events::{CoreEvent, EventSink, SharedEventSink};
 use crate::instances::InstanceManager;
 use crate::launcher::LauncherManager;
 use crate::models::Instance;
@@ -11,14 +12,22 @@ use std::fs::{self, File};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
-use tauri::{AppHandle, Emitter};
 use zip::ZipArchive;
 
 pub static RUNNING_GAME: LazyLock<Arc<Mutex<Option<Child>>>> =
     LazyLock::new(|| Arc::new(Mutex::new(None)));
+static LAUNCH_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
 
-#[derive(Clone, Serialize)]
+pub(crate) struct LaunchFlightGuard;
+impl Drop for LaunchFlightGuard {
+    fn drop(&mut self) {
+        LAUNCH_IN_FLIGHT.store(false, Ordering::Release);
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LaunchProgressEvent {
     pub stage: String,
     pub current: usize,
@@ -26,7 +35,7 @@ pub struct LaunchProgressEvent {
     pub detail: String,
 }
 
-#[derive(Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GameLogEvent {
     pub line: String,
     pub level: String,
@@ -47,26 +56,26 @@ struct AssetObject {
 pub struct GameEngine;
 
 impl GameEngine {
-    pub(crate) fn emit_progress(app: &AppHandle, stage: &str, current: usize, total: usize, detail: &str) {
-        let _ = app.emit(
-            "launch-progress",
-            LaunchProgressEvent {
-                stage: stage.to_string(),
-                current,
-                total,
-                detail: detail.to_string(),
-            },
-        );
+    pub fn emit_progress(
+        sink: &dyn EventSink,
+        stage: &str,
+        current: usize,
+        total: usize,
+        detail: &str,
+    ) {
+        sink.emit(CoreEvent::LaunchProgress(LaunchProgressEvent {
+            stage: stage.to_string(),
+            current,
+            total,
+            detail: detail.to_string(),
+        }));
     }
 
-    pub(crate) fn emit_log(app: &AppHandle, line: &str, level: &str) {
-        let _ = app.emit(
-            "game-log",
-            GameLogEvent {
-                line: line.to_string(),
-                level: level.to_string(),
-            },
-        );
+    pub fn emit_log(sink: &dyn EventSink, line: &str, level: &str) {
+        sink.emit(CoreEvent::GameLog(GameLogEvent {
+            line: line.to_string(),
+            level: level.to_string(),
+        }));
     }
 
     pub(crate) fn verify_sha1(path: &Path, expected_sha1: &str) -> bool {
@@ -189,8 +198,8 @@ impl GameEngine {
         }
     }
 
-    pub(crate) async fn download_libraries(
-        app: &AppHandle,
+    pub async fn download_libraries(
+        sink: &dyn EventSink,
         client: &reqwest::Client,
         all_libraries: &[Value],
         libraries_dir: &Path,
@@ -209,7 +218,7 @@ impl GameEngine {
                 .and_then(|n| n.as_str())
                 .unwrap_or("unknown");
             Self::emit_progress(
-                app,
+                sink,
                 "Descargando librerías",
                 idx + 1,
                 total_libs,
@@ -228,7 +237,7 @@ impl GameEngine {
                         Self::download_if_needed(client, url, &dest, sha1).await?;
                     } else if !dest.exists() {
                         Self::emit_log(
-                            app,
+                            sink,
                             &format!(
                                 "[GhosttyEngine] Falta la librería local {}; reinstala el loader.",
                                 dest.display()
@@ -286,8 +295,8 @@ impl GameEngine {
         Ok(classpath_entries)
     }
 
-    pub(crate) async fn download_vanilla_assets(
-        app: &AppHandle,
+    pub async fn download_vanilla_assets(
+        sink: &dyn EventSink,
         client: &reqwest::Client,
         vanilla_json: &Value,
         assets_dir: &Path,
@@ -323,7 +332,7 @@ impl GameEngine {
 
                         if !missing.is_empty() {
                             Self::emit_log(
-                                app,
+                                sink,
                                 &format!(
                                     "[GhosttyEngine] Descargando {} assets faltantes en paralelo...",
                                     missing.len()
@@ -336,7 +345,7 @@ impl GameEngine {
                                 let current_done =
                                     std::cmp::min((chunk_idx + 1) * chunk_size, total_missing);
                                 Self::emit_progress(
-                                    app,
+                                    sink,
                                     "Descargando Assets de recursos",
                                     current_done,
                                     total_missing,
@@ -369,7 +378,8 @@ impl GameEngine {
         Ok(asset_index_id)
     }
 
-    pub async fn launch_game_real(app: AppHandle, instance: Instance) -> Result<String, String> {
+    pub async fn launch_game_real(sink: SharedEventSink, instance: Instance) -> Result<String, String> {
+        let _flight_guard = Self::acquire_launch_flight()?;
         Self::ensure_no_running_game()?;
 
         let root_dir = LauncherManager::get_root_dir()?;
@@ -394,7 +404,7 @@ impl GameEngine {
             .map_err(|e| e.to_string())?;
 
         Self::emit_log(
-            &app,
+            sink.as_ref(),
             &format!(
                 "[GhosttyEngine] Preparando lanzamiento de '{}' (MC {} - {})",
                 instance.name, instance.mc_version, instance.loader
@@ -403,7 +413,7 @@ impl GameEngine {
         );
 
         Self::emit_progress(
-            &app,
+            sink.as_ref(),
             "Resolviendo versión de Mojang",
             1,
             5,
@@ -455,7 +465,7 @@ impl GameEngine {
             let sha1 = dl_client.get("sha1").and_then(|s| s.as_str());
             if !url.is_empty() {
                 Self::emit_progress(
-                    &app,
+                    sink.as_ref(),
                     "Verificando cliente base (.jar)",
                     1,
                     1,
@@ -482,7 +492,7 @@ impl GameEngine {
 
         if instance.loader.eq_ignore_ascii_case("fabric") {
             Self::emit_log(
-                &app,
+                sink.as_ref(),
                 "[GhosttyEngine] Resolviendo perfil de Fabric Loader...",
                 "INFO",
             );
@@ -550,7 +560,7 @@ impl GameEngine {
             }
         } else if instance.loader.eq_ignore_ascii_case("quilt") {
             Self::emit_log(
-                &app,
+                sink.as_ref(),
                 "[GhosttyEngine] Resolviendo perfil de Quilt Loader...",
                 "INFO",
             );
@@ -619,7 +629,7 @@ impl GameEngine {
         }
 
         let mut classpath_entries = Self::download_libraries(
-            &app,
+            sink.as_ref(),
             &client,
             &all_libraries,
             &libraries_dir,
@@ -629,7 +639,7 @@ impl GameEngine {
         classpath_entries.push(client_jar_path.clone());
 
         let asset_index_id = Self::download_vanilla_assets(
-            &app,
+            sink.as_ref(),
             &client,
             &vanilla_json,
             &assets_dir,
@@ -640,7 +650,7 @@ impl GameEngine {
         if let Some(ref pre_hook) = instance.pre_launch_hook {
             if !pre_hook.trim().is_empty() {
                 Self::emit_log(
-                    &app,
+                    sink.as_ref(),
                     &format!("[GhosttyEngine] Ejecutando Pre-Launch Hook: {}", pre_hook),
                     "INFO",
                 );
@@ -685,7 +695,7 @@ impl GameEngine {
                 Some(bin) => bin,
                 None => {
                     Self::emit_log(
-                        &app,
+                        sink.as_ref(),
                         &format!(
                             "[GhosttyEngine] Java {}+ no encontrado en el sistema. Descargando automáticamente OpenJDK {} de Adoptium...",
                             needed_java, needed_java
@@ -695,7 +705,7 @@ impl GameEngine {
                     match crate::java::adoptium::install(needed_java).await {
                         Ok(installed) => {
                             Self::emit_log(
-                                &app,
+                                sink.as_ref(),
                                 &format!("[GhosttyEngine] OpenJDK {} instalado exitosamente en {}.", needed_java, installed.path),
                                 "INFO",
                             );
@@ -703,7 +713,7 @@ impl GameEngine {
                         }
                         Err(e) => {
                             Self::emit_log(
-                                &app,
+                                sink.as_ref(),
                                 &format!("[GhosttyEngine] Error descargando Java {}: {}", needed_java, e),
                                 "WARN",
                             );
@@ -721,7 +731,7 @@ impl GameEngine {
             .unwrap_or(needed_java);
 
         Self::emit_log(
-            &app,
+            sink.as_ref(),
             &format!(
                 "[GhosttyEngine] Java: {} (Mayor: {}, MC {} requiere {}+)",
                 java_bin, actual_major, instance.mc_version, needed_java
@@ -906,7 +916,7 @@ impl GameEngine {
         }
 
         Self::emit_log(
-            &app,
+            sink.as_ref(),
             &format!(
                 "[GhosttyEngine] classpath: {} entradas; jar cliente {} ({})",
                 classpath_entries.len(),
@@ -917,14 +927,14 @@ impl GameEngine {
         );
 
         Self::emit_progress(
-            &app,
+            sink.as_ref(),
             "Iniciando Máquina Virtual Java",
             5,
             5,
             &format!("{} ({}MB RAM)", java_bin, max_ram),
         );
         Self::emit_log(
-            &app,
+            sink.as_ref(),
             &format!(
                 "[GhosttyEngine] Ejecutando: {} -Xms{}M -Xmx{}M ... {}",
                 java_bin, min_ram, max_ram, main_class
@@ -963,21 +973,33 @@ impl GameEngine {
             )
         })?;
 
-        Self::attach_and_track_child(app, &instance, instance_dir, child)
+        Self::attach_and_track_child(sink, &instance, instance_dir, child)
     }
 
-    pub(crate) fn ensure_no_running_game() -> Result<(), String> {
+    pub(crate) fn acquire_launch_flight() -> Result<LaunchFlightGuard, String> {
+        if LAUNCH_IN_FLIGHT
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .is_err()
+        {
+            return Err("Ya hay un lanzamiento en preparación.".to_string());
+        }
+        Ok(LaunchFlightGuard)
+    }
+
+    pub fn ensure_no_running_game() -> Result<(), String> {
         let mut guard = RUNNING_GAME.lock().map_err(|e| e.to_string())?;
         if let Some(ref mut child) = *guard {
             if let Ok(None) = child.try_wait() {
                 return Err("Ya hay una instancia de Minecraft en ejecución.".to_string());
             }
+            // Limpia entrada previa ya finalizada para no retener Child zombie
+            *guard = None;
         }
         Ok(())
     }
 
-    pub(crate) fn attach_and_track_child(
-        app: AppHandle,
+    pub fn attach_and_track_child(
+        sink: SharedEventSink,
         instance: &Instance,
         instance_dir: PathBuf,
         mut child: Child,
@@ -989,7 +1011,7 @@ impl GameEngine {
             &instance.loader,
         );
         Self::emit_log(
-            &app,
+            sink.as_ref(),
             &format!(
                 "[GhosttyEngine] Proceso iniciado ({}) con PID: {}",
                 instance.loader, pid
@@ -997,8 +1019,8 @@ impl GameEngine {
             "INFO",
         );
 
-        if let Some(stdout) = child.stdout.take() {
-            let app_clone = app.clone();
+        let stdout_handle = child.stdout.take().map(|stdout| {
+            let sink_clone = sink.clone();
             std::thread::spawn(move || {
                 let reader = BufReader::new(stdout);
                 for line in reader.lines().flatten() {
@@ -1009,45 +1031,65 @@ impl GameEngine {
                     } else {
                         "INFO"
                     };
-                    Self::emit_log(&app_clone, &line, level);
+                    Self::emit_log(sink_clone.as_ref(), &line, level);
                 }
-            });
-        }
+            })
+        });
 
-        let post_exit = instance.post_exit_command.clone();
-        let inst_dir_for_exit = instance_dir;
-        if let Some(stderr) = child.stderr.take() {
-            let app_clone = app.clone();
+        let stderr_handle = child.stderr.take().map(|stderr| {
+            let sink_clone = sink.clone();
             std::thread::spawn(move || {
                 let reader = BufReader::new(stderr);
                 for line in reader.lines().flatten() {
-                    Self::emit_log(&app_clone, &line, "ERROR");
+                    Self::emit_log(sink_clone.as_ref(), &line, "ERROR");
                 }
-                crate::discord::DiscordRpcManager::restore_idle();
-                let _ = app_clone.emit("game-exited", ());
-                if let Some(ref exit_cmd) = post_exit {
-                    if !exit_cmd.trim().is_empty() {
-                        #[cfg(target_os = "windows")]
-                        let _ = Command::new("cmd")
-                            .args(["/C", exit_cmd])
-                            .current_dir(&inst_dir_for_exit)
-                            .status();
-                        #[cfg(not(target_os = "windows"))]
-                        let _ = Command::new("sh")
-                            .args(["-c", exit_cmd])
-                            .current_dir(&inst_dir_for_exit)
-                            .status();
-                    }
-                }
-            });
-        } else {
-            // Si algún runtime redirige stderr o falla el pipe, aún debemos emitir game-exited al terminar
-        }
+            })
+        });
 
         {
             let mut guard = RUNNING_GAME.lock().map_err(|e| e.to_string())?;
             *guard = Some(child);
         }
+
+        // Espera a ambos lectores de stdout/stderr antes de cosechar el hijo y emitir GameExited (evita logs tardíos y zombies).
+        let post_exit = instance.post_exit_command.clone();
+        let inst_dir_for_exit = instance_dir;
+        let sink_exit = sink;
+        std::thread::spawn(move || {
+            if let Some(h) = stdout_handle {
+                let _ = h.join();
+            }
+            if let Some(h) = stderr_handle {
+                let _ = h.join();
+            }
+            if let Ok(mut guard) = RUNNING_GAME.lock() {
+                if let Some(mut tracked) = guard.take() {
+                    if tracked.id() == pid {
+                        // Suelta el mutex antes de esperar si el proceso aún estuviera cerrándose tras cerrar pipes
+                        drop(guard);
+                        let _ = tracked.wait();
+                    } else {
+                        *guard = Some(tracked);
+                    }
+                }
+            }
+            crate::discord::DiscordRpcManager::restore_idle();
+            sink_exit.emit(CoreEvent::GameExited);
+            if let Some(ref exit_cmd) = post_exit {
+                if !exit_cmd.trim().is_empty() {
+                    #[cfg(target_os = "windows")]
+                    let _ = Command::new("cmd")
+                        .args(["/C", exit_cmd])
+                        .current_dir(&inst_dir_for_exit)
+                        .status();
+                    #[cfg(not(target_os = "windows"))]
+                    let _ = Command::new("sh")
+                        .args(["-c", exit_cmd])
+                        .current_dir(&inst_dir_for_exit)
+                        .status();
+                }
+            }
+        });
 
         let mut instances = LauncherManager::load_instances()?;
         if let Some(inst) = instances.iter_mut().find(|i| i.id == instance.id) {
@@ -1147,5 +1189,13 @@ mod tests {
         patch_forge_ignore_list(&mut args, &client_path, "1.20.1");
         assert_eq!(args.len(), 3);
         assert!(!args.iter().any(|a| a.starts_with("-DignoreList=")));
+    }
+
+    #[test]
+    fn test_acquire_launch_flight_prevents_concurrent_launches() {
+        let guard = GameEngine::acquire_launch_flight().expect("primer acquire debe funcionar");
+        assert!(GameEngine::acquire_launch_flight().is_err());
+        drop(guard);
+        assert!(GameEngine::acquire_launch_flight().is_ok());
     }
 }
