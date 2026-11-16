@@ -78,6 +78,8 @@ fn main() {
         QResourceFile::new("../../public/ghostty-256.png").alias("assets/ghostty-256.png"),
         QResourceFile::new("../../public/minecraft-icon.png")
             .alias("assets/minecraft-icon.png"),
+        QResourceFile::new("assets/steve.png")
+            .alias("assets/steve.png"),
         QResourceFile::new("../../src/assets/fonts/Minecraft.otf")
             .alias("fonts/Minecraft.otf"),
         QResourceFile::new("../../src/assets/fonts/Minecraft-Bold.otf")
@@ -101,6 +103,7 @@ fn main() {
             .version(1, 0)
             .qml_files([
                 "qml/Theme.qml",
+                "qml/SoftGlow.qml",
                 "qml/Icon.qml",
                 "qml/GhosttyMascot.qml",
                 "qml/InstanceIcon.qml",

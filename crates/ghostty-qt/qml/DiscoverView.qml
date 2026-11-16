@@ -578,7 +578,18 @@ Rectangle {
                             height: 32
                             width: instBtnRow.implicitWidth + 22
                             radius: 8
-                            color: root.theme ? root.theme.accent : "#10b981"
+                            color: instBtnArea.containsMouse ? (root.theme ? root.theme.accentHover : "#34d399") : (root.theme ? root.theme.accent : "#10b981")
+
+                            SoftGlow {
+                                anchors.fill: parent
+                                z: -1
+                                radius: 8
+                                spread: 1
+                                blurMax: 20
+                                blurAmount: 0.85
+                                glowColor: root.theme ? root.theme.accent : "#10b981"
+                                glowOpacity: instBtnArea.containsMouse ? 0.56 : 0.28
+                            }
 
                             Row {
                                 id: instBtnRow
@@ -598,7 +609,9 @@ Rectangle {
                             }
 
                             MouseArea {
+                                id: instBtnArea
                                 anchors.fill: parent
+                                hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
                                     if (!root.controller) return
@@ -642,12 +655,15 @@ Rectangle {
 
         Rectangle {
             anchors.centerIn: parent
-            width: 580
-            height: 440
+            width: Math.min(parent.width - 36, 580)
+            height: Math.min(parent.height - 36, 440)
             radius: 18
             color: root.theme ? root.theme.bgSurface : "#14171e"
             border.width: 1
             border.color: root.theme ? root.theme.borderStrong : "#29ffffff"
+
+            // Consume clicks inside the version modal card so empty space clicks never close it
+            MouseArea { anchors.fill: parent }
 
             ColumnLayout {
                 anchors.fill: parent

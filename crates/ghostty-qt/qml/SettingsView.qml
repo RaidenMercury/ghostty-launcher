@@ -204,14 +204,13 @@ Rectangle {
                     height: 36
                     width: saveRow.implicitWidth + 26
 
-                    Rectangle {
-                        property real bPad: saveAllArea.containsMouse ? 5 : 3
-                        Behavior on bPad { NumberAnimation { duration: 130 } }
-                        x: -bPad; y: -bPad
-                        width: parent.width + bPad * 2
-                        height: parent.height + bPad * 2
-                        radius: 10 + bPad
-                        color: root.theme ? root.theme.rgba(root.theme.accent, saveAllArea.containsMouse ? 0.34 : 0.18) : "#3010b981"
+                    SoftGlow {
+                        anchors.fill: parent
+                        radius: 10
+                        blurMax: 22
+                        blurAmount: 0.85
+                        glowColor: root.theme ? root.theme.accent : "#10b981"
+                        glowOpacity: saveAllArea.containsMouse ? 0.55 : 0.30
                     }
 
                     Rectangle {

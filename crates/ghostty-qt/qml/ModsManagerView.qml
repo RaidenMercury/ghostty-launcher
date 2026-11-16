@@ -446,7 +446,18 @@ Rectangle {
                         height: 32
                         width: addCatRow.implicitWidth + 20
                         radius: 8
-                        color: root.theme ? root.theme.accent : "#10b981"
+                        color: addCatArea.containsMouse ? (root.theme ? root.theme.accentHover : "#34d399") : (root.theme ? root.theme.accent : "#10b981")
+
+                        SoftGlow {
+                            anchors.fill: parent
+                            z: -1
+                            radius: 8
+                            spread: 1
+                            blurMax: 20
+                            blurAmount: 0.85
+                            glowColor: root.theme ? root.theme.accent : "#10b981"
+                            glowOpacity: addCatArea.containsMouse ? 0.56 : 0.28
+                        }
 
                         Row {
                             id: addCatRow
@@ -464,7 +475,9 @@ Rectangle {
                         }
 
                         MouseArea {
+                            id: addCatArea
                             anchors.fill: parent
+                            hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: root.openDiscoverTab()
                         }

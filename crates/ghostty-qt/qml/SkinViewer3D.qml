@@ -13,6 +13,8 @@ Item {
     width: 190
     height: 210
 
+    readonly property string steveSkinUrl: "qrc:/qt/qml/com/ghostty/launcher/assets/steve.png"
+
     readonly property string effectiveSkinUrl: {
         var raw = (skinUrl || "").trim()
         if (raw.indexOf("data:image/") === 0 || raw.indexOf("http://") === 0 || raw.indexOf("https://") === 0) {
@@ -26,6 +28,12 @@ Item {
         if (raw.indexOf("http://") === 0) return "https://" + raw.substring(7)
         if (raw.indexOf("https://") === 0 || raw.indexOf("data:image/") === 0) return raw
         return ""
+    }
+
+    Component.onCompleted: {
+        viewerCanvas.loadImage(steveSkinUrl)
+        if (effectiveSkinUrl.length > 0) viewerCanvas.loadImage(effectiveSkinUrl)
+        if (effectiveCapeUrl.length > 0) viewerCanvas.loadImage(effectiveCapeUrl)
     }
 
     onEffectiveSkinUrlChanged: {
@@ -120,10 +128,22 @@ Item {
             var cy = height * 0.52
             var scale = Math.min(width, height) / 36.0
 
-            var hasSkin = root.effectiveSkinUrl.length > 0 && isImageLoaded(root.effectiveSkinUrl)
+            var hasRemoteSkin = root.effectiveSkinUrl.length > 0 && isImageLoaded(root.effectiveSkinUrl)
+            var hasDefaultSteve = isImageLoaded(root.steveSkinUrl)
+            var hasSkin = hasRemoteSkin || hasDefaultSteve
             var hasCape = root.effectiveCapeUrl.length > 0 && isImageLoaded(root.effectiveCapeUrl)
-            var skinImg = hasSkin ? root.effectiveSkinUrl : ""
+            var skinImg = hasRemoteSkin ? root.effectiveSkinUrl : (hasDefaultSteve ? root.steveSkinUrl : "")
             var capeImg = hasCape ? root.effectiveCapeUrl : ""
+
+            // Soft ambient floor shadow beneath feet for true 3D grounding
+            ctx.save()
+            var footGrad = ctx.createRadialGradient(cx, cy + 16.5 * scale, 1, cx, cy + 16.5 * scale, 11.5 * scale)
+            footGrad.addColorStop(0.0, "rgba(0, 0, 0, 0.42)")
+            footGrad.addColorStop(0.6, "rgba(0, 0, 0, 0.14)")
+            footGrad.addColorStop(1.0, "rgba(0, 0, 0, 0.0)")
+            ctx.fillStyle = footGrad
+            ctx.fillRect(cx - 12 * scale, cy + 12 * scale, 24 * scale, 9 * scale)
+            ctx.restore()
 
             var swing = Math.sin(root.walkPhase) * 0.22
             var armW = root.slim ? 3.0 : 4.0
@@ -133,10 +153,10 @@ Item {
             // Head (-4..4, -16..-8, -4..4)
             addBoxFaces(faces, 8, 8, 8, 0, -16, 0, 0, {
                 front: [8,8,8,8], back: [24,8,8,8], left: [0,8,8,8], right: [16,8,8,8], top: [8,0,8,8], bottom: [16,0,8,8]
-            }, skinImg, { front: "#d6a582", back: "#43312a", side: "#b88767", top: "#3b2a23", bottom: "#9c6f52" }, false)
+            }, skinImg, { front: "#c89875", back: "#3b2517", side: "#b88767", top: "#3b2517", bottom: "#9c6f52" }, false)
 
-            // Hat overlay
-            if (hasSkin) {
+            // Hat overlay (only when remote/custom skin is loaded)
+            if (hasRemoteSkin) {
                 addBoxFaces(faces, 8.6, 8.6, 8.6, 0, -16.3, 0, 0, {
                     front: [40,8,8,8], back: [56,8,8,8], left: [32,8,8,8], right: [48,8,8,8], top: [40,0,8,8], bottom: [48,0,8,8]
                 }, skinImg, { front: "transparent", back: "transparent", side: "transparent", top: "transparent", bottom: "transparent" }, true)
@@ -145,27 +165,27 @@ Item {
             // Body (-4..4, -8..4, -2..2)
             addBoxFaces(faces, 8, 12, 4, 0, -8, 0, 0, {
                 front: [20,20,8,12], back: [32,20,8,12], left: [16,20,4,12], right: [28,20,4,12], top: [20,16,8,4], bottom: [28,16,8,4]
-            }, skinImg, { front: "#27272a", back: "#1f1f23", side: "#18181b", top: "#27272a", bottom: "#18181b" }, false)
+            }, skinImg, { front: "#00a4b4", back: "#0092a2", side: "#008898", top: "#00a4b4", bottom: "#3d459e" }, false)
 
             // Right Arm
             addBoxFaces(faces, armW, 12, 4, -armX, -8, 0, swing, {
                 front: [44,20,armW,12], back: [44+armW+4,20,armW,12], left: [40,20,4,12], right: [44+armW,20,4,12], top: [44,16,armW,4], bottom: [44+armW,16,armW,4]
-            }, skinImg, { front: "#27272a", back: "#1f1f23", side: "#18181b", top: "#27272a", bottom: "#d6a582" }, false)
+            }, skinImg, { front: "#c89875", back: "#b88767", side: "#b88767", top: "#00a4b4", bottom: "#c89875" }, false)
 
             // Left Arm
             addBoxFaces(faces, armW, 12, 4, armX, -8, 0, -swing, {
                 front: [36,52,armW,12], back: [36+armW+4,52,armW,12], left: [32,52,4,12], right: [36+armW,52,4,12], top: [36,48,armW,4], bottom: [36+armW,48,armW,4]
-            }, skinImg, { front: "#27272a", back: "#1f1f23", side: "#18181b", top: "#27272a", bottom: "#d6a582" }, false)
+            }, skinImg, { front: "#c89875", back: "#b88767", side: "#b88767", top: "#00a4b4", bottom: "#c89875" }, false)
 
             // Right Leg
             addBoxFaces(faces, 4, 12, 4, -2, 4, 0, -swing * 0.85, {
                 front: [4,20,4,12], back: [12,20,4,12], left: [0,20,4,12], right: [8,20,4,12], top: [4,16,4,4], bottom: [8,16,4,4]
-            }, skinImg, { front: "#18181b", back: "#141417", side: "#121215", top: "#18181b", bottom: "#09090b" }, false)
+            }, skinImg, { front: "#3d459e", back: "#333a8a", side: "#333a8a", top: "#3d459e", bottom: "#444448" }, false)
 
             // Left Leg
             addBoxFaces(faces, 4, 12, 4, 2, 4, 0, swing * 0.85, {
                 front: [20,52,4,12], back: [28,52,4,12], left: [16,52,4,12], right: [24,52,4,12], top: [20,48,4,4], bottom: [24,48,4,4]
-            }, skinImg, { front: "#18181b", back: "#141417", side: "#121215", top: "#18181b", bottom: "#09090b" }, false)
+            }, skinImg, { front: "#3d459e", back: "#333a8a", side: "#333a8a", top: "#3d459e", bottom: "#444448" }, false)
 
             // Cape (if present)
             if (hasCape) {

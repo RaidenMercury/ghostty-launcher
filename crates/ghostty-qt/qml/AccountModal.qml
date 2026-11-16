@@ -10,7 +10,6 @@ Item {
     property bool isOpen: false
 
     anchors.fill: parent
-    visible: isOpen
     z: 110
 
     property string authTab: "microsoft" // "microsoft" | "elyby" | "offline"
@@ -76,6 +75,10 @@ Item {
         }
     }
 
+    visible: opacity > 0.01
+    opacity: isOpen ? 1.0 : 0.0
+    Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.16, 1.0, 0.3, 1.0] } }
+
     Rectangle {
         anchors.fill: parent
         color: "#b806080c"
@@ -85,15 +88,44 @@ Item {
         }
     }
 
-    Rectangle {
+    Item {
+        id: accModalFrame
         anchors.centerIn: parent
-        width: Math.min(parent.width - 48, 860)
-        height: Math.min(parent.height - 48, 600)
-        radius: 20
-        color: root.theme ? root.theme.bgSurface : "#14171e"
-        border.width: 1
-        border.color: root.theme ? root.theme.borderStrong : "#29ffffff"
-        clip: true
+        width: Math.min(parent.width - 36, 860)
+        height: Math.min(parent.height - 36, 600)
+        scale: root.isOpen ? 1.0 : 0.965
+        Behavior on scale { NumberAnimation { duration: 190; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.16, 1.0, 0.3, 1.0] } }
+
+        SoftGlow {
+            anchors.fill: parent
+            shadowOnly: true
+            radius: 20
+            shadowBlur: 0.9
+            shadowColor: "#e6000000"
+            shadowOffsetY: 14
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: 20
+            color: root.theme ? root.theme.bgSurface : "#14171e"
+            border.width: 1
+            border.color: root.theme ? root.theme.borderStrong : "#29ffffff"
+            clip: true
+
+            // Swallow clicks inside the modal body so misclicks on empty space NEVER close it
+            MouseArea { anchors.fill: parent }
+
+            Rectangle {
+                anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
+                anchors.leftMargin: 32; anchors.rightMargin: 32; height: 1
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: "transparent" }
+                    GradientStop { position: 0.5; color: "#3dffffff" }
+                    GradientStop { position: 1.0; color: "transparent" }
+                }
+            }
 
         ColumnLayout {
             anchors.fill: parent
@@ -445,25 +477,31 @@ Item {
                                 }
                             }
 
-                            // Official 4-square Microsoft Login Button
+                            // Official 4-square Microsoft Login Button (bounded width + wrapping/elide so long waiting text NEVER overflows!)
                             Rectangle {
                                 visible: root.deviceCode === null
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 40
-                                height: 40
+                                Layout.preferredHeight: Math.max(40, msaBtnRow.implicitHeight + 16)
+                                height: Math.max(40, msaBtnRow.implicitHeight + 16)
                                 radius: 10
+                                clip: true
                                 color: msaArea.containsMouse ? "#1fffffff" : "#12ffffff"
                                 border.width: 1
                                 border.color: "#29ffffff"
 
-                                Row {
-                                    anchors.centerIn: parent
+                                RowLayout {
+                                    id: msaBtnRow
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.leftMargin: 14
+                                    anchors.rightMargin: 14
                                     spacing: 10
 
                                     Grid {
                                         columns: 2
                                         spacing: 1.5
-                                        anchors.verticalCenter: parent.verticalCenter
+                                        Layout.alignment: Qt.AlignVCenter
                                         Rectangle { width: 7; height: 7; color: "#f25022" }
                                         Rectangle { width: 7; height: 7; color: "#7fba00" }
                                         Rectangle { width: 7; height: 7; color: "#00a4ef" }
@@ -471,7 +509,10 @@ Item {
                                     }
 
                                     Text {
-                                        anchors.verticalCenter: parent.verticalCenter
+                                        Layout.fillWidth: true
+                                        Layout.minimumWidth: 0
+                                        Layout.alignment: Qt.AlignVCenter
+                                        horizontalAlignment: Text.AlignHCenter
                                         text: (root.controller && root.controller.is_busy_account)
                                             ? (root.theme ? root.theme.tr("acc_msa_waiting") : "Solicitando código...")
                                             : (root.theme ? root.theme.tr("acc_msa_btn") : "Iniciar Sesión con Microsoft")
@@ -479,6 +520,9 @@ Item {
                                         font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                         font.pixelSize: 12
                                         font.bold: true
+                                        wrapMode: Text.WordWrap
+                                        maximumLineCount: 2
+                                        elide: Text.ElideRight
                                     }
                                 }
 
@@ -727,13 +771,16 @@ Item {
                                 }
                             }
 
-                            // Center radial bloom halo behind 3D avatar
-                            Rectangle {
+                            // Soft Gaussian bloom halo behind 3D avatar (no flat circle!)
+                            SoftGlow {
                                 anchors.centerIn: parent
-                                width: 136
-                                height: 136
-                                radius: 68
-                                color: root.theme ? root.theme.rgba(root.theme.accent, 0.14) : "#2010b981"
+                                width: 96
+                                height: 112
+                                radius: 48
+                                blurMax: 42
+                                blurAmount: 0.95
+                                glowColor: root.theme ? root.theme.accent : "#10b981"
+                                glowOpacity: 0.30
                             }
 
                             // Top specular glass highlight
@@ -1075,6 +1122,7 @@ Item {
                     }
                 }
             }
+        }
         }
     }
 }

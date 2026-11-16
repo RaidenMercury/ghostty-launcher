@@ -16,8 +16,10 @@ Item {
     property var onAcceptedCallback: null
 
     anchors.fill: parent
-    visible: isOpen
+    visible: opacity > 0.01
+    opacity: isOpen ? 1.0 : 0.0
     z: 130
+    Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.16, 1.0, 0.3, 1.0] } }
 
     function openPrompt(titleText, msgText, placeholder, initialVal, confirmBtn, danger, callback) {
         title = titleText
@@ -51,14 +53,31 @@ Item {
         }
     }
 
-    Rectangle {
+    Item {
         anchors.centerIn: parent
         width: 420
         height: contentCol.implicitHeight + 40
-        radius: 18
-        color: root.theme ? root.theme.bgSurface : "#14171e"
-        border.width: 1
-        border.color: root.isDanger ? "#59ef4444" : (root.theme ? root.theme.borderStrong : "#29ffffff")
+        scale: root.isOpen ? 1.0 : 0.965
+        Behavior on scale { NumberAnimation { duration: 170; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.16, 1.0, 0.3, 1.0] } }
+
+        SoftGlow {
+            anchors.fill: parent
+            shadowOnly: true
+            radius: 18
+            shadowBlur: 0.9
+            shadowColor: "#e6000000"
+            shadowOffsetY: 12
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: 18
+            color: root.theme ? root.theme.bgSurface : "#14171e"
+            border.width: 1
+            border.color: root.isDanger ? "#59ef4444" : (root.theme ? root.theme.borderStrong : "#29ffffff")
+
+            // Block empty-space clicks inside the dialog from hitting the close scrim
+            MouseArea { anchors.fill: parent }
 
         ColumnLayout {
             id: contentCol
@@ -154,6 +173,7 @@ Item {
                     }
                 }
             }
+        }
         }
     }
 }

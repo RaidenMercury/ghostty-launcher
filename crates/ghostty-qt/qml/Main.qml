@@ -137,7 +137,15 @@ ApplicationWindow {
                 contextMenu.openAt(180, 210, "instance", instancesModel.selected_name, instancesModel.selected_loader.toUpperCase() + " · " + instancesModel.selected_version, instancesModel.selected_favorite, false)
             } else if (step === 44) {
                 windowBg.grabToImage(function(res) { res.saveToFile(dir + "/09_qt_context_menu.png") })
-            } else if (step >= 46) {
+            } else if (step === 45) {
+                contextMenu.isOpen = false
+                window.switchTab("instances")
+                theme.uiScale = 1.15
+            } else if (step === 48) {
+                windowBg.grabToImage(function(res) { res.saveToFile(dir + "/10_qt_scale115.png") })
+            } else if (step === 49) {
+                theme.uiScale = 1.0
+            } else if (step >= 51) {
                 controller.exit_app(0)
             }
             step = step + 1
@@ -319,35 +327,40 @@ ApplicationWindow {
                 onClicked: window.switchTab("instances")
             }
 
-            // Soft ambient bloom halo behind floating drawer (zero square shadow artifacts!)
-            Rectangle {
-                x: floatingIslandBox.x - 8
-                y: floatingIslandBox.y - 6
-                width: floatingIslandBox.width + 16
-                height: floatingIslandBox.height + 14
-                radius: 25
-                color: theme.rgba(theme.accent, 0.08)
-            }
-            Rectangle {
-                x: floatingIslandBox.x - 2
-                y: floatingIslandBox.y - 2
-                width: floatingIslandBox.width + 4
-                height: floatingIslandBox.height + 4
+            // Soft GPU-blurred ambient glow & WebKit-grade drop shadow behind floating drawer (zero double rings!)
+            SoftGlow {
+                x: floatingIslandBox.x
+                y: floatingIslandBox.y
+                width: floatingIslandBox.width
+                height: floatingIslandBox.height
                 radius: 20
-                color: "transparent"
-                border.width: 2
-                border.color: theme.rgba(theme.accent, 0.16)
+                spread: 4
+                blurMax: 44
+                blurAmount: 0.92
+                glowColor: theme.accent
+                glowOpacity: 0.20
+            }
+            SoftGlow {
+                x: floatingIslandBox.x
+                y: floatingIslandBox.y
+                width: floatingIslandBox.width
+                height: floatingIslandBox.height
+                shadowOnly: true
+                radius: 20
+                shadowBlur: 0.92
+                shadowColor: "#e8000000"
+                shadowOffsetY: 14
             }
 
             Item {
                 id: floatingIslandBox
-                width: Math.min(parent.width - 48, Math.max(760, window.islandCustomWidth))
-                height: Math.min(parent.height - 20, Math.max(480, window.islandCustomHeight))
+                width: Math.min(parent.width - 36, Math.max(660, window.islandCustomWidth))
+                height: Math.min(parent.height - 18, Math.max(460, window.islandCustomHeight))
                 x: Math.round((parent.width - width) / 2)
                 y: 8
-                scale: window.isExpandedIslandActive ? 1.0 : 0.975
+                scale: window.isExpandedIslandActive ? 1.0 : 0.965
 
-                Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutExpo } }
+                Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.16, 1.0, 0.3, 1.0] } }
                 Behavior on width {
                     enabled: !islandRightResize.pressed && !islandCornerResize.pressed
                     NumberAnimation { duration: 220; easing.type: Easing.OutExpo }

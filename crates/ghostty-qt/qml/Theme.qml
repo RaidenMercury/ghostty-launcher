@@ -18,6 +18,13 @@ QtObject {
     property real uiScale: 1.0
     property string language: "es"
 
+    // Motion & typography parity tokens (WORKBENCH_EASE = [0.16, 1, 0.3, 1])
+    readonly property var easeCurve: [0.16, 1.0, 0.3, 1.0]
+    readonly property int durFast: 120
+    readonly property int durBase: 180
+    readonly property int durSlow: 240
+    readonly property var tnumFeatures: ({ "tnum": 1 })
+
     property FontLoader mcFontRegular: FontLoader {
         source: "qrc:/qt/qml/com/ghostty/launcher/fonts/Minecraft.otf"
     }

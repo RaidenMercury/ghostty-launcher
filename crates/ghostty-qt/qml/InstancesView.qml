@@ -126,9 +126,9 @@ Item {
         anchors.fill: parent
         spacing: 20
 
-        // LEFT COLUMN: 340px Sidebar
+        // LEFT COLUMN: Adaptive Sidebar (255..330px so 115% uiScale keeps generous Hero room)
         Item {
-            Layout.preferredWidth: 340
+            Layout.preferredWidth: Math.min(330, Math.max(255, Math.round(root.width * 0.27)))
             Layout.fillHeight: true
 
             ColumnLayout {
@@ -294,139 +294,131 @@ Item {
                     }
                 }
 
-                // Group Filter Pills Bar
-                Flickable {
+                // Group Filter Pills Bar (Flow wraps cleanly under 115% uiScale without clipping + Grupo)
+                Flow {
+                    id: groupRow
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 30
-                    height: 30
-                    contentWidth: groupRow.implicitWidth
-                    contentHeight: 30
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
+                    Layout.preferredHeight: implicitHeight
+                    spacing: 6
 
-                    Row {
-                        id: groupRow
-                        height: 30
-                        spacing: 6
-
-                        Repeater {
-                            model: root.groupTabs
-                            delegate: Rectangle {
-                                height: 24
-                                width: pillInner.implicitWidth + 16
-                                anchors.verticalCenter: parent.verticalCenter
-                                radius: 12
-                                readonly property bool isActive: root.activeGroup === modelData.id
-                                color: isActive
-                                    ? (root.theme ? root.theme.rgba(root.theme.accent, 0.16) : "#2210b981")
-                                    : (grpArea.containsMouse ? "#1affffff" : "#0bffffff")
-                                border.width: 1
-                                border.color: isActive
-                                    ? (root.theme ? root.theme.rgba(root.theme.accent, 0.65) : "#10b981")
-                                    : "#1fffffff"
-
-                                Row {
-                                    id: pillInner
-                                    anchors.centerIn: parent
-                                    spacing: 5
-                                    Text {
-                                        text: modelData.label.toUpperCase()
-                                        color: parent.parent.isActive ? (root.theme ? root.theme.accent : "#10b981") : "#d1d5db"
-                                        font.pixelSize: 9
-                                        font.bold: true
-                                    }
-                                }
-
-                                MouseArea {
-                                    id: grpArea
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: function(mouse) {
-                                        if (mouse.button === Qt.RightButton && modelData.custom) {
-                                            var pt = mapToItem(root, mouse.x, mouse.y)
-                                            root.requestContextMenu(pt.x, pt.y, "group", modelData.rawGroup, "", false, false, modelData.rawGroup)
-                                        } else {
-                                            root.activeGroup = modelData.id
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        // + Grupo inline creator
-                        Rectangle {
-                            visible: !root.showNewGroupInput
-                            height: 26
-                            width: addGrpRow.implicitWidth + 16
-                            anchors.verticalCenter: parent.verticalCenter
-                            radius: 8
-                            color: addGrpArea.containsMouse ? "#1affffff" : "#0bffffff"
+                    Repeater {
+                        model: root.groupTabs
+                        delegate: Rectangle {
+                            height: 24
+                            width: pillInner.implicitWidth + 16
+                            radius: 12
+                            readonly property bool isActive: root.activeGroup === modelData.id
+                            color: isActive
+                                ? (root.theme ? root.theme.rgba(root.theme.accent, 0.16) : "#2210b981")
+                                : (grpArea.containsMouse ? "#1affffff" : "#0bffffff")
                             border.width: 1
-                            border.color: "#1fffffff"
+                            border.color: isActive
+                                ? (root.theme ? root.theme.rgba(root.theme.accent, 0.65) : "#10b981")
+                                : "#1fffffff"
 
                             Row {
-                                id: addGrpRow
+                                id: pillInner
                                 anchors.centerIn: parent
-                                spacing: 4
-                                Icon { width: 10; height: 10; name: "plus"; color: "#9ca3af"; anchors.verticalCenter: parent.verticalCenter }
+                                spacing: 5
                                 Text {
-                                    text: root.theme ? root.theme.tr("group") : "Grupo"
-                                    color: "#9ca3af"
+                                    text: modelData.label.toUpperCase()
+                                    color: parent.parent.isActive ? (root.theme ? root.theme.accent : "#10b981") : "#d1d5db"
                                     font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                    font.pixelSize: 11
-                                    anchors.verticalCenter: parent.verticalCenter
+                                    font.pixelSize: 9
+                                    font.bold: true
                                 }
                             }
 
                             MouseArea {
-                                id: addGrpArea
+                                id: grpArea
                                 anchors.fill: parent
                                 hoverEnabled: true
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: root.showNewGroupInput = true
+                                onClicked: function(mouse) {
+                                    if (mouse.button === Qt.RightButton && modelData.custom) {
+                                        var pt = mapToItem(root, mouse.x, mouse.y)
+                                        root.requestContextMenu(pt.x, pt.y, "group", modelData.rawGroup, "", false, false, modelData.rawGroup)
+                                    } else {
+                                        root.activeGroup = modelData.id
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // + Grupo inline creator
+                    Rectangle {
+                        visible: !root.showNewGroupInput
+                        height: 24
+                        width: addGrpRow.implicitWidth + 16
+                        radius: 12
+                        color: addGrpArea.containsMouse ? "#1affffff" : "#0bffffff"
+                        border.width: 1
+                        border.color: "#1fffffff"
+
+                        Row {
+                            id: addGrpRow
+                            anchors.centerIn: parent
+                            spacing: 4
+                            Icon { width: 10; height: 10; name: "plus"; color: "#9ca3af"; anchors.verticalCenter: parent.verticalCenter }
+                            Text {
+                                text: root.theme ? root.theme.tr("group") : "Grupo"
+                                color: "#9ca3af"
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                                font.pixelSize: 10
+                                anchors.verticalCenter: parent.verticalCenter
                             }
                         }
 
-                        Rectangle {
-                            visible: root.showNewGroupInput
-                            height: 26
-                            width: 120
-                            anchors.verticalCenter: parent.verticalCenter
-                            radius: 8
-                            color: "#14ffffff"
-                            border.width: 1
-                            border.color: root.theme ? root.theme.accent : "#10b981"
+                        MouseArea {
+                            id: addGrpArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.showNewGroupInput = true
+                        }
+                    }
 
-                            TextField {
-                                anchors.fill: parent
-                                placeholderText: root.theme ? root.theme.tr("name_placeholder") : "Nombre..."
-                                placeholderTextColor: "#6b7280"
-                                color: "#f3f4f6"
-                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                font.pixelSize: 11
-                                background: Item {}
-                                onAccepted: {
-                                    var clean = text.trim()
-                                    if (clean.length > 0) {
-                                        var next = root.customGroups.slice()
-                                        next.push(clean)
-                                        root.customGroups = next
-                                        root.activeGroup = "group:" + clean
-                                    }
-                                    text = ""
-                                    root.showNewGroupInput = false
+                    Rectangle {
+                        visible: root.showNewGroupInput
+                        height: 24
+                        width: 120
+                        radius: 12
+                        color: "#14ffffff"
+                        border.width: 1
+                        border.color: root.theme ? root.theme.accent : "#10b981"
+
+                        TextField {
+                            anchors.fill: parent
+                            placeholderText: root.theme ? root.theme.tr("name_placeholder") : "Nombre..."
+                            placeholderTextColor: "#6b7280"
+                            color: "#f3f4f6"
+                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                            font.pixelSize: 11
+                            background: Item {}
+                            onAccepted: {
+                                var clean = text.trim()
+                                if (clean.length > 0) {
+                                    var next = root.customGroups.slice()
+                                    next.push(clean)
+                                    root.customGroups = next
+                                    root.activeGroup = "group:" + clean
                                 }
+                                text = ""
+                                root.showNewGroupInput = false
                             }
                         }
                     }
                 }
 
-                // Instances List (with zero-jump ghost-slot drag-to-reorder + empty group mascot)
+                // Instances List (10px horizontal bleed room inside ListView clip so dragging NEVER shows black side bars!)
                 Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    Layout.leftMargin: -10
+                    Layout.rightMargin: -10
+                    clip: true
 
                     GhosttyMascot {
                         visible: root.filteredInstances.length === 0
@@ -441,7 +433,7 @@ Item {
                     id: instListView
                     visible: root.filteredInstances.length > 0
                     anchors.fill: parent
-                    clip: true
+                    clip: false
                     spacing: 8
                     interactive: root.draggingId.length === 0
                     model: root.filteredInstances
@@ -456,11 +448,10 @@ Item {
                         }
                     }
 
-                    delegate: Rectangle {
-                        id: instCardItem
+                    delegate: Item {
+                        id: instCardSlot
                         width: instListView.width
                         height: 68
-                        radius: 14
                         readonly property bool isSelected: root.instancesModel && root.instancesModel.selected_id === modelData.id
                         readonly property bool isRunningThis: root.controller && root.controller.playing_instance_id === modelData.id
                         readonly property bool isDraggingThis: root.draggingId === modelData.id
@@ -480,237 +471,256 @@ Item {
                         property real smoothShiftY: otherShiftY
                         Behavior on smoothShiftY {
                             enabled: root.draggingId.length > 0
-                            NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+                            NumberAnimation { duration: 150; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.16, 1.0, 0.3, 1.0] }
                         }
                         transform: Translate {
-                            y: isDraggingThis ? root.dragOffsetY : instCardItem.smoothShiftY
+                            y: isDraggingThis ? root.dragOffsetY : instCardSlot.smoothShiftY
                         }
 
                         z: isDraggingThis ? 50 : 1
-                        scale: isDraggingThis ? 1.03 : 1.0
-                        Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
 
-                        color: isDraggingThis
-                            ? (root.theme ? root.theme.bgElevated : "#1b1f28")
-                            : (isSelected
-                                ? (root.theme ? Qt.tint(root.theme.bgSurface, root.theme.rgba(root.theme.accent, 0.20)) : "#142e27")
-                                : (cardArea.containsMouse ? (root.theme ? root.theme.bgElevated : "#1b1f28") : (root.theme ? root.theme.bgSurface : "#14171e")))
-                        border.width: isDraggingThis ? 1.5 : 1
-                        border.color: isDraggingThis
-                            ? (root.theme ? root.theme.accent : "#10b981")
-                            : (isSelected
-                                ? (root.theme ? root.theme.rgba(root.theme.accent, 0.62) : "#10b981")
-                                : (cardArea.containsMouse ? "#2cffffff" : "#16ffffff"))
-
-                        // Soft left accent bloom indicator on selected or dragged card
-                        Rectangle {
-                            visible: isSelected || isDraggingThis
-                            width: 3
-                            height: parent.height - 18
-                            anchors.left: parent.left
-                            anchors.leftMargin: 3
-                            anchors.verticalCenter: parent.verticalCenter
-                            radius: 1.5
-                            color: root.theme ? root.theme.accent : "#10b981"
+                        // Subtle Gaussian glow/elevation shadow ONLY while dragging (zero black side bars!)
+                        SoftGlow {
+                            visible: isDraggingThis
+                            anchors.fill: instCardItem
+                            radius: 14
+                            blurMax: 24
+                            blurAmount: 0.88
+                            glowColor: root.theme ? root.theme.accent : "#10b981"
+                            glowOpacity: 0.35
+                            scale: instCardItem.scale
                         }
 
-                        RowLayout {
+                        Rectangle {
+                            id: instCardItem
                             anchors.fill: parent
-                            anchors.leftMargin: 9
-                            anchors.rightMargin: 12
-                            spacing: 9
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 10
+                            radius: 14
+                            layer.enabled: false
 
-                            // Dedicated Large Tactile Drag-to-Reorder Handle
+                            scale: isDraggingThis ? 1.018 : 1.0
+                            Behavior on scale { NumberAnimation { duration: 130; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.16, 1.0, 0.3, 1.0] } }
+
+                            color: isDraggingThis
+                                ? (root.theme ? root.theme.bgElevated : "#1b1f28")
+                                : (isSelected
+                                    ? (root.theme ? Qt.tint(root.theme.bgSurface, root.theme.rgba(root.theme.accent, 0.20)) : "#142e27")
+                                    : (cardArea.containsMouse ? (root.theme ? root.theme.bgElevated : "#1b1f28") : (root.theme ? root.theme.bgSurface : "#14171e")))
+                            border.width: 1
+                            border.color: isDraggingThis
+                                ? (root.theme ? root.theme.accent : "#10b981")
+                                : (isSelected
+                                    ? (root.theme ? root.theme.rgba(root.theme.accent, 0.58) : "#10b981")
+                                    : (cardArea.containsMouse ? "#28ffffff" : "#14ffffff"))
+
+                            // Clean inner left accent indicator (zero heavy bars!)
                             Rectangle {
-                                Layout.preferredWidth: 30
-                                Layout.preferredHeight: 50
-                                width: 30; height: 50
-                                radius: 9
-                                color: isDraggingThis
-                                    ? (root.theme ? root.theme.rgba(root.theme.accent, 0.25) : "#4010b981")
-                                    : (gripMouse.containsMouse ? "#1fffffff" : "#0effffff")
-                                border.width: 1
-                                border.color: isDraggingThis
-                                    ? (root.theme ? root.theme.accent : "#10b981")
-                                    : (gripMouse.containsMouse ? "#38ffffff" : "#18ffffff")
-                                Behavior on color { ColorAnimation { duration: 130 } }
-                                Behavior on border.color { ColorAnimation { duration: 130 } }
+                                visible: isSelected || isDraggingThis
+                                width: 3
+                                height: parent.height - 22
+                                anchors.left: parent.left
+                                anchors.leftMargin: 4
+                                anchors.verticalCenter: parent.verticalCenter
+                                radius: 1.5
+                                color: root.theme ? root.theme.accent : "#10b981"
+                            }
 
-                                Icon {
-                                    anchors.centerIn: parent
-                                    width: 18
-                                    height: 18
-                                    name: "grip"
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 12
+                                spacing: 8
+
+                                // Clean Integrated Tactile Drag-to-Reorder Handle (NO heavy bordered dark box!)
+                                Rectangle {
+                                    Layout.preferredWidth: 28
+                                    Layout.preferredHeight: 50
+                                    width: 28; height: 50
+                                    radius: 8
                                     color: isDraggingThis
-                                        ? (root.theme ? root.theme.accent : "#10b981")
-                                        : (gripMouse.containsMouse ? "#f3f4f6" : (cardArea.containsMouse ? "#d1d5db" : "#8b93a1"))
+                                        ? (root.theme ? root.theme.rgba(root.theme.accent, 0.22) : "#3810b981")
+                                        : (gripMouse.containsMouse ? "#14ffffff" : "transparent")
+                                    Behavior on color { ColorAnimation { duration: 130 } }
+
+                                    Icon {
+                                        anchors.centerIn: parent
+                                        width: 18
+                                        height: 18
+                                        name: "grip"
+                                        color: isDraggingThis
+                                            ? (root.theme ? root.theme.accent : "#10b981")
+                                            : (gripMouse.containsMouse ? "#f3f4f6" : (cardArea.containsMouse ? "#d1d5db" : "#8b93a1"))
+                                    }
+
+                                    MouseArea {
+                                        id: gripMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        preventStealing: true
+                                        cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                                        property real pressSceneY: 0
+
+                                        function finishDrag(commit) {
+                                            var wasDragging = (root.draggingId === modelData.id)
+                                            var startIdx = root.dragStartIndex
+                                            var hoverIdx = root.dragHoverIndex
+                                            root.resetDragState()
+                                            if (commit && wasDragging && hoverIdx !== startIdx && hoverIdx >= 0) {
+                                                var arr = root.filteredInstances
+                                                if (arr[hoverIdx] && root.instancesModel) {
+                                                    root.instancesModel.move_instance_to(modelData.id, arr[hoverIdx].id)
+                                                }
+                                            }
+                                        }
+
+                                        onPressed: function(mouse) {
+                                            root.dragStartIndex = index
+                                            root.dragHoverIndex = index
+                                            root.dragOffsetY = 0
+                                            root.draggingId = modelData.id
+                                            pressSceneY = mapToItem(instListView, 0, mouse.y).y
+                                        }
+                                        onPositionChanged: function(mouse) {
+                                            if (!pressed || root.draggingId !== modelData.id) return
+                                            var curY = mapToItem(instListView, 0, mouse.y).y
+                                            var rawDelta = curY - pressSceneY
+                                            var minDelta = -(root.dragStartIndex * root.dragSlotStride)
+                                            var maxDelta = Math.max(0, (root.filteredInstances.length - 1 - root.dragStartIndex) * root.dragSlotStride)
+                                            root.dragOffsetY = Math.max(minDelta, Math.min(maxDelta, rawDelta))
+                                            var target = Math.round(root.dragStartIndex + root.dragOffsetY / root.dragSlotStride)
+                                            root.dragHoverIndex = Math.max(0, Math.min(root.filteredInstances.length - 1, target))
+                                        }
+                                        onReleased: finishDrag(true)
+                                        onCanceled: finishDrag(false)
+                                    }
                                 }
 
-                                MouseArea {
-                                    id: gripMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    preventStealing: true
-                                    cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                                    property real pressSceneY: 0
+                                Rectangle {
+                                    width: 44
+                                    height: 44
+                                    radius: 10
+                                    color: "#12ffffff"
+                                    border.width: 1
+                                    border.color: isSelected
+                                        ? (root.theme ? root.theme.rgba(root.theme.accent, 0.42) : "#5510b981")
+                                        : "#1fffffff"
 
-                                    function finishDrag(commit) {
-                                        var wasDragging = (root.draggingId === modelData.id)
-                                        var startIdx = root.dragStartIndex
-                                        var hoverIdx = root.dragHoverIndex
-                                        root.resetDragState()
-                                        if (commit && wasDragging && hoverIdx !== startIdx && hoverIdx >= 0) {
-                                            var arr = root.filteredInstances
-                                            if (arr[hoverIdx] && root.instancesModel) {
-                                                root.instancesModel.move_instance_to(modelData.id, arr[hoverIdx].id)
-                                            }
+                                    InstanceIcon {
+                                        anchors.fill: parent
+                                        anchors.margins: 4
+                                        iconSource: modelData.icon || "minecraft"
+                                    }
+                                }
+
+                                Column {
+                                    id: colMeta
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    spacing: 3
+
+                                    Row {
+                                        width: parent.width
+                                        spacing: 6
+                                        Text {
+                                            width: Math.max(0, Math.min(implicitWidth, colMeta.width - (isRunningThis ? 14 : 0)))
+                                            text: modelData.name || "Instancia"
+                                            color: "#f3f4f6"
+                                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                                            font.pixelSize: 13
+                                            font.bold: true
+                                            elide: Text.ElideRight
+                                        }
+                                        Rectangle {
+                                            visible: isRunningThis
+                                            width: 7; height: 7; radius: 3.5
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            color: "#10b981"
                                         }
                                     }
 
-                                    onPressed: function(mouse) {
-                                        root.dragStartIndex = index
-                                        root.dragHoverIndex = index
-                                        root.dragOffsetY = 0
-                                        root.draggingId = modelData.id
-                                        pressSceneY = mapToItem(instListView, 0, mouse.y).y
-                                    }
-                                    onPositionChanged: function(mouse) {
-                                        if (!pressed || root.draggingId !== modelData.id) return
-                                        var curY = mapToItem(instListView, 0, mouse.y).y
-                                        var rawDelta = curY - pressSceneY
-                                        var minDelta = -(root.dragStartIndex * root.dragSlotStride)
-                                        var maxDelta = Math.max(0, (root.filteredInstances.length - 1 - root.dragStartIndex) * root.dragSlotStride)
-                                        root.dragOffsetY = Math.max(minDelta, Math.min(maxDelta, rawDelta))
-                                        var target = Math.round(root.dragStartIndex + root.dragOffsetY / root.dragSlotStride)
-                                        root.dragHoverIndex = Math.max(0, Math.min(root.filteredInstances.length - 1, target))
-                                    }
-                                    onReleased: finishDrag(true)
-                                    onCanceled: finishDrag(false)
-                                }
-                            }
-
-                            Rectangle {
-                                width: 44
-                                height: 44
-                                radius: 10
-                                color: "#12ffffff"
-                                border.width: 1
-                                border.color: isSelected
-                                    ? (root.theme ? root.theme.rgba(root.theme.accent, 0.42) : "#5510b981")
-                                    : "#1fffffff"
-
-                                InstanceIcon {
-                                    anchors.fill: parent
-                                    anchors.margins: 4
-                                    iconSource: modelData.icon || "minecraft"
-                                }
-                            }
-
-                            Column {
-                                id: colMeta
-                                Layout.fillWidth: true
-                                Layout.minimumWidth: 0
-                                spacing: 3
-
-                                Row {
-                                    width: parent.width
-                                    spacing: 6
-                                    Text {
-                                        width: Math.max(0, Math.min(implicitWidth, colMeta.width - (isRunningThis ? 14 : 0)))
-                                        text: modelData.name || "Instancia"
-                                        color: "#f3f4f6"
-                                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                        font.pixelSize: 13
-                                        font.bold: true
-                                        elide: Text.ElideRight
-                                    }
-                                    Rectangle {
-                                        visible: isRunningThis
-                                        width: 7; height: 7; radius: 3.5
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        color: "#10b981"
+                                    Row {
+                                        width: parent.width
+                                        clip: true
+                                        spacing: 5
+                                        Text {
+                                            text: (modelData.loader || "vanilla").toUpperCase()
+                                            color: root.theme ? root.theme.accent : "#10b981"
+                                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                                            font.pixelSize: 10
+                                            font.bold: true
+                                        }
+                                        Text { text: "·"; color: "#6b7280"; font.pixelSize: 10 }
+                                        Text {
+                                            text: modelData.mc_version || ""
+                                            color: "#9ca3af"
+                                            font.family: root.theme ? root.theme.monoFont : "Monospace"
+                                            font.features: root.theme ? root.theme.tnumFeatures : ({})
+                                            font.pixelSize: 10
+                                        }
+                                        Text { text: "·"; color: "#6b7280"; font.pixelSize: 10 }
+                                        Text {
+                                            text: (((modelData.memory_max_mb || 4096) / 1024).toFixed(0)) + " GB"
+                                            color: "#9ca3af"
+                                            font.family: root.theme ? root.theme.monoFont : "Monospace"
+                                            font.features: root.theme ? root.theme.tnumFeatures : ({})
+                                            font.pixelSize: 10
+                                        }
                                     }
                                 }
 
-                                Row {
-                                    width: parent.width
-                                    clip: true
-                                    spacing: 5
-                                    Text {
-                                        text: (modelData.loader || "vanilla").toUpperCase()
-                                        color: root.theme ? root.theme.accent : "#10b981"
-                                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                        font.pixelSize: 10
-                                        font.bold: true
+                                MouseArea {
+                                    id: favStarArea
+                                    width: 26
+                                    height: 26
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (root.instancesModel) {
+                                            root.instancesModel.toggle_favorite_by_id(modelData.id)
+                                        }
                                     }
-                                    Text { text: "·"; color: "#6b7280"; font.pixelSize: 10 }
-                                    Text {
-                                        text: modelData.mc_version || ""
-                                        color: "#9ca3af"
-                                        font.family: root.theme ? root.theme.monoFont : "Monospace"
-                                        font.pixelSize: 10
-                                    }
-                                    Text { text: "·"; color: "#6b7280"; font.pixelSize: 10 }
-                                    Text {
-                                        text: (((modelData.memory_max_mb || 4096) / 1024).toFixed(0)) + " GB"
-                                        color: "#9ca3af"
-                                        font.family: root.theme ? root.theme.monoFont : "Monospace"
-                                        font.pixelSize: 10
+
+                                    Icon {
+                                        anchors.centerIn: parent
+                                        width: 15
+                                        height: 15
+                                        name: "star"
+                                        filled: !!modelData.favorite
+                                        color: modelData.favorite ? "#f43f5e" : (favStarArea.containsMouse ? "#e5e7eb" : "#6b7280")
                                     }
                                 }
                             }
 
                             MouseArea {
-                                id: favStarArea
-                                width: 26
-                                height: 26
+                                id: cardArea
+                                anchors.fill: parent
+                                anchors.leftMargin: 42
+                                anchors.rightMargin: 38
                                 hoverEnabled: true
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: {
+                                onClicked: function(mouse) {
                                     if (root.instancesModel) {
-                                        root.instancesModel.toggle_favorite_by_id(modelData.id)
+                                        root.instancesModel.select_by_id(modelData.id)
+                                    }
+                                    if (mouse.button === Qt.RightButton) {
+                                        var pt = mapToItem(root, mouse.x, mouse.y)
+                                        root.requestContextMenu(
+                                            pt.x,
+                                            pt.y,
+                                            "instance",
+                                            modelData.name,
+                                            (modelData.loader || "").toUpperCase() + " " + (modelData.mc_version || ""),
+                                            !!modelData.favorite,
+                                            isRunningThis,
+                                            ""
+                                        )
                                     }
                                 }
-
-                                Icon {
-                                    anchors.centerIn: parent
-                                    width: 15
-                                    height: 15
-                                    name: "star"
-                                    filled: !!modelData.favorite
-                                    color: modelData.favorite ? "#f43f5e" : (favStarArea.containsMouse ? "#e5e7eb" : "#6b7280")
+                                onDoubleClicked: {
+                                    if (root.controller) root.controller.launch_instance(modelData.id)
                                 }
-                            }
-                        }
-
-                        MouseArea {
-                            id: cardArea
-                            anchors.fill: parent
-                            anchors.leftMargin: 44
-                            anchors.rightMargin: 38
-                            hoverEnabled: true
-                            acceptedButtons: Qt.LeftButton | Qt.RightButton
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: function(mouse) {
-                                if (root.instancesModel) {
-                                    root.instancesModel.select_by_id(modelData.id)
-                                }
-                                if (mouse.button === Qt.RightButton) {
-                                    var pt = mapToItem(root, mouse.x, mouse.y)
-                                    root.requestContextMenu(
-                                        pt.x,
-                                        pt.y,
-                                        "instance",
-                                        modelData.name,
-                                        (modelData.loader || "").toUpperCase() + " " + (modelData.mc_version || ""),
-                                        !!modelData.favorite,
-                                        isRunningThis,
-                                        ""
-                                    )
-                                }
-                            }
-                            onDoubleClicked: {
-                                if (root.controller) root.controller.launch_instance(modelData.id)
                             }
                         }
                     }
@@ -827,20 +837,15 @@ Item {
                             width: 80
                             height: 80
 
-                            // Multi-layer ambient bloom aura behind Hero Icon
-                            Rectangle {
-                                anchors.centerIn: parent
-                                width: 112
-                                height: 112
-                                radius: 56
-                                color: root.theme ? root.theme.rgba(root.theme.accent, 0.14) : "#2410b981"
-                            }
-                            Rectangle {
-                                anchors.centerIn: parent
-                                width: 92
-                                height: 92
-                                radius: 22
-                                color: root.theme ? root.theme.rgba(root.theme.accent, 0.22) : "#3810b981"
+                            // True Gaussian bloom glow behind Hero Icon (zero flat concentric rings!)
+                            SoftGlow {
+                                anchors.fill: parent
+                                radius: 18
+                                spread: 4
+                                blurMax: 38
+                                blurAmount: 0.94
+                                glowColor: root.theme ? root.theme.accent : "#10b981"
+                                glowOpacity: 0.62
                             }
 
                             Rectangle {
@@ -924,6 +929,7 @@ Item {
                                             : "0.0 h"
                                         color: "#d1d5db"
                                         font.family: root.theme ? root.theme.monoFont : "Monospace"
+                                        font.features: root.theme ? root.theme.tnumFeatures : ({})
                                         font.pixelSize: 10
                                     }
                                 }
@@ -971,33 +977,31 @@ Item {
                                         : ""
                                     color: "#9ca3af"
                                     font.family: root.theme ? root.theme.monoFont : "Monospace"
+                                    font.features: root.theme ? root.theme.tnumFeatures : ({})
                                     font.pixelSize: 12
                                 }
                             }
                         }
 
-                        // Primary JUGAR / DETENER Button + Bloom Glow
+                        // Primary JUGAR / DETENER Button + True Gaussian SoftGlow
                         Item {
                             Layout.preferredWidth: playBtnRow.implicitWidth + 44
                             Layout.preferredHeight: 50
                             Layout.alignment: Qt.AlignVCenter
 
-                            // Outer ambient CTA bloom
-                            Rectangle {
-                                property real bloomPad: playBtnArea.containsMouse ? 7 : 4
-                                Behavior on bloomPad { NumberAnimation { duration: 150 } }
-                                x: -bloomPad
-                                y: -bloomPad
-                                width: parent.width + bloomPad * 2
-                                height: parent.height + bloomPad * 2
-                                radius: 14 + bloomPad
-                                color: root.isCurrentPlaying
-                                    ? (playBtnArea.containsMouse ? "#42ef4444" : "#26ef4444")
-                                    : (root.theme ? root.theme.rgba(root.theme.accent, playBtnArea.containsMouse ? 0.34 : 0.18) : "#3310b981")
-                                Behavior on color { ColorAnimation { duration: 150 } }
+                            SoftGlow {
+                                anchors.fill: parent
+                                radius: 14
+                                spread: 4
+                                blurMax: 36
+                                blurAmount: 0.94
+                                glowColor: root.isCurrentPlaying ? "#ef4444" : (root.theme ? root.theme.accent : "#10b981")
+                                glowOpacity: playBtnArea.containsMouse ? 0.78 : 0.50
+                                scale: playBtnRect.scale
                             }
 
                             Rectangle {
+                                id: playBtnRect
                                 anchors.fill: parent
                                 radius: 14
                                 clip: true
@@ -1009,7 +1013,13 @@ Item {
                                 border.width: 1
                                 border.color: "#44ffffff"
                                 scale: playBtnArea.pressed ? 0.96 : (playBtnArea.containsMouse ? 1.02 : 1.0)
-                                Behavior on scale { NumberAnimation { duration: 120 } }
+                                Behavior on scale {
+                                    NumberAnimation {
+                                        duration: 130
+                                        easing.type: Easing.BezierSpline
+                                        easing.bezierCurve: [0.16, 1.0, 0.3, 1.0]
+                                    }
+                                }
 
                                 // Top specular gloss stripe
                                 Rectangle {

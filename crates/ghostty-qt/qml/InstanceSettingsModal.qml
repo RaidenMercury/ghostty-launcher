@@ -14,8 +14,10 @@ Item {
     signal requestDelete(string instanceId, string instanceName)
 
     anchors.fill: parent
-    visible: isOpen
+    visible: opacity > 0.01
+    opacity: isOpen ? 1.0 : 0.0
     z: 120
+    Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.16, 1.0, 0.3, 1.0] } }
 
     property string editName: ""
     property string editGroup: ""
@@ -96,14 +98,32 @@ Item {
         MouseArea { anchors.fill: parent; onClicked: root.isOpen = false }
     }
 
-    Rectangle {
+    Item {
         anchors.centerIn: parent
-        width: Math.min(parent.width - 48, 700)
-        height: Math.min(parent.height - 48, 540)
-        radius: 20
-        color: root.theme ? root.theme.bgSurface : "#14171e"
-        border.width: 1
-        border.color: root.theme ? root.theme.borderStrong : "#29ffffff"
+        width: Math.min(parent.width - 36, 700)
+        height: Math.min(parent.height - 36, 540)
+        scale: root.isOpen ? 1.0 : 0.965
+        Behavior on scale { NumberAnimation { duration: 190; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.16, 1.0, 0.3, 1.0] } }
+
+        SoftGlow {
+            anchors.fill: parent
+            shadowOnly: true
+            radius: 20
+            shadowBlur: 0.9
+            shadowColor: "#e6000000"
+            shadowOffsetY: 14
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: 20
+            color: root.theme ? root.theme.bgSurface : "#14171e"
+            border.width: 1
+            border.color: root.theme ? root.theme.borderStrong : "#29ffffff"
+            clip: true
+
+            // Swallow empty-space clicks inside modal so misclicks never dismiss
+            MouseArea { anchors.fill: parent }
 
         ColumnLayout {
             anchors.fill: parent
@@ -494,46 +514,53 @@ Item {
                     Layout.preferredWidth: Math.max(145, instSaveTxt.implicitWidth + 28)
                     height: 36; width: Math.max(145, instSaveTxt.implicitWidth + 28)
 
-                    Rectangle {
-                        x: -3; y: -3; width: parent.width + 6; height: parent.height + 6; radius: 11
-                        color: root.theme ? root.theme.rgba(root.theme.accent, 0.24) : "#3810b981"
+                    SoftGlow {
+                        anchors.fill: parent
+                        radius: 8
+                        blurMax: 22
+                        blurAmount: 0.85
+                        glowColor: root.theme ? root.theme.accent : "#10b981"
+                        glowOpacity: instSaveArea.containsMouse ? 0.55 : 0.30
                     }
 
                     Rectangle {
                         anchors.fill: parent; radius: 8; clip: true
-                        color: root.theme ? root.theme.accent : "#10b981"
+                        color: instSaveArea.containsMouse ? (root.theme ? root.theme.accentHover : "#34d399") : (root.theme ? root.theme.accent : "#10b981")
                         border.width: 1; border.color: "#44ffffff"
                         Rectangle { anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right; anchors.leftMargin: 8; anchors.rightMargin: 8; height: 1; color: "#55ffffff" }
                         Text { id: instSaveTxt; anchors.centerIn: parent; text: root.theme ? root.theme.tr("save_changes") : "Guardar Cambios"; color: "#ffffff"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.bold: true }
                         MouseArea {
+                            id: instSaveArea
                             anchors.fill: parent
+                            hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                            if (root.controller && root.instancesModel) {
-                                root.controller.update_instance_fields(
-                                    root.instancesModel.selected_id,
-                                    root.editName,
-                                    root.editGroup,
-                                    root.editIcon,
-                                    root.editFavorite,
-                                    root.editMinRam,
-                                    root.editMaxRam,
-                                    root.editJavaPath,
-                                    root.editJvmArgs,
-                                    root.editPreLaunch,
-                                    root.editPostExit,
-                                    root.editServer,
-                                    root.editResW,
-                                    root.editResH,
-                                    root.editFullscreen
-                                )
+                                if (root.controller && root.instancesModel) {
+                                    root.controller.update_instance_fields(
+                                        root.instancesModel.selected_id,
+                                        root.editName,
+                                        root.editGroup,
+                                        root.editIcon,
+                                        root.editFavorite,
+                                        root.editMinRam,
+                                        root.editMaxRam,
+                                        root.editJavaPath,
+                                        root.editJvmArgs,
+                                        root.editPreLaunch,
+                                        root.editPostExit,
+                                        root.editServer,
+                                        root.editResW,
+                                        root.editResH,
+                                        root.editFullscreen
+                                    )
+                                }
+                                root.isOpen = false
                             }
-                            root.isOpen = false
                         }
                     }
                 }
             }
         }
+        }
     }
-}
 }

@@ -19,8 +19,10 @@ Item {
     signal actionTriggered(string actionId)
 
     anchors.fill: parent
-    visible: isOpen
+    visible: opacity > 0.01
+    opacity: isOpen ? 1.0 : 0.0
     z: 140
+    Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.16, 1.0, 0.3, 1.0] } }
 
     function openAt(mx, my, kind, name, meta, fav, playing) {
         contextKind = kind || "instance"
@@ -39,25 +41,44 @@ Item {
         onClicked: root.isOpen = false
     }
 
-    Rectangle {
-        id: menuBox
+    Item {
+        id: menuBoxFrame
         x: root.menuX
         y: root.menuY
         width: 240
         height: menuCol.implicitHeight + 16
-        radius: 14
-        color: root.theme ? root.theme.bgSurface : "#14171e"
-        border.width: 1
-        border.color: root.theme ? root.theme.rgba(root.theme.accent, 0.36) : "#29ffffff"
+        scale: root.isOpen ? 1.0 : 0.965
+        Behavior on scale { NumberAnimation { duration: 130; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.16, 1.0, 0.3, 1.0] } }
+
+        SoftGlow {
+            anchors.fill: parent
+            shadowOnly: true
+            radius: 14
+            shadowBlur: 0.9
+            shadowColor: "#e8000000"
+            shadowOffsetY: 12
+        }
 
         Rectangle {
+            id: menuBox
             anchors.fill: parent
             radius: 14
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: root.theme ? root.theme.rgba(root.theme.accent, 0.16) : "#2210b981" }
-                GradientStop { position: 0.45; color: "transparent" }
+            color: root.theme ? root.theme.bgSurface : "#14171e"
+            border.width: 1
+            border.color: root.theme ? root.theme.rgba(root.theme.accent, 0.34) : "#29ffffff"
+            clip: true
+
+            // Block misclicks on padding/dividers inside context menu from dismissing accidentally
+            MouseArea { anchors.fill: parent }
+
+            Rectangle {
+                anchors.fill: parent
+                radius: 14
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: root.theme ? root.theme.rgba(root.theme.accent, 0.14) : "#2210b981" }
+                    GradientStop { position: 0.42; color: "transparent" }
+                }
             }
-        }
 
         Column {
             id: menuCol
@@ -208,6 +229,7 @@ Item {
                     }
                 }
             }
+        }
         }
     }
 }

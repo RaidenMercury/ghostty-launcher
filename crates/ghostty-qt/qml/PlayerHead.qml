@@ -22,40 +22,76 @@ Rectangle {
         return "https://mc-heads.net/avatar/" + encodeURIComponent(target) + "/64"
     }
 
+    readonly property string steveSkinUrl: "qrc:/qt/qml/com/ghostty/launcher/assets/steve.png"
+
+    Canvas {
+        id: steveHeadCanvas
+        anchors.fill: parent
+        anchors.margins: 1
+        visible: !skinCanvas.loadedOk && fallbackImg.status !== Image.Ready
+        Component.onCompleted: loadImage(root.steveSkinUrl)
+        onImageLoaded: requestPaint()
+        onPaint: {
+            var ctx = getContext("2d")
+            ctx.reset()
+            ctx.imageSmoothingEnabled = false
+            if (isImageLoaded(root.steveSkinUrl)) {
+                ctx.drawImage(root.steveSkinUrl, 8, 8, 8, 8, 0, 0, width, height)
+                ctx.drawImage(root.steveSkinUrl, 40, 8, 8, 8, 0, 0, width, height)
+            }
+        }
+    }
+
     Image {
         id: fallbackImg
         anchors.fill: parent
         anchors.margins: 1
-        visible: !root.hasDirectSkinTexture || skinCanvas.loadFailed
+        visible: !skinCanvas.loadedOk && status === Image.Ready
         source: root.avatarFallbackUrl
         fillMode: Image.PreserveAspectFit
         smooth: false
+        onStatusChanged: {
+            if (status === Image.Error) {
+                steveHeadCanvas.requestPaint()
+            }
+        }
     }
 
     Canvas {
         id: skinCanvas
         anchors.fill: parent
         anchors.margins: 1
-        visible: root.hasDirectSkinTexture && !loadFailed
+        visible: loadedOk
         property bool loadFailed: false
+        property bool loadedOk: false
 
-        onVisibleChanged: if (visible && root.skinUrl.length > 0) loadImage(root.skinUrl)
+        Component.onCompleted: if (root.hasDirectSkinTexture) loadImage(root.skinUrl)
         Connections {
             target: root
             function onSkinUrlChanged() {
                 skinCanvas.loadFailed = false
+                skinCanvas.loadedOk = false
                 if (root.hasDirectSkinTexture) {
                     skinCanvas.loadImage(root.skinUrl)
                 }
                 skinCanvas.requestPaint()
             }
         }
-        onImageLoaded: requestPaint()
+        onImageLoaded: {
+            if (root.hasDirectSkinTexture && isImageError(root.skinUrl)) {
+                loadFailed = true
+                loadedOk = false
+            } else if (root.hasDirectSkinTexture && isImageLoaded(root.skinUrl)) {
+                loadFailed = false
+                loadedOk = true
+            }
+            requestPaint()
+        }
         onPaint: {
             var ctx = getContext("2d")
             ctx.reset()
             ctx.imageSmoothingEnabled = false
-            if (!root.hasDirectSkinTexture || !isImageLoaded(root.skinUrl)) {
+            if (!root.hasDirectSkinTexture || !isImageLoaded(root.skinUrl) || isImageError(root.skinUrl)) {
                 return
             }
             ctx.drawImage(root.skinUrl, 8, 8, 8, 8, 0, 0, width, height)

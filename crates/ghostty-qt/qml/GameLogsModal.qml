@@ -10,8 +10,10 @@ Item {
     property bool isOpen: false
 
     anchors.fill: parent
-    visible: isOpen
+    visible: opacity > 0.01
+    opacity: isOpen ? 1.0 : 0.0
     z: 125
+    Behavior on opacity { NumberAnimation { duration: 170; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.16, 1.0, 0.3, 1.0] } }
 
     readonly property var logLines: {
         try {
@@ -41,14 +43,32 @@ Item {
         MouseArea { anchors.fill: parent; onClicked: root.isOpen = false }
     }
 
-    Rectangle {
+    Item {
         anchors.centerIn: parent
-        width: Math.min(parent.width - 48, 780)
-        height: Math.min(parent.height - 48, 560)
-        radius: 18
-        color: root.theme ? root.theme.bgSurface : "#14171e"
-        border.width: 1
-        border.color: root.theme ? root.theme.borderStrong : "#29ffffff"
+        width: Math.min(parent.width - 36, 780)
+        height: Math.min(parent.height - 36, 560)
+        scale: root.isOpen ? 1.0 : 0.965
+        Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.16, 1.0, 0.3, 1.0] } }
+
+        SoftGlow {
+            anchors.fill: parent
+            shadowOnly: true
+            radius: 18
+            shadowBlur: 0.9
+            shadowColor: "#e6000000"
+            shadowOffsetY: 14
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: 18
+            color: root.theme ? root.theme.bgSurface : "#14171e"
+            border.width: 1
+            border.color: root.theme ? root.theme.borderStrong : "#29ffffff"
+            clip: true
+
+            // Prevent empty-space misclicks inside Logs dialog from dismissing it
+            MouseArea { anchors.fill: parent }
 
         ColumnLayout {
             anchors.fill: parent
@@ -216,6 +236,7 @@ Item {
                     }
                 }
             }
+        }
         }
     }
 }
