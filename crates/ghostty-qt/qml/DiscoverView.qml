@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "atoms"
 
 Rectangle {
     id: root
@@ -8,10 +9,10 @@ Rectangle {
     property var controller
     property var instancesModel
 
-    radius: 18
-    color: root.theme ? root.theme.bgSurface : "#14171e"
+    radius: 14
+    color: root.theme ? root.theme.bgSurface : "#12151b"
     border.width: 1
-    border.color: root.theme ? root.theme.borderSubtle : "#1affffff"
+    border.color: root.theme ? root.theme.borderStrong : "#1fffffff"
     clip: true
 
     property string provider: "modrinth" // "modrinth" | "curseforge" | "ftb"
@@ -23,33 +24,25 @@ Rectangle {
     property var selectedHitForVersions: null
 
     readonly property var hits: {
-        try {
-            return JSON.parse(controller ? controller.discover_hits_json : "[]")
-        } catch (e) {
-            return []
-        }
+        try { return JSON.parse(controller ? controller.discover_hits_json : "[]") }
+        catch (e) { return [] }
     }
-
     readonly property var featuredHits: root.query.trim() === "" && root.hits.length >= 3 ? root.hits.slice(0, 3) : []
-
     readonly property var versionsList: {
-        try {
-            return JSON.parse(controller ? controller.discover_versions_json : "[]")
-        } catch (e) {
-            return []
-        }
+        try { return JSON.parse(controller ? controller.discover_versions_json : "[]") }
+        catch (e) { return [] }
     }
 
     function runSearch() {
         if (!root.controller) return
-        root.controller.search_discover(
-            root.provider,
-            root.query,
-            root.loaderFilter,
-            root.versionFilter,
-            root.projectType,
-            root.sortBy
-        )
+        root.controller.search_discover(root.provider, root.query, root.loaderFilter, root.versionFilter, root.projectType, root.sortBy)
+    }
+
+    function formatDl(n) {
+        var v = Number(n || 0)
+        if (v >= 1000000) return (v / 1000000).toFixed(1) + "M"
+        if (v >= 1000) return (v / 1000).toFixed(1) + "k"
+        return "" + v
     }
 
     Component.onCompleted: runSearch()
@@ -57,718 +50,365 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 0
+        anchors.margins: 18
+        spacing: 12
 
-        // Top Filter & Search Header (transparent background so radius:18 outer corners stay razor crisp!)
-        Item {
+        // Row 1: Provider tabs + Content Type tabs (exacto a 02_wk_discover.png)
+        Flow {
             Layout.fillWidth: true
-            Layout.preferredHeight: 112
-            height: 112
+            spacing: 10
 
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: 16
-                spacing: 10
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    // Provider Tabs [Modrinth | CurseForge | FTB]
-                    Rectangle {
-                        height: 34
-                        width: provRow.implicitWidth + 8
-                        radius: 9
-                        color: "#0dffffff"
-                        border.width: 1
-                        border.color: "#1fffffff"
-
-                        Row {
-                            id: provRow
-                            anchors.centerIn: parent
-                            spacing: 3
-
-                            Repeater {
-                                model: [
-                                    { id: "modrinth", label: "Modrinth", dot: "#10b981" },
-                                    { id: "curseforge", label: "CurseForge", dot: "#f59e0b" },
-                                    { id: "ftb", label: "FTB", dot: "#38bdf8" }
-                                ]
-                                delegate: Rectangle {
-                                    height: 26
-                                    width: pInner.implicitWidth + 14
-                                    radius: 7
-                                    readonly property bool active: root.provider === modelData.id
-                                    color: active ? (root.theme ? root.theme.accent : "#10b981") : "transparent"
-
-                                    Row {
-                                        id: pInner
-                                        anchors.centerIn: parent
-                                        spacing: 5
-                                        Rectangle {
-                                            width: 6; height: 6; radius: 3
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            color: parent.parent.active ? "#ffffff" : modelData.dot
-                                        }
-                                        Text {
-                                            text: modelData.label
-                                            color: parent.parent.active ? "#ffffff" : "#d1d5db"
-                                            font.pixelSize: 10
-                                            font.bold: parent.parent.active
-                                            anchors.verticalCenter: parent.verticalCenter
-                                        }
-                                    }
-
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            root.provider = modelData.id
-                                            if (modelData.id === "ftb") root.projectType = "modpack"
-                                            root.runSearch()
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Project Type Tabs
-                    Rectangle {
-                        height: 34
-                        width: catRow.implicitWidth + 8
-                        radius: 9
-                        color: "#0dffffff"
-                        border.width: 1
-                        border.color: "#1fffffff"
-
-                        Row {
-                            id: catRow
-                            anchors.centerIn: parent
-                            spacing: 3
-
-                            Repeater {
-                                model: [
-                                    { id: "mod", key: "disc_mods", icon: "box" },
-                                    { id: "modpack", key: "disc_modpacks", icon: "package" },
-                                    { id: "resourcepack", key: "disc_textures", icon: "palette" },
-                                    { id: "shader", key: "disc_shaders", icon: "activity" }
-                                ]
-                                delegate: Rectangle {
-                                    height: 26
-                                    width: cInner.implicitWidth + 14
-                                    radius: 7
-                                    readonly property bool active: root.projectType === modelData.id
-                                    color: active ? (root.theme ? root.theme.accent : "#10b981") : "transparent"
-
-                                    Row {
-                                        id: cInner
-                                        anchors.centerIn: parent
-                                        spacing: 5
-                                        Icon {
-                                            width: 12; height: 12; name: modelData.icon
-                                            color: parent.parent.active ? "#ffffff" : "#d1d5db"
-                                            anchors.verticalCenter: parent.verticalCenter
-                                        }
-                                        Text {
-                                            text: root.theme ? root.theme.tr(modelData.key) : modelData.id
-                                            color: parent.parent.active ? "#ffffff" : "#d1d5db"
-                                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                            font.pixelSize: 10
-                                            font.bold: parent.parent.active
-                                            anchors.verticalCenter: parent.verticalCenter
-                                        }
-                                    }
-
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            root.projectType = modelData.id
-                                            root.runSearch()
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Search Bar
-                    Rectangle {
-                        Layout.fillWidth: true
-                        height: 34
-                        radius: 9
-                        color: "#0dffffff"
-                        border.width: 1
-                        border.color: discSearch.activeFocus ? (root.theme ? root.theme.accent : "#10b981") : "#1fffffff"
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 10
-                            anchors.rightMargin: 8
-                            spacing: 6
-                            Icon { width: 13; height: 13; name: "search"; color: "#9ca3af" }
-                            TextField {
-                                id: discSearch
-                                Layout.fillWidth: true
-                                placeholderText: (root.theme ? root.theme.tr("disc_search_ph") : "Buscar en ") + root.provider.toUpperCase() + "..."
-                                placeholderTextColor: "#6b7280"
-                                color: "#f3f4f6"
-                                font.pixelSize: 11
-                                background: Item {}
-                                onTextChanged: {
-                                    root.query = text
-                                    searchDebounce.restart()
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Second Filter Row: Loader + Version + Sort + Target Instance
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 12
-
-                    Text { text: root.theme ? root.theme.tr("disc_loader_caps") : "LOADER:"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.bold: true }
-
-                    Row {
-                        spacing: 4
-                        Repeater {
-                            model: [
-                                { id: "all", label: root.theme ? root.theme.tr("all") : "Todos" },
-                                { id: "fabric", label: "Fabric" },
-                                { id: "neoforge", label: "NeoForge" },
-                                { id: "forge", label: "Forge" },
-                                { id: "quilt", label: "Quilt" }
-                            ]
-                            delegate: Rectangle {
-                                height: 24
-                                width: lTxt.implicitWidth + 14
-                                radius: 6
-                                readonly property bool active: root.loaderFilter.toLowerCase() === modelData.id
-                                color: active ? (root.theme ? root.theme.rgba(root.theme.accent, 0.22) : "#2210b981") : "#0bffffff"
-                                border.width: 1
-                                border.color: active ? (root.theme ? root.theme.accent : "#10b981") : "#1fffffff"
+            Rectangle {
+                height: 36; width: provRow.implicitWidth + 8; radius: 10
+                color: root.theme ? root.theme.bgCard : "#171b23"
+                border.width: 1; border.color: root.theme ? root.theme.borderHairline : "#0fffffff"
+                Row {
+                    id: provRow; anchors.centerIn: parent; spacing: 3
+                    Repeater {
+                        model: [
+                            { id: "modrinth",   label: "Modrinth",   icon: "compass" },
+                            { id: "curseforge", label: "CurseForge", icon: "star" },
+                            { id: "ftb",        label: "FTB",        icon: "package" }
+                        ]
+                        delegate: Rectangle {
+                            id: provBtn
+                            required property var modelData
+                            height: 28; width: pRow.implicitWidth + 18; radius: 7
+                            readonly property bool active: root.provider === modelData.id
+                            color: active ? (root.theme ? root.theme.accent : "#10b981") : (pArea.containsMouse ? "#0fffffff" : "transparent")
+                            Row {
+                                id: pRow; anchors.centerIn: parent; spacing: 6
+                                Icon { width: 13; height: 13; name: modelData.icon; color: provBtn.active ? (root.theme ? root.theme.accentFg : "#ffffff") : "#9ca3af"; anchors.verticalCenter: parent.verticalCenter }
                                 Text {
-                                    id: lTxt
-                                    anchors.centerIn: parent
                                     text: modelData.label
-                                    color: parent.active ? "#ffffff" : "#d1d5db"
-                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                    font.pixelSize: 10
-                                    font.bold: parent.active
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        root.loaderFilter = modelData.id
-                                        root.runSearch()
-                                    }
+                                    color: provBtn.active ? (root.theme ? root.theme.accentFg : "#ffffff") : "#d1d5db"
+                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: provBtn.active ? Font.DemiBold : Font.Medium
+                                    anchors.verticalCenter: parent.verticalCenter
                                 }
                             }
-                        }
-                    }
-
-                    Text { text: root.theme ? root.theme.tr("disc_sort_caps") : "ORDEN:"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.bold: true }
-
-                    Row {
-                        spacing: 4
-                        Repeater {
-                            model: [
-                                { id: "downloads", key: "disc_sort_downloads" },
-                                { id: "relevance", key: "disc_sort_relevance" },
-                                { id: "updated", key: "disc_sort_updated" }
-                            ]
-                            delegate: Rectangle {
-                                height: 24
-                                width: sTxt.implicitWidth + 14
-                                radius: 6
-                                readonly property bool active: root.sortBy === modelData.id
-                                color: active ? (root.theme ? root.theme.rgba(root.theme.accent, 0.22) : "#2210b981") : "#0bffffff"
-                                border.width: 1
-                                border.color: active ? (root.theme ? root.theme.accent : "#10b981") : "#1fffffff"
-                                Text {
-                                    id: sTxt
-                                    anchors.centerIn: parent
-                                    text: root.theme ? root.theme.tr(modelData.key) : modelData.id
-                                    color: parent.active ? "#ffffff" : "#d1d5db"
-                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                    font.pixelSize: 10
-                                    font.bold: parent.active
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        root.sortBy = modelData.id
-                                        root.runSearch()
-                                    }
-                                }
+                            MouseArea {
+                                id: pArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: { root.provider = modelData.id; root.runSearch() }
                             }
                         }
-                    }
-
-                    Item { Layout.fillWidth: true }
-
-                    Text {
-                        visible: root.instancesModel && root.instancesModel.selected_id.length > 0 && root.projectType !== "modpack"
-                        text: (root.theme ? root.theme.tr("disc_dest") : "Destino: ") + (root.instancesModel ? root.instancesModel.selected_name : "") +
-                              " (" + (root.instancesModel ? root.instancesModel.selected_version : "") + ")"
-                        color: "#d1d5db"
-                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                        font.pixelSize: 11
                     }
                 }
             }
 
-            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#1affffff" }
+            Rectangle {
+                height: 36; width: kindRow.implicitWidth + 8; radius: 10
+                color: root.theme ? root.theme.bgCard : "#171b23"
+                border.width: 1; border.color: root.theme ? root.theme.borderHairline : "#0fffffff"
+                Row {
+                    id: kindRow; anchors.centerIn: parent; spacing: 3
+                    Repeater {
+                        model: [
+                            { id: "mod",          labelKey: "disc_mods",      icon: "package" },
+                            { id: "modpack",      labelKey: "modpacks",       icon: "layers" },
+                            { id: "resourcepack", labelKey: "disc_textures",  icon: "image" },
+                            { id: "shader",       labelKey: "disc_shaders",   icon: "sparkles" }
+                        ]
+                        delegate: Rectangle {
+                            id: kindBtn
+                            required property var modelData
+                            height: 28; width: kRow.implicitWidth + 18; radius: 7
+                            readonly property bool active: root.projectType === modelData.id
+                            color: active ? (root.theme ? root.theme.accent : "#10b981") : (kArea.containsMouse ? "#0fffffff" : "transparent")
+                            Row {
+                                id: kRow; anchors.centerIn: parent; spacing: 6
+                                Icon { width: 13; height: 13; name: modelData.icon; color: kindBtn.active ? (root.theme ? root.theme.accentFg : "#ffffff") : "#9ca3af"; anchors.verticalCenter: parent.verticalCenter }
+                                Text {
+                                    text: root.theme ? root.theme.tr(modelData.labelKey) : modelData.id
+                                    color: kindBtn.active ? (root.theme ? root.theme.accentFg : "#ffffff") : "#d1d5db"
+                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: kindBtn.active ? Font.DemiBold : Font.Medium
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+                            }
+                            MouseArea {
+                                id: kArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: { root.projectType = modelData.id; root.runSearch() }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
-        Timer {
-            id: searchDebounce
-            interval: 260
-            repeat: false
-            onTriggered: root.runSearch()
+        // Row 2: Search input
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            GlassInput {
+                Layout.preferredWidth: Math.min(380, root.width * 0.45)
+                theme: root.theme
+                boxHeight: 36
+                leftIcon: "search"
+                placeholderText: "Buscar en " + root.provider.toUpperCase() + "..."
+                onEdited: function(v) { root.query = v }
+                onAccepted: root.runSearch()
+            }
+            GhostButton {
+                theme: root.theme; buttonHeight: 36; iconName: "search"; text: root.theme ? root.theme.tr("disc_search_btn") : "Buscar"
+                onClicked: root.runSearch()
+            }
+            Item { Layout.fillWidth: true }
         }
 
-        // Results List
-        Item {
+        // Row 3: GlassSelect Filters + Count (exacto a 02_wk_discover.png)
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 12
+
+            Text { text: "LOADER:"; color: "#6b7280"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: Font.Bold }
+            GlassSelect {
+                theme: root.theme; compact: true; controlHeight: 32
+                currentValue: root.loaderFilter
+                options: [
+                    { value: "all", label: "Todos", badge: "" },
+                    { value: "fabric", label: "Fabric", badge: "" },
+                    { value: "neoforge", label: "NeoForge", badge: "" },
+                    { value: "forge", label: "Forge", badge: "" },
+                    { value: "quilt", label: "Quilt", badge: "" }
+                ]
+                onValueSelected: function(v) { root.loaderFilter = v; root.runSearch() }
+            }
+
+            Text { text: "VERSIÓN MC:"; color: "#6b7280"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: Font.Bold }
+            GlassSelect {
+                theme: root.theme; compact: true; controlHeight: 32
+                currentValue: root.versionFilter
+                options: {
+                    var arr = [{ value: "all", label: "Todas", badge: "" }]
+                    if (root.instancesModel && root.instancesModel.selected_version.length > 0) {
+                        arr.push({ value: root.instancesModel.selected_version, label: root.instancesModel.selected_version, badge: "ACTIVA" })
+                    }
+                    arr.push({ value: "1.21.4", label: "1.21.4", badge: "" }, { value: "1.21.1", label: "1.21.1", badge: "" }, { value: "1.20.1", label: "1.20.1", badge: "" })
+                    return arr
+                }
+                onValueSelected: function(v) { root.versionFilter = v; root.runSearch() }
+            }
+
+            Text { text: "ORDEN:"; color: "#6b7280"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: Font.Bold }
+            GlassSelect {
+                theme: root.theme; compact: true; controlHeight: 32
+                currentValue: root.sortBy
+                options: [
+                    { value: "downloads", label: "Populares", badge: "" },
+                    { value: "relevance", label: "Relevancia", badge: "" },
+                    { value: "newest",    label: "Recientes", badge: "" }
+                ]
+                onValueSelected: function(v) { root.sortBy = v; root.runSearch() }
+            }
+
+            Item { Layout.fillWidth: true }
+
+            Text {
+                text: root.hits.length + " recursos (" + root.provider.toUpperCase() + ")"
+                color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                font.features: root.theme ? root.theme.tnumFeatures : ({}); font.pixelSize: 11
+            }
+        }
+
+        // Scrollable Catalog
+        Flickable {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            contentWidth: width
+            contentHeight: catalogCol.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
-            GhosttyMascot {
-                visible: root.controller && root.controller.is_searching_discover
-                anchors.centerIn: parent
-                theme: root.theme
-                size: "md"
-                mood: "loading"
-                caption: (root.theme ? root.theme.tr("disc_loading") : "Consultando catálogo de ") + root.provider.toUpperCase() + "..."
-            }
+            ColumnLayout {
+                id: catalogCol
+                width: parent.width
+                spacing: 14
 
-            ListView {
-                id: resultsList
-                visible: !root.controller || !root.controller.is_searching_discover
-                anchors.fill: parent
-                anchors.margins: 16
-                spacing: 8
-                clip: true
-                model: root.hits
-                onModelChanged: Qt.callLater(function() { resultsList.positionViewAtBeginning() })
-
-                header: Item {
-                    width: resultsList.width
-                    height: root.featuredHits.length === 3 ? (featHeaderCol.implicitHeight + 8) : 0
-                    visible: root.featuredHits.length === 3
-                    onHeightChanged: Qt.callLater(function() { resultsList.positionViewAtBeginning() })
-
-                    ColumnLayout {
-                        id: featHeaderCol
-                        width: parent.width
-                        spacing: 8
+                // DESTACADOS EN MODRINTH (3 cards horizontales)
+                ColumnLayout {
+                    visible: root.featuredHits.length > 0
+                    Layout.fillWidth: true
+                    spacing: 10
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 6
-                        Icon { Layout.preferredWidth: 12; Layout.preferredHeight: 12; width: 12; height: 12; name: "star"; filled: true; color: root.theme ? root.theme.accent : "#10b981" }
+                        spacing: 7
+                        Icon { Layout.preferredWidth: 14; Layout.preferredHeight: 14; name: "sparkles"; color: root.theme ? root.theme.accent : "#10b981" }
                         Text {
-                            text: (root.theme ? root.theme.tr("disc_featured") : "DESTACADOS EN") + " " + root.provider.toUpperCase()
-                            color: "#9ca3af"
-                            font.family: root.theme ? root.theme.monoFont : "Monospace"
-                            font.pixelSize: 10
-                            font.bold: true
+                            Layout.fillWidth: true
+                            text: "DESTACADOS EN " + root.provider.toUpperCase()
+                            color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.Bold
+                        }
+                        Text {
+                            visible: root.instancesModel && root.instancesModel.selected_name.length > 0
+                            text: "Destino: " + (root.instancesModel ? root.instancesModel.selected_name : "")
+                            color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11
                         }
                     }
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Layout.bottomMargin: 8
-                        spacing: 10
-
+                        spacing: 12
                         Repeater {
                             model: root.featuredHits
                             delegate: Rectangle {
-                                Layout.fillWidth: true
-                                Layout.preferredWidth: 1
-                                Layout.preferredHeight: 106
-                                height: 106
+                                required property var modelData
+                                Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.preferredHeight: 148
                                 radius: 12
-                                color: featArea.containsMouse ? "#14ffffff" : "#0bffffff"
+                                color: root.theme ? root.theme.bgCard : "#171b23"
                                 border.width: 1
-                                border.color: featArea.containsMouse ? (root.theme ? root.theme.rgba(root.theme.accent, 0.55) : "#10b981") : "#1fffffff"
+                                border.color: featCardArea.containsMouse ? (root.theme ? root.theme.accentBorder : "#5510b981") : (root.theme ? root.theme.borderHairline : "#0fffffff")
+
+                                MouseArea { id: featCardArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
 
                                 ColumnLayout {
-                                    anchors.fill: parent
-                                    anchors.margins: 12
-                                    spacing: 6
-
+                                    anchors.fill: parent; anchors.margins: 13; spacing: 8
                                     RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 10
+                                        Layout.fillWidth: true; spacing: 10
                                         Rectangle {
-                                            Layout.preferredWidth: 34; Layout.preferredHeight: 34
-                                            width: 34; height: 34; radius: 8; color: "#14ffffff"; clip: true
-                                            Icon {
-                                                visible: featImg.status !== Image.Ready
-                                                anchors.centerIn: parent
-                                                width: 16; height: 16; name: "package"; color: "#9ca3af"
-                                            }
+                                            Layout.preferredWidth: 40; Layout.preferredHeight: 40; radius: 9; color: "#0c0e12"; border.width: 1; border.color: "#14ffffff"; clip: true
                                             Image {
-                                                id: featImg
-                                                anchors.fill: parent
-                                                source: modelData.icon_url || ""
-                                                fillMode: Image.PreserveAspectCrop
-                                                asynchronous: true
+                                                anchors.fill: parent; anchors.margins: 2; source: modelData.icon_url || ""; fillMode: Image.PreserveAspectFit; smooth: true
+                                                visible: status === Image.Ready
                                             }
+                                            Icon { anchors.centerIn: parent; width: 18; height: 18; name: "package"; color: "#6b7280"; visible: !(modelData.icon_url || "").length }
                                         }
                                         ColumnLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 1
-                                            Text { Layout.fillWidth: true; text: modelData.title || ""; color: "#f3f4f6"; font.pixelSize: 12; font.bold: true; elide: Text.ElideRight }
-                                            Text { Layout.fillWidth: true; text: (modelData.author || "Autor") + " · " + Math.round((modelData.downloads || 0) / 1000) + "k"; color: "#9ca3af"; font.pixelSize: 10; elide: Text.ElideRight }
+                                            Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 1
+                                            Text { Layout.fillWidth: true; text: modelData.title || ""; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold; elide: Text.ElideRight }
+                                            Text { Layout.fillWidth: true; text: "por " + (modelData.author || ""); color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; elide: Text.ElideRight }
                                         }
                                     }
 
                                     Text {
-                                        Layout.fillWidth: true
-                                        Layout.fillHeight: true
-                                        text: modelData.description || ""
-                                        color: "#9ca3af"
-                                        font.pixelSize: 10
-                                        wrapMode: Text.WordWrap
-                                        maximumLineCount: 2
-                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true; Layout.fillHeight: true
+                                        text: modelData.description || ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11
+                                        wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
                                     }
-                                }
 
-                                MouseArea {
-                                    id: featArea
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        root.selectedHitForVersions = modelData
-                                        if (root.controller) {
-                                            root.controller.load_project_versions(
-                                                modelData.project_id,
-                                                root.loaderFilter,
-                                                root.versionFilter
-                                            )
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 6
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: root.formatDl(modelData.downloads) + " desc."
+                                            color: "#6b7280"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.features: root.theme ? root.theme.tnumFeatures : ({}); font.pixelSize: 10
+                                        }
+                                        GhostButton {
+                                            theme: root.theme; compact: true; buttonHeight: 28; cornerRadius: 8; iconName: "sliders"; pixelSize: 11
+                                            onClicked: {
+                                                root.selectedHitForVersions = modelData
+                                                if (root.controller) root.controller.load_project_versions(modelData.project_id, root.loaderFilter, root.versionFilter)
+                                            }
+                                        }
+                                        GhostButton {
+                                            theme: root.theme; variant: "primary"; buttonHeight: 28; cornerRadius: 8; pixelSize: 11; horizontalPadding: 11; iconName: "download"
+                                            text: modelData.project_type === "modpack" ? (root.theme ? root.theme.tr("new_instance") : "Crear") : (root.theme ? root.theme.tr("disc_install") : "Instalar")
+                                            onClicked: if (root.controller) root.controller.install_discover_item(root.instancesModel ? root.instancesModel.selected_id : "", modelData.project_id, modelData.title, modelData.project_type || root.projectType, modelData.icon_url || "", root.instancesModel && root.instancesModel.selected_loader.length > 0 ? root.instancesModel.selected_loader : root.loaderFilter, root.instancesModel && root.instancesModel.selected_version.length > 0 ? root.instancesModel.selected_version : root.versionFilter, "")
                                         }
                                     }
                                 }
                             }
                         }
                     }
-                    }
                 }
 
-                delegate: Rectangle {
-                    width: resultsList.width
-                    height: 76
-                    radius: 14
-                    color: rowArea.containsMouse ? "#12ffffff" : "#08ffffff"
-                    border.width: 1
-                    border.color: rowArea.containsMouse ? "#26ffffff" : "#14ffffff"
+                // CATÁLOGO COMPLETO
+                Text {
+                    text: "CATÁLOGO COMPLETO"
+                    color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.Bold
+                }
 
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.margins: 12
-                        spacing: 14
+                Repeater {
+                    model: root.hits
+                    delegate: Rectangle {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 68
+                        radius: 11
+                        color: root.theme ? root.theme.bgCard : "#171b23"
+                        border.width: 1
+                        border.color: hitRowArea.containsMouse ? (root.theme ? root.theme.borderStrong : "#1fffffff") : (root.theme ? root.theme.borderHairline : "#0fffffff")
 
-                        Rectangle {
-                            width: 50
-                            height: 50
-                            radius: 10
-                            color: "#22000000"
-                            border.width: 1
-                            border.color: "#1fffffff"
+                        MouseArea { id: hitRowArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
 
-                            Icon {
-                                visible: hitImg.status !== Image.Ready
-                                anchors.centerIn: parent
-                                width: 20; height: 20; name: "package"; color: "#9ca3af"
+                        RowLayout {
+                            anchors.fill: parent; anchors.leftMargin: 13; anchors.rightMargin: 13; spacing: 12
+                            Rectangle {
+                                Layout.preferredWidth: 42; Layout.preferredHeight: 42; radius: 9; color: "#0c0e12"; border.width: 1; border.color: "#14ffffff"; clip: true
+                                Image { anchors.fill: parent; anchors.margins: 2; source: modelData.icon_url || ""; fillMode: Image.PreserveAspectFit; smooth: true; visible: status === Image.Ready }
+                                Icon { anchors.centerIn: parent; width: 18; height: 18; name: "package"; color: "#6b7280"; visible: !(modelData.icon_url || "").length }
                             }
-                            Image {
-                                id: hitImg
-                                anchors.fill: parent
-                                anchors.margins: 2
-                                source: modelData.icon_url || "qrc:/qt/qml/com/ghostty/launcher/assets/minecraft-icon.png"
-                                fillMode: Image.PreserveAspectFit
-                            }
-                        }
-
-                        Column {
-                            Layout.fillWidth: true
-                            spacing: 3
-
-                            Row {
-                                spacing: 8
-                                Text {
-                                    text: modelData.title || ""
-                                    color: "#f3f4f6"
-                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                    font.pixelSize: 14
-                                    font.bold: true
+                            ColumnLayout {
+                                Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 2
+                                RowLayout {
+                                    spacing: 8
+                                    Text { text: modelData.title || ""; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
+                                    Text { text: "por " + (modelData.author || ""); color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
                                 }
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: ((root.theme && root.theme.language === "en") ? "by " : "por ") + (modelData.author || root.provider)
-                                    color: "#9ca3af"
-                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                    font.pixelSize: 11
-                                }
+                                Text { Layout.fillWidth: true; text: modelData.description || ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; elide: Text.ElideRight }
                             }
-
                             Text {
-                                width: parent.width
-                                text: modelData.description || ""
-                                color: "#d1d5db"
-                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                font.pixelSize: 11
-                                elide: Text.ElideRight
+                                text: root.formatDl(modelData.downloads)
+                                color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.features: root.theme ? root.theme.tnumFeatures : ({}); font.pixelSize: 11
                             }
-
-                            Text {
-                                text: ((modelData.downloads || 0) / 1000).toFixed(0) + "k" + (root.theme ? root.theme.tr("disc_downloads_suffix") : " descargas") + " · " + (modelData.categories || []).slice(0, 4).join(", ")
-                                color: "#9ca3af"
-                                font.family: root.theme ? root.theme.monoFont : "Monospace"
-                                font.pixelSize: 10
-                            }
-                        }
-
-                        // Select specific version button
-                        Rectangle {
-                            height: 32
-                            width: verRow.implicitWidth + 18
-                            radius: 8
-                            color: verArea.containsMouse ? "#1affffff" : "#0dffffff"
-                            border.width: 1
-                            border.color: "#22ffffff"
-
-                            Row {
-                                id: verRow
-                                anchors.centerIn: parent
-                                spacing: 5
-                                Icon { width: 12; height: 12; name: "sliders"; color: "#d1d5db"; anchors.verticalCenter: parent.verticalCenter }
-                                Text { text: root.theme ? root.theme.tr("disc_versions") : "Versiones"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; anchors.verticalCenter: parent.verticalCenter }
-                            }
-
-                            MouseArea {
-                                id: verArea
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
+                            GhostButton {
+                                theme: root.theme; buttonHeight: 32; cornerRadius: 8; iconName: "sliders"; pixelSize: 11
+                                text: root.theme ? root.theme.tr("disc_versions") : "Versiones"
                                 onClicked: {
                                     root.selectedHitForVersions = modelData
-                                    if (root.controller) {
-                                        root.controller.load_project_versions(
-                                            modelData.project_id,
-                                            root.loaderFilter,
-                                            root.versionFilter
-                                        )
-                                    }
+                                    if (root.controller) root.controller.load_project_versions(modelData.project_id, root.loaderFilter, root.versionFilter)
                                 }
+                            }
+                            GhostButton {
+                                theme: root.theme; variant: "primary"; buttonHeight: 32; cornerRadius: 8; iconName: "download"; pixelSize: 11; horizontalPadding: 13
+                                text: modelData.project_type === "modpack" ? (root.theme ? root.theme.tr("new_instance") : "Nueva") : (root.theme ? root.theme.tr("disc_install") : "Instalar")
+                                onClicked: if (root.controller) root.controller.install_discover_item(root.instancesModel ? root.instancesModel.selected_id : "", modelData.project_id, modelData.title, modelData.project_type || root.projectType, modelData.icon_url || "", root.instancesModel && root.instancesModel.selected_loader.length > 0 ? root.instancesModel.selected_loader : root.loaderFilter, root.instancesModel && root.instancesModel.selected_version.length > 0 ? root.instancesModel.selected_version : root.versionFilter, "")
                             }
                         }
-
-                        // Install button
-                        Rectangle {
-                            height: 32
-                            width: instBtnRow.implicitWidth + 22
-                            radius: 8
-                            color: instBtnArea.containsMouse ? (root.theme ? root.theme.accentHover : "#34d399") : (root.theme ? root.theme.accent : "#10b981")
-
-                            SoftGlow {
-                                anchors.fill: parent
-                                z: -1
-                                radius: 8
-                                spread: 1
-                                blurMax: 20
-                                blurAmount: 0.85
-                                glowColor: root.theme ? root.theme.accent : "#10b981"
-                                glowOpacity: instBtnArea.containsMouse ? 0.56 : 0.28
-                            }
-
-                            Row {
-                                id: instBtnRow
-                                anchors.centerIn: parent
-                                spacing: 6
-                                Icon { width: 12; height: 12; name: "download"; color: "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
-                                Text {
-                                    text: modelData.project_type === "modpack"
-                                        ? (root.theme ? root.theme.tr("new_instance") : "Nueva Estancia")
-                                        : (root.theme ? root.theme.tr("disc_install") : "Instalar")
-                                    color: "#ffffff"
-                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                    font.pixelSize: 11
-                                    font.bold: true
-                                    anchors.verticalCenter: parent.verticalCenter
-                                }
-                            }
-
-                            MouseArea {
-                                id: instBtnArea
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    if (!root.controller) return
-                                    root.controller.install_discover_item(
-                                        root.instancesModel ? root.instancesModel.selected_id : "",
-                                        modelData.project_id,
-                                        modelData.title,
-                                        modelData.project_type || root.projectType,
-                                        modelData.icon_url || "",
-                                        root.instancesModel && root.instancesModel.selected_loader.length > 0 ? root.instancesModel.selected_loader : root.loaderFilter,
-                                        root.instancesModel && root.instancesModel.selected_version.length > 0 ? root.instancesModel.selected_version : root.versionFilter,
-                                        ""
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    MouseArea {
-                        id: rowArea
-                        anchors.fill: parent
-                        z: -1
-                        hoverEnabled: true
                     }
                 }
             }
         }
     }
 
-    // Version Selector Modal Drawer
-    Rectangle {
-        visible: root.selectedHitForVersions !== null
-        anchors.fill: parent
-        color: "#b306080c"
-        z: 50
+    // Modal de Versiones usando ModalShell LEGO (click fuera/Esc/X)
+    ModalShell {
+        theme: root.theme
+        isOpen: root.selectedHitForVersions !== null
+        modalWidth: 520
+        modalMaxHeight: 460
+        title: root.selectedHitForVersions ? (root.selectedHitForVersions.title || "") : ""
+        subtitle: "Selecciona una versión específica para instalar"
+        headerIcon: "sliders"
+        onCloseRequested: root.selectedHitForVersions = null
 
-        MouseArea {
-            anchors.fill: parent
-            onClicked: root.selectedHitForVersions = null
-        }
+        ListView {
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(320, Math.max(120, contentHeight))
+            clip: true
+            spacing: 6
+            model: root.versionsList
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
-        Rectangle {
-            anchors.centerIn: parent
-            width: Math.min(parent.width - 36, 580)
-            height: Math.min(parent.height - 36, 440)
-            radius: 18
-            color: root.theme ? root.theme.bgSurface : "#14171e"
-            border.width: 1
-            border.color: root.theme ? root.theme.borderStrong : "#29ffffff"
-
-            // Consume clicks inside the version modal card so empty space clicks never close it
-            MouseArea { anchors.fill: parent }
-
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: 18
-                spacing: 12
-
+            delegate: Rectangle {
+                required property var modelData
+                width: ListView.view.width; height: 50; radius: 10
+                color: root.theme ? root.theme.bgCard : "#171b23"; border.width: 1; border.color: root.theme ? root.theme.borderHairline : "#0fffffff"
                 RowLayout {
-                    Layout.fillWidth: true
-                    Text {
-                        Layout.fillWidth: true
-                        text: root.selectedHitForVersions ? ((root.theme ? root.theme.tr("disc_versions") : "Versiones") + " · " + root.selectedHitForVersions.title) : ""
-                        color: "#f3f4f6"
-                        font.family: root.theme ? root.theme.displayFont : "Sans Serif"
-                        font.pixelSize: 16
-                        font.bold: true
-                        elide: Text.ElideRight
+                    anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 8
+                    ColumnLayout {
+                        Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 1
+                        Text { Layout.fillWidth: true; text: modelData.version_number || modelData.name || ""; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.Bold; elide: Text.ElideRight }
+                        Text { Layout.fillWidth: true; text: (modelData.loaders || []).join(", ") + " · " + (modelData.game_versions || []).slice(0, 3).join(", "); color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; elide: Text.ElideRight }
                     }
-                    MouseArea {
-                        width: 28; height: 28
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.selectedHitForVersions = null
-                        Icon { anchors.centerIn: parent; width: 14; height: 14; name: "x"; color: "#9ca3af" }
-                    }
-                }
-
-                Rectangle { Layout.fillWidth: true; height: 1; color: "#1affffff" }
-
-                ListView {
-                    id: verListView
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    clip: true
-                    spacing: 6
-                    model: root.versionsList
-
-                    delegate: Rectangle {
-                        width: verListView.width
-                        height: 46
-                        radius: 10
-                        color: "#0bffffff"
-                        border.width: 1
-                        border.color: "#1affffff"
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
-                            spacing: 10
-
-                            Column {
-                                Layout.fillWidth: true
-                                Text {
-                                    text: (modelData.name || modelData.version_number || "")
-                                    color: "#f3f4f6"
-                                    font.pixelSize: 12
-                                    font.bold: true
-                                    elide: Text.ElideRight
-                                }
-                                Text {
-                                    text: (modelData.loaders || []).join(", ").toUpperCase() + " · MC " + (modelData.game_versions || []).slice(0, 3).join(", ")
-                                    color: "#9ca3af"
-                                    font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
-                                    font.pixelSize: 10
-                                }
+                    GhostButton {
+                        theme: root.theme; variant: "primary"; buttonHeight: 30; cornerRadius: 8; pixelSize: 11
+                        text: root.theme ? root.theme.tr("disc_install") : "Instalar"
+                        onClicked: {
+                            if (root.controller && root.selectedHitForVersions) {
+                                root.controller.install_discover_item(root.instancesModel ? root.instancesModel.selected_id : "", root.selectedHitForVersions.project_id, root.selectedHitForVersions.title, root.selectedHitForVersions.project_type || root.projectType, root.selectedHitForVersions.icon_url || "", root.loaderFilter, root.versionFilter, modelData.id || "")
                             }
-
-                            Rectangle {
-                                height: 28
-                                width: Math.max(84, instVerTxt.implicitWidth + 24)
-                                radius: 7
-                                clip: true
-                                color: root.theme ? root.theme.accent : "#10b981"
-                                Rectangle {
-                                    anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
-                                    anchors.leftMargin: 6; anchors.rightMargin: 6; height: 1; color: "#55ffffff"
-                                }
-                                Text {
-                                    id: instVerTxt
-                                    anchors.centerIn: parent
-                                    text: root.theme ? root.theme.tr("disc_install") : "Instalar"
-                                    color: "#ffffff"
-                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                    font.pixelSize: 11
-                                    font.bold: true
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        if (root.controller && root.selectedHitForVersions) {
-                                            root.controller.install_discover_item(
-                                                root.instancesModel ? root.instancesModel.selected_id : "",
-                                                root.selectedHitForVersions.project_id,
-                                                root.selectedHitForVersions.title,
-                                                root.selectedHitForVersions.project_type || root.projectType,
-                                                root.selectedHitForVersions.icon_url || "",
-                                                root.loaderFilter,
-                                                root.versionFilter,
-                                                modelData.id
-                                            )
-                                        }
-                                        root.selectedHitForVersions = null
-                                    }
-                                }
-                            }
+                            root.selectedHitForVersions = null
                         }
                     }
                 }

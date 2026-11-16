@@ -2,15 +2,15 @@ import QtQuick
 
 Rectangle {
     id: root
+    property var theme
     property string username: "GhostPlayer"
     property string uuid: ""
     property string skinUrl: ""
     width: 28
     height: 28
-    radius: 6
-    color: "#22000000"
-    border.width: 1
-    border.color: "#26ffffff"
+    radius: width * 0.5
+    color: "#33000000"
+    border.width: 0
     clip: true
 
     readonly property bool hasDirectSkinTexture: skinUrl.indexOf("data:image/") === 0 ||

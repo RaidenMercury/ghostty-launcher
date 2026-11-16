@@ -70,7 +70,7 @@ Canvas {
             ctx.moveTo(12, 5); ctx.lineTo(12, 19)
             ctx.moveTo(5, 12); ctx.lineTo(19, 12)
             ctx.stroke()
-        } else if (n === "x") {
+        } else if (n === "x" || n === "close") {
             ctx.beginPath()
             ctx.moveTo(18, 6); ctx.lineTo(6, 18)
             ctx.moveTo(6, 6); ctx.lineTo(18, 18)
@@ -79,7 +79,7 @@ Canvas {
             ctx.beginPath()
             ctx.moveTo(20, 6); ctx.lineTo(9, 17); ctx.lineTo(4, 12)
             ctx.stroke()
-        } else if (n === "chevron-down") {
+        } else if (n === "chevron-down" || n === "chevron_down") {
             ctx.beginPath()
             ctx.moveTo(6, 9); ctx.lineTo(12, 15); ctx.lineTo(18, 9)
             ctx.stroke()
@@ -218,6 +218,74 @@ Canvas {
             ctx.moveTo(10, 14); ctx.lineTo(20, 4)
             ctx.moveTo(18, 14); ctx.lineTo(18, 19); ctx.lineTo(5, 19); ctx.lineTo(5, 6); ctx.lineTo(10, 6)
             ctx.stroke()
+        } else if (n === "clock") {
+            ctx.beginPath()
+            ctx.arc(12, 12, 9, 0, Math.PI * 2)
+            ctx.moveTo(12, 7); ctx.lineTo(12, 12); ctx.lineTo(15.5, 14)
+            ctx.stroke()
+        } else if (n === "save") {
+            ctx.beginPath()
+            ctx.moveTo(19, 21); ctx.lineTo(5, 21); ctx.lineTo(3, 19); ctx.lineTo(3, 5); ctx.lineTo(5, 3); ctx.lineTo(16, 3); ctx.lineTo(21, 8); ctx.lineTo(21, 19); ctx.closePath()
+            ctx.moveTo(17, 21); ctx.lineTo(17, 13); ctx.lineTo(7, 13); ctx.lineTo(7, 21)
+            ctx.moveTo(7, 3); ctx.lineTo(7, 8); ctx.lineTo(15, 8)
+            ctx.stroke()
+        } else if (n === "share") {
+            ctx.beginPath()
+            ctx.arc(18, 5, 2.8, 0, Math.PI * 2)
+            ctx.moveTo(8.8, 12)
+            ctx.arc(6, 12, 2.8, 0, Math.PI * 2)
+            ctx.moveTo(20.8, 19)
+            ctx.arc(18, 19, 2.8, 0, Math.PI * 2)
+            ctx.moveTo(8.6, 13.5); ctx.lineTo(15.4, 17.5)
+            ctx.moveTo(15.4, 6.5); ctx.lineTo(8.6, 10.5)
+            ctx.stroke()
+        } else if (n === "sparkles") {
+            ctx.beginPath()
+            ctx.moveTo(12, 3); ctx.lineTo(13.8, 8.2); ctx.lineTo(19, 10); ctx.lineTo(13.8, 11.8); ctx.lineTo(12, 17); ctx.lineTo(10.2, 11.8); ctx.lineTo(5, 10); ctx.lineTo(10.2, 8.2); ctx.closePath()
+            ctx.stroke()
+            ctx.beginPath()
+            ctx.moveTo(19, 15); ctx.lineTo(19, 21)
+            ctx.moveTo(16, 18); ctx.lineTo(22, 18)
+            ctx.stroke()
+        } else if (n === "layers") {
+            ctx.beginPath()
+            ctx.moveTo(12, 3); ctx.lineTo(21, 8); ctx.lineTo(12, 13); ctx.lineTo(3, 8); ctx.closePath()
+            ctx.moveTo(3, 12.5); ctx.lineTo(12, 17.5); ctx.lineTo(21, 12.5)
+            ctx.moveTo(3, 17); ctx.lineTo(12, 22); ctx.lineTo(21, 17)
+            ctx.stroke()
+        } else if (n === "image") {
+            ctx.beginPath()
+            ctx.roundedRect(3, 4, 18, 16, 2.5, 2.5)
+            ctx.moveTo(3, 16); ctx.lineTo(8.5, 11); ctx.lineTo(13.5, 15.5); ctx.lineTo(16.5, 13); ctx.lineTo(21, 17)
+            ctx.stroke()
+            ctx.beginPath(); ctx.arc(8.5, 8.5, 1.5, 0, Math.PI * 2); ctx.fill()
+        } else if (n === "monitor") {
+            ctx.beginPath()
+            ctx.roundedRect(3, 4, 18, 12, 2, 2)
+            ctx.moveTo(8, 20); ctx.lineTo(16, 20)
+            ctx.moveTo(12, 16); ctx.lineTo(12, 20)
+            ctx.stroke()
+        } else if (n === "loader") {
+            ctx.beginPath()
+            ctx.arc(12, 12, 8, -0.4, Math.PI * 1.4)
+            ctx.stroke()
+        } else if (n === "circle_dot") {
+            ctx.beginPath()
+            ctx.arc(12, 12, 8.5, 0, Math.PI * 2)
+            ctx.stroke()
+            ctx.beginPath(); ctx.arc(12, 12, 2.6, 0, Math.PI * 2); ctx.fill()
+        } else if (n === "alert") {
+            ctx.beginPath()
+            ctx.moveTo(12, 3); ctx.lineTo(21, 19); ctx.lineTo(3, 19); ctx.closePath()
+            ctx.moveTo(12, 9); ctx.lineTo(12, 13.5)
+            ctx.moveTo(12, 16.5); ctx.lineTo(12.05, 16.5)
+            ctx.stroke()
+        } else if (n === "help") {
+            ctx.beginPath()
+            ctx.arc(12, 12, 9, 0, Math.PI * 2)
+            ctx.stroke()
+            ctx.beginPath(); ctx.arc(12, 16.5, 0.8, 0, Math.PI * 2); ctx.fill()
+            ctx.beginPath(); ctx.moveTo(9.8, 9.2); ctx.bezierCurveTo(9.8, 7.2, 14.5, 7.2, 14.2, 10.2); ctx.lineTo(12, 12); ctx.lineTo(12, 13.5); ctx.stroke()
         } else {
             ctx.beginPath()
             ctx.arc(12, 12, 7, 0, Math.PI * 2)

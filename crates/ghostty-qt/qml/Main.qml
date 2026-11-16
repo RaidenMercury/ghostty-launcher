@@ -144,8 +144,13 @@ ApplicationWindow {
             } else if (step === 48) {
                 windowBg.grabToImage(function(res) { res.saveToFile(dir + "/10_qt_scale115.png") })
             } else if (step === 49) {
+                headerBar.debugForcePlaying = true
+            } else if (step === 51) {
+                windowBg.grabToImage(function(res) { res.saveToFile(dir + "/11_qt_playing_115.png") })
+            } else if (step === 52) {
+                headerBar.debugForcePlaying = false
                 theme.uiScale = 1.0
-            } else if (step >= 51) {
+            } else if (step >= 54) {
                 controller.exit_app(0)
             }
             step = step + 1
@@ -270,16 +275,16 @@ ApplicationWindow {
                 || GraphicsInfo.api === GraphicsInfo.Vulkan
                 || GraphicsInfo.api === GraphicsInfo.Metal
 
-            opacity: (window.isAnyOverlayOpen && (!hardwareBlurSupported || theme.backdropMode === "solid")) ? 0.32 : 1.0
+            opacity: (window.isAnyOverlayOpen && (!hardwareBlurSupported || theme.backdropMode === "translucent")) ? 0.32 : 1.0
             Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
-            layer.enabled: window.isAnyOverlayOpen && hardwareBlurSupported && theme && theme.backdropMode !== "solid"
+            layer.enabled: window.isAnyOverlayOpen && hardwareBlurSupported && theme && theme.backdropMode !== "translucent"
             layer.effect: MultiEffect {
                 autoPaddingEnabled: false
                 blurEnabled: true
                 blurMax: 28
-                blur: window.isAnyOverlayOpen ? (theme.backdropMode === "balanced" ? 0.48 : 0.72) : 0.0
-                saturation: window.isAnyOverlayOpen ? -0.08 : 0.0
+                blur: window.isAnyOverlayOpen ? 0.65 : 0.0
+                saturation: window.isAnyOverlayOpen ? -0.06 : 0.0
                 Behavior on blur { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
             }
 
@@ -327,29 +332,17 @@ ApplicationWindow {
                 onClicked: window.switchTab("instances")
             }
 
-            // Soft GPU-blurred ambient glow & WebKit-grade drop shadow behind floating drawer (zero double rings!)
-            SoftGlow {
-                x: floatingIslandBox.x
-                y: floatingIslandBox.y
-                width: floatingIslandBox.width
-                height: floatingIslandBox.height
-                radius: 20
-                spread: 4
-                blurMax: 44
-                blurAmount: 0.92
-                glowColor: theme.accent
-                glowOpacity: 0.20
-            }
+            // Sombra suave estilo .workbench-drawer sin aureolas de neón grandes
             SoftGlow {
                 x: floatingIslandBox.x
                 y: floatingIslandBox.y
                 width: floatingIslandBox.width
                 height: floatingIslandBox.height
                 shadowOnly: true
-                radius: 20
-                shadowBlur: 0.92
-                shadowColor: "#e8000000"
-                shadowOffsetY: 14
+                radius: 14
+                shadowBlur: 0.78
+                shadowColor: "#d6000000"
+                shadowOffsetY: 12
             }
 
             Item {
@@ -506,12 +499,14 @@ ApplicationWindow {
         id: accountModal
         theme: theme
         controller: controller
+        blurSource: mainBodyArea
     }
 
     CreateInstanceModal {
         id: createModal
         theme: theme
         controller: controller
+        blurSource: mainBodyArea
     }
 
     InstanceSettingsModal {
@@ -519,6 +514,7 @@ ApplicationWindow {
         theme: theme
         controller: controller
         instancesModel: instancesModel
+        blurSource: mainBodyArea
         onRequestDelete: function(instId, instName) {
             confirmModal.openConfirm(
                 theme.tr("delete_instance_title"),
@@ -535,11 +531,13 @@ ApplicationWindow {
         theme: theme
         controller: controller
         instancesModel: instancesModel
+        blurSource: mainBodyArea
     }
 
     ConfirmModal {
         id: confirmModal
         theme: theme
+        blurSource: mainBodyArea
     }
 
     ContextMenu {

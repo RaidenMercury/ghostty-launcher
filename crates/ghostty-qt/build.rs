@@ -84,6 +84,26 @@ fn main() {
             .alias("fonts/Minecraft.otf"),
         QResourceFile::new("../../src/assets/fonts/Minecraft-Bold.otf")
             .alias("fonts/Minecraft-Bold.otf"),
+        QResourceFile::new("assets/fonts/Inter-Regular.otf")
+            .alias("fonts/Inter-Regular.otf"),
+        QResourceFile::new("assets/fonts/Inter-Medium.otf")
+            .alias("fonts/Inter-Medium.otf"),
+        QResourceFile::new("assets/fonts/Inter-SemiBold.otf")
+            .alias("fonts/Inter-SemiBold.otf"),
+        QResourceFile::new("assets/fonts/Inter-Bold.otf")
+            .alias("fonts/Inter-Bold.otf"),
+        QResourceFile::new("assets/fonts/Inter-ExtraBold.otf")
+            .alias("fonts/Inter-ExtraBold.otf"),
+        QResourceFile::new("assets/fonts/JetBrainsMono-Regular.ttf")
+            .alias("fonts/JetBrainsMono-Regular.ttf"),
+        QResourceFile::new("assets/fonts/JetBrainsMono-Medium.ttf")
+            .alias("fonts/JetBrainsMono-Medium.ttf"),
+        QResourceFile::new("assets/fonts/JetBrainsMono-Bold.ttf")
+            .alias("fonts/JetBrainsMono-Bold.ttf"),
+        QResourceFile::new("assets/fonts/Silkscreen-Regular.ttf")
+            .alias("fonts/Silkscreen-Regular.ttf"),
+        QResourceFile::new("assets/fonts/Silkscreen-Bold.ttf")
+            .alias("fonts/Silkscreen-Bold.ttf"),
     ];
 
     for p in PARTICLE_FILES {
@@ -102,8 +122,22 @@ fn main() {
         QmlModule::new("com.ghostty.launcher")
             .version(1, 0)
             .qml_files([
+                "qml/I18n.qml",
                 "qml/Theme.qml",
                 "qml/SoftGlow.qml",
+                "qml/atoms/BackdropBlur.qml",
+                "qml/atoms/GhostButton.qml",
+                "qml/atoms/GlassInput.qml",
+                "qml/atoms/GlassSelect.qml",
+                "qml/atoms/PillFilter.qml",
+                "qml/atoms/AccordionSection.qml",
+                "qml/atoms/ModalShell.qml",
+                "qml/atoms/AccountQuickPopover.qml",
+                "qml/atoms/InstanceSidebarCard.qml",
+                "qml/settings/SettingsSidebar.qml",
+                "qml/settings/SettingsGeneralTab.qml",
+                "qml/settings/SettingsAppearanceTab.qml",
+                "qml/settings/SettingsSystemTabs.qml",
                 "qml/Icon.qml",
                 "qml/GhosttyMascot.qml",
                 "qml/InstanceIcon.qml",

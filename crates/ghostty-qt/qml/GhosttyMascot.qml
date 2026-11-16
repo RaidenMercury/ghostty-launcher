@@ -9,6 +9,8 @@ Item {
     property bool interactive: true
     property bool showFrame: true
 
+    signal mascotTapped()
+
     readonly property int boxSize: size === "sm" ? 44 : (size === "md" ? 72 : 108)
     readonly property int imgSize: showFrame ? (size === "sm" ? 36 : (size === "md" ? 56 : 84)) : boxSize
     property int clickSeq: 0
@@ -46,15 +48,31 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
 
-        // Ambient soft circular aura behind mascot
-        Rectangle {
+        // Ambient soft circular aura behind mascot (radial falloff sin borde duro)
+        Canvas {
             id: haloRing
             anchors.centerIn: parent
-            width: root.boxSize + 18
-            height: root.boxSize + 18
-            radius: width * 0.5
-            color: root.theme ? root.theme.rgba(root.auraColor, root.isBusyMood ? 0.22 : 0.14) : "#2410b981"
-            opacity: root.isBusyMood ? 0.85 : 0.65
+            width: root.boxSize + 24
+            height: root.boxSize + 24
+            property color tint: root.auraColor
+            property bool busy: root.isBusyMood
+            onTintChanged: requestPaint()
+            onBusyChanged: requestPaint()
+            Component.onCompleted: requestPaint()
+            onPaint: {
+                var ctx = getContext("2d")
+                ctx.reset()
+                var cx = width * 0.5
+                var cy = height * 0.5
+                var g = ctx.createRadialGradient(cx, cy, 2, cx, cy, cx)
+                var c = Qt.color(root.auraColor)
+                var topA = root.isBusyMood ? 0.34 : 0.24
+                g.addColorStop(0.0, Qt.rgba(c.r, c.g, c.b, topA))
+                g.addColorStop(0.5, Qt.rgba(c.r, c.g, c.b, topA * 0.32))
+                g.addColorStop(1.0, "transparent")
+                ctx.fillStyle = g
+                ctx.fillRect(0, 0, width, height)
+            }
 
             SequentialAnimation on scale {
                 running: root.visible && root.isBusyMood && (!root.theme || root.theme.motionMode !== "reduced")
@@ -189,9 +207,10 @@ Item {
                 root.reactionText = msgs[root.clickSeq % msgs.length]
                 root.clickSeq += 1
                 reactionTimer.restart()
-                if (!root.theme || root.theme.motionMode !== "reduced") {
+                if (!root.theme || !root.theme.isReducedMotion) {
                     celebrateAnim.restart()
                 }
+                root.mascotTapped()
             }
         }
     }

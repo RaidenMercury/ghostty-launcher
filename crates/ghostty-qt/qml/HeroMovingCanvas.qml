@@ -56,7 +56,7 @@ Item {
 
     Timer {
         interval: 34
-        running: root.visible && root.active && (!root.theme || (root.theme.ambientArtworkEnabled && root.theme.motionMode !== "reduced"))
+        running: root.visible && root.active && (!root.theme || (root.theme.ambientArtworkEnabled && !root.theme.isReducedMotion))
         repeat: true
         onTriggered: {
             root.phase += 0.032
@@ -79,8 +79,8 @@ Item {
             var h = height
             if (w <= 0 || h <= 0) return
 
-            // Clip drawing strictly to the hero card's top rounded corners (radius 18)
-            var cr = Math.min(18, w * 0.5, h * 0.5)
+            // Clip drawing strictly to the hero card's top rounded corners (radius 14)
+            var cr = Math.min(14, w * 0.5, h * 0.5)
             ctx.beginPath()
             ctx.moveTo(0, h)
             ctx.lineTo(0, cr)
@@ -91,11 +91,10 @@ Item {
             ctx.closePath()
             ctx.clip()
 
-            var bgVoid = root.theme ? root.theme.bgVoid : "#0c0e12"
-            var bgSurface = root.theme ? root.theme.bgSurface : "#14171e"
+            var bgSurface = root.theme ? root.theme.bgSurface : "#12151b"
             var accent = root.theme ? Qt.color(root.theme.accent) : Qt.color("#10b981")
 
-            ctx.fillStyle = bgVoid
+            ctx.fillStyle = bgSurface
             ctx.fillRect(0, 0, w, h)
 
             // Primary theme-accent ambient glow (matching WebKit HeroMovingCanvas 1:1)

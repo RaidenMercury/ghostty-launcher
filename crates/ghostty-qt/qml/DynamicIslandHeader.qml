@@ -1,64 +1,74 @@
 import QtQuick
 import QtQuick.Layouts
+import "atoms"
 
 Item {
     id: root
+    height: 70
+    z: 60
+
     property var theme
     property var controller
     property var instancesModel
     property string currentTab: "instances"
     property bool isIslandExpanded: false
+    property string mascotMood: "idle"
     property int sessionSeconds: 0
+    property bool accountMenuOpen: false
+    property int hoveredIndex: -1
+    property bool debugForcePlaying: false
 
     signal tabSelected(string tabId)
     signal closeIsland()
     signal openCreateInstance()
     signal openAccountModal()
     signal openLogsModal()
+    signal mascotClicked()
 
-    height: 76
+    readonly property bool isPlaying: debugForcePlaying || (root.controller && root.controller.playing_instance_id.length > 0)
+    readonly property bool hasLiveActivity: debugForcePlaying || (root.controller && (root.controller.is_launching || root.controller.playing_instance_id.length > 0))
+    readonly property bool isDownloading: !debugForcePlaying && root.controller && ((root.controller.is_launching && !root.isPlaying) || (root.controller.launch_progress > 0 && root.controller.launch_progress < 100))
+    readonly property bool showCloseBtn: root.isIslandExpanded && root.currentTab !== "instances"
 
-    property string hoveredTabLabel: ""
-    property real hoveredTabCenterX: 0
-    property bool accountMenuOpen: false
+    // Cálculo responsive REAL por espacio restante entre Marca + Acciones Derechas (cero solapamiento!)
+    readonly property real baseLeftBrandW: 258 // Mascota 44 + GHOSTTY LAUNCHER
+    readonly property real compactLeftBrandW: 146 // Mascota 44 + GHOSTTY
+    readonly property real baseRightW: 365 // + Nueva Estancia (158) + Cuenta pill (195) + gap
+    readonly property real compactRightW: 245 // [+] (40) + Cuenta pill (195) + gap
+    readonly property real navStripW: 204 // 4 * 48 + 3 * 4
+    readonly property real closeBtnReserve: root.showCloseBtn ? 38 : 0
+
+    readonly property real liveReserveFull: root.hasLiveActivity ? (root.isPlaying ? 310 : 196) : 0
+    readonly property real desiredFullW: 24 + navStripW + liveReserveFull + closeBtnReserve
+
+    readonly property bool compactBrand: (root.width - 44 - baseLeftBrandW - baseRightW - 24) < desiredFullW
+    readonly property bool showNewInstLabel: (root.width - 44 - (compactBrand ? compactLeftBrandW : baseLeftBrandW) - baseRightW - 24) >= (navStripW + 24 + (root.hasLiveActivity ? 255 : 0) + closeBtnReserve)
+    readonly property real effectiveLeftW: compactBrand ? compactLeftBrandW : baseLeftBrandW
+    readonly property real effectiveRightW: showNewInstLabel ? baseRightW : compactRightW
+    readonly property real maxAvailableCenterW: Math.max(navStripW + 24, root.width - 44 - effectiveLeftW - effectiveRightW - 24)
+    readonly property bool compactLogsBtn: (maxAvailableCenterW - navStripW - closeBtnReserve - 24) < 300
 
     readonly property var accountsList: {
-        try {
-            return JSON.parse(controller ? controller.accounts_json : "[]")
-        } catch (e) {
-            return []
-        }
+        try { return JSON.parse(root.controller ? root.controller.accounts_json : "[]") }
+        catch (e) { return [] }
     }
-
-    readonly property var navTabs: [
-        { id: "instances", label: root.theme ? root.theme.tr("nav_instances") : "Estancias", icon: "gamepad" },
-        { id: "discover",  label: root.theme ? root.theme.tr("nav_discover")  : "Explorar",  icon: "compass" },
-        { id: "mods",      label: root.theme ? root.theme.tr("nav_mods")      : "Contenido", icon: "package" },
-        { id: "settings",  label: root.theme ? root.theme.tr("nav_settings")  : "Ajustes",   icon: "settings" }
-    ]
-
-    function formatElapsed(sec) {
-        var m = Math.floor(sec / 60)
-        var s = sec % 60
-        return (m < 10 ? "0" + m : "" + m) + ":" + (s < 10 ? "0" + s : "" + s)
-    }
+    readonly property string activeAccountSkin: root.controller ? root.controller.active_account_skin : ""
+    readonly property int activeTabIdx: currentTab === "discover" ? 1 : (currentTab === "mods" ? 2 : (currentTab === "settings" ? 3 : 0))
 
     Timer {
         interval: 1000
-        running: root.controller ? (root.controller.playing_instance_id.length > 0) : false
+        running: root.isPlaying
         repeat: true
         onRunningChanged: if (running) root.sessionSeconds = 0
         onTriggered: root.sessionSeconds += 1
     }
 
-    readonly property bool hasLiveActivity: root.controller && (root.controller.is_launching || root.controller.playing_instance_id.length > 0)
-    readonly property bool isPlaying: root.controller && root.controller.playing_instance_id.length > 0
-    readonly property bool isDownloading: root.controller && ((root.controller.is_launching && !root.isPlaying) || (root.controller.launch_progress > 0 && root.controller.launch_progress < 100))
-    readonly property bool compactBrand: root.width < 1180 && (root.hasLiveActivity || root.isIslandExpanded)
-    readonly property bool showNewInstLabel: root.width >= (root.hasLiveActivity ? 1140 : 960)
-    readonly property bool compactLogsBtn: root.width < 1180
+    function formatElapsed(sec) {
+        var mins = Math.floor(sec / 60)
+        var rem = sec % 60
+        return (mins < 10 ? "0" : "") + mins + ":" + (rem < 10 ? "0" : "") + rem
+    }
 
-    // Top Header Bar: structured 3-zone RowLayout so Dynamic Island NEVER overlaps Left Brand or Right Actions
     RowLayout {
         id: headerLayout
         anchors.fill: parent
@@ -66,229 +76,120 @@ Item {
         anchors.rightMargin: 22
         spacing: 12
 
-        // Left: Ghostty Mascot + GHOSTTY LAUNCHER
-        Row {
-            id: leftBrand
+        // Izquierda: Mascota limpia sin recuadro + GHOSTTY LAUNCHER en Inter ExtraBold
+        RowLayout {
             Layout.alignment: Qt.AlignVCenter
-            spacing: 10
-
-            Item {
-                width: 40
-                height: 40
-                anchors.verticalCenter: parent.verticalCenter
-
-                // Soft Gaussian radial bloom behind mascot (zero hard rings!)
-                SoftGlow {
-                    anchors.centerIn: parent
-                    width: 34
-                    height: 34
-                    radius: 17
-                    blurMax: 24
-                    blurAmount: 0.92
-                    glowColor: root.theme ? root.theme.accent : "#10b981"
-                    glowOpacity: root.hasLiveActivity ? 0.42 : 0.18
-                }
-
-                GhosttyMascot {
-                    anchors.centerIn: parent
-                    theme: root.theme
-                    size: "sm"
-                    showFrame: false
-                    mood: (root.controller && root.controller.is_launching) ? "launching" :
-                          ((root.controller && (root.controller.is_searching_discover || root.controller.is_downloading_java || root.controller.is_auditing_mods || root.controller.is_preparing_horizon)) ? "loading" :
-                          (root.isPlaying ? "happy" : "idle"))
-                }
+            spacing: 12
+            GhosttyMascot {
+                theme: root.theme
+                mood: root.mascotMood
+                size: "sm"
+                showFrame: false
+                onMascotTapped: root.mascotClicked()
             }
-
             Row {
-                anchors.verticalCenter: parent.verticalCenter
                 spacing: 6
+                Layout.alignment: Qt.AlignVCenter
                 Text {
                     text: "GHOSTTY"
-                    color: root.theme ? root.theme.textPrimary : "#f3f4f6"
+                    color: root.theme ? root.theme.textPrimary : "#f4f6f9"
                     font.family: root.theme ? root.theme.displayFont : "Sans Serif"
-                    font.pixelSize: root.width < 1120 ? 17 : 20
-                    font.bold: true
-                    font.letterSpacing: 0.8
+                    font.pixelSize: 19
+                    font.weight: Font.ExtraBold
+                    font.letterSpacing: -0.3
                 }
                 Text {
                     visible: !root.compactBrand
                     text: "LAUNCHER"
                     color: root.theme ? root.theme.accent : "#10b981"
                     font.family: root.theme ? root.theme.displayFont : "Sans Serif"
-                    font.pixelSize: root.width < 1120 ? 17 : 20
-                    font.bold: true
-                    font.letterSpacing: 0.8
+                    font.pixelSize: 19
+                    font.weight: Font.ExtraBold
+                    font.letterSpacing: -0.3
                 }
             }
         }
 
-        // Balance spacer left
-        Item {
-            Layout.fillWidth: true
-            Layout.minimumWidth: 4
-        }
+        Item { Layout.fillWidth: true }
 
-        // Center: Floating Dynamic Island + GPU Gaussian SoftGlow wrapper
+        // Centro: Isla Dinámica flotante con sliding pill + tooltips + live activity anti-solapamiento
         Item {
             id: islandWrapper
             Layout.alignment: Qt.AlignVCenter
-            readonly property real maxAvailableWidth: Math.max(224, headerLayout.width - leftBrand.implicitWidth - rightActions.implicitWidth - 32)
-            readonly property real liveTargetW: root.hasLiveActivity ? (root.isPlaying ? (root.compactLogsBtn ? 250 : 300) : 185) : 0
-            readonly property real closeTargetW: (root.isIslandExpanded && root.currentTab !== "instances") ? 46 : 0
-            readonly property real desiredWidth: 204 + 20 + (liveTargetW > 0 ? liveTargetW + 10 : 0) + (closeTargetW > 0 ? closeTargetW + 6 : 0)
-            Layout.preferredWidth: Math.min(maxAvailableWidth, desiredWidth)
-            Layout.maximumWidth: maxAvailableWidth
+            readonly property real targetW: 24 + root.navStripW + (root.hasLiveActivity ? (root.isPlaying ? (root.compactLogsBtn ? 248 : 300) : 188) : 0) + root.closeBtnReserve
+            readonly property real clampedW: Math.min(root.maxAvailableCenterW, targetW)
+            Layout.preferredWidth: clampedW
             implicitHeight: 54
             implicitWidth: Layout.preferredWidth
 
-            // WebKit-grade soft ambient glow + drop shadow (NO hard concentric rings!)
-            SoftGlow {
-                anchors.fill: islandPill
-                radius: 27
-                spread: 3
-                blurMax: 36
-                blurAmount: 0.94
-                glowColor: root.theme ? root.theme.accent : "#10b981"
-                glowOpacity: root.hasLiveActivity ? 0.45 : (root.isIslandExpanded ? 0.34 : 0.18)
-            }
-            SoftGlow {
-                anchors.fill: islandPill
-                shadowOnly: true
-                radius: 27
-                shadowBlur: 0.85
-                shadowColor: "#d9000000"
-                shadowOffsetY: 8
+            Behavior on Layout.preferredWidth {
+                NumberAnimation { duration: root.theme ? root.theme.durSlow : 240; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.16, 1.0, 0.3, 1.0] }
             }
 
             Rectangle {
                 id: islandPill
                 anchors.fill: parent
                 radius: 27
-                clip: true
-                color: root.theme ? root.theme.rgba(root.theme.bgSurface, 0.96) : "#14171e"
+                color: root.theme ? root.theme.rgba(root.theme.bgSurface, 0.95) : "#f212151b"
                 border.width: 1
-                border.color: root.hasLiveActivity
-                    ? (root.theme ? root.theme.rgba(root.theme.accent, 0.42) : "#5510b981")
-                    : (root.theme ? root.theme.borderSubtle : "#1affffff")
+                border.color: "#17ffffff"
 
-                // Top specular glass highlight
-                Rectangle {
-                    anchors.top: parent.top
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.leftMargin: 24
-                    anchors.rightMargin: 24
-                    height: 1
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: "transparent" }
-                        GradientStop { position: 0.5; color: "#3dffffff" }
-                        GradientStop { position: 1.0; color: "transparent" }
-                    }
+                SoftGlow {
+                    anchors.fill: parent; z: -1; radius: 27; shadowOnly: true; shadowColor: "#bf000000"; shadowBlur: 0.72; shadowOffsetY: 8
                 }
 
-                // Anchored left-to-right RowLayout so navigation tabs NEVER clip on the left at 115% uiScale!
                 RowLayout {
-                    id: islandRow
                     anchors.fill: parent
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 10
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
                     spacing: 8
 
+                    // 4 Tabs con Sliding Active Pill animado
                     Item {
-                        id: navIconsStrip
-                        Layout.preferredWidth: 4 * 48 + 3 * 4
-                        Layout.minimumWidth: 4 * 48 + 3 * 4
+                        Layout.preferredWidth: root.navStripW
                         Layout.preferredHeight: 40
                         Layout.alignment: Qt.AlignVCenter
-                        width: 4 * 48 + 3 * 4
-                        height: 40
-
-                        // Real Gaussian glow moving behind active pill
-                        SoftGlow {
-                            width: 48
-                            height: 40
-                            radius: 20
-                            blurMax: 20
-                            blurAmount: 0.9
-                            x: slidingActivePill.x
-                            y: 0
-                            glowColor: root.theme ? root.theme.accent : "#10b981"
-                            glowOpacity: 0.52
-                        }
 
                         Rectangle {
-                            id: slidingActivePill
+                            id: slidingPill
+                            y: 0
                             width: 48
                             height: 40
                             radius: 20
-                            y: 0
-                            x: {
-                                var idx = 0
-                                for (var i = 0; i < root.navTabs.length; i++) {
-                                    if (root.navTabs[i].id === root.currentTab) {
-                                        idx = i
-                                        break
-                                    }
-                                }
-                                return idx * 52
-                            }
+                            x: root.activeTabIdx * 52
                             color: root.theme ? root.theme.accent : "#10b981"
-
-                            // Specular top sheen on active pill
-                            Rectangle {
-                                anchors.top: parent.top
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 10
-                                anchors.topMargin: 1
-                                height: 1
-                                color: "#55ffffff"
-                            }
-
                             Behavior on x {
-                                SpringAnimation { spring: 4.5; damping: 0.35; mass: 0.8 }
+                                NumberAnimation {
+                                    duration: root.theme ? root.theme.durSlow : 240
+                                    easing.type: Easing.BezierSpline
+                                    easing.bezierCurve: root.theme ? root.theme.easeCurve : [0.16, 1.0, 0.3, 1.0]
+                                }
                             }
                         }
 
                         Row {
-                            anchors.fill: parent
                             spacing: 4
-
                             Repeater {
-                                model: root.navTabs
+                                model: [
+                                    { id: "instances", icon: "gamepad", labelKey: "nav_instances" },
+                                    { id: "discover",  icon: "compass", labelKey: "nav_discover" },
+                                    { id: "mods",      icon: "package", labelKey: "nav_mods" },
+                                    { id: "settings",  icon: "settings", labelKey: "nav_settings" }
+                                ]
                                 delegate: Item {
-                                    id: navTabDelegate
-                                    width: 48
-                                    height: 40
-                                    readonly property bool isActive: root.currentTab === modelData.id
+                                    required property var modelData
+                                    required property int index
+                                    width: 48; height: 40
+                                    readonly property bool active: root.currentTab === modelData.id && (modelData.id === "instances" || root.isIslandExpanded)
 
-                                    scale: tabArea.pressed ? 0.94 : (tabArea.containsMouse ? 1.05 : 1.0)
-                                    Behavior on scale {
-                                        NumberAnimation {
-                                            duration: 130
-                                            easing.type: Easing.BezierSpline
-                                            easing.bezierCurve: [0.16, 1.0, 0.3, 1.0]
-                                        }
-                                    }
-
-                                    Rectangle {
-                                        anchors.fill: parent
-                                        anchors.margins: 2
-                                        radius: 18
-                                        color: !navTabDelegate.isActive && tabArea.containsMouse ? "#14ffffff" : "transparent"
-                                        Behavior on color { ColorAnimation { duration: 120 } }
-                                    }
+                                    scale: tabArea.pressed ? 0.94 : (tabArea.containsMouse ? 1.07 : 1.0)
+                                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
 
                                     Icon {
                                         anchors.centerIn: parent
-                                        width: 17
-                                        height: 17
+                                        width: 19; height: 19
                                         name: modelData.icon
-                                        color: parent.isActive ? "#ffffff" : (tabArea.containsMouse ? "#f3f4f6" : "#9ca3af")
-                                        strokeWidth: parent.isActive ? 2.3 : 2.0
+                                        color: parent.active ? (root.theme ? root.theme.accentFg : "#ffffff") : (tabArea.containsMouse ? "#f4f6f9" : "#9ca3af")
                                     }
 
                                     MouseArea {
@@ -296,16 +197,8 @@ Item {
                                         anchors.fill: parent
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
-                                        onEntered: {
-                                            root.hoveredTabLabel = modelData.label
-                                            var pt = navTabDelegate.mapToItem(root, navTabDelegate.width * 0.5, 0)
-                                            root.hoveredTabCenterX = pt.x
-                                        }
-                                        onExited: {
-                                            if (root.hoveredTabLabel === modelData.label) {
-                                                root.hoveredTabLabel = ""
-                                            }
-                                        }
+                                        onEntered: root.hoveredIndex = index
+                                        onExited: if (root.hoveredIndex === index) root.hoveredIndex = -1
                                         onClicked: root.tabSelected(modelData.id)
                                     }
                                 }
@@ -313,616 +206,232 @@ Item {
                         }
                     }
 
-                    // Live Activity: Launching / Downloading or Running Session
+                    // Live Activity con clip: true estricto para JAMÁS superponerse
                     RowLayout {
-                        id: liveActivityRow
-                        visible: root.hasLiveActivity && islandWrapper.width >= navIconsStrip.width + 135
+                        visible: root.hasLiveActivity && islandWrapper.clampedW >= (root.navStripW + 135)
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                         Layout.alignment: Qt.AlignVCenter
+                        clip: true
                         spacing: 8
 
-                        Rectangle {
-                            Layout.preferredWidth: 1
-                            Layout.preferredHeight: 24
-                            Layout.alignment: Qt.AlignVCenter
-                            width: 1; height: 24
-                            color: "#22ffffff"
-                        }
+                        Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 24; color: "#14ffffff" }
 
-                        // Progress activity when launching/installing
+                        // Estado descargando/iniciando
                         ColumnLayout {
                             visible: root.isDownloading
                             Layout.fillWidth: true
-                            Layout.minimumWidth: 64
-                            Layout.alignment: Qt.AlignVCenter
-                            spacing: 3
-
+                            Layout.minimumWidth: 50
+                            clip: true
+                            spacing: 4
                             RowLayout {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
+                                spacing: 4
                                 Text {
-                                    Layout.fillWidth: true
-                                    Layout.minimumWidth: 0
+                                    Layout.fillWidth: true; Layout.minimumWidth: 0
                                     text: root.controller ? root.controller.launch_status : ""
-                                    color: "#e5e7eb"
-                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                    font.pixelSize: 10
-                                    font.bold: true
-                                    elide: Text.ElideRight
+                                    color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; elide: Text.ElideRight
                                 }
                                 Text {
                                     text: (root.controller ? root.controller.launch_progress : 0) + "%"
-                                    color: root.theme ? root.theme.accent : "#10b981"
-                                    font.family: root.theme ? root.theme.monoFont : "Monospace"
-                                    font.features: root.theme ? root.theme.tnumFeatures : ({})
-                                    font.pixelSize: 10
-                                    font.bold: true
+                                    color: root.theme ? root.theme.accent : "#10b981"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                                    font.features: root.theme ? root.theme.tnumFeatures : ({}); font.pixelSize: 11; font.weight: Font.DemiBold
                                 }
                             }
-
                             Rectangle {
-                                Layout.fillWidth: true
-                                height: 4
-                                radius: 2
-                                color: "#26ffffff"
+                                Layout.fillWidth: true; Layout.preferredHeight: 5; radius: 2.5; color: "#1affffff"
                                 Rectangle {
                                     width: parent.width * Math.min(1.0, Math.max(0.05, (root.controller ? root.controller.launch_progress : 0) / 100.0))
-                                    height: parent.height
-                                    radius: 2
-                                    color: root.theme ? root.theme.accent : "#10b981"
+                                    height: parent.height; radius: 2.5; color: root.theme ? root.theme.accent : "#10b981"
                                     Behavior on width { NumberAnimation { duration: 150 } }
                                 }
                             }
                         }
 
-                        // Running session pill
+                        // Estado en partida
                         RowLayout {
                             visible: root.isPlaying
                             Layout.fillWidth: true
                             Layout.minimumWidth: 0
-                            Layout.alignment: Qt.AlignVCenter
                             spacing: 7
 
                             InstanceIcon {
-                                Layout.preferredWidth: 22
-                                Layout.preferredHeight: 22
-                                Layout.alignment: Qt.AlignVCenter
-                                width: 22; height: 22
+                                Layout.preferredWidth: 22; Layout.preferredHeight: 22
                                 iconSource: root.instancesModel ? root.instancesModel.selected_icon : "minecraft"
                             }
 
                             ColumnLayout {
-                                id: sessionMetaCol
                                 Layout.fillWidth: true
-                                Layout.minimumWidth: 0
-                                Layout.alignment: Qt.AlignVCenter
+                                Layout.minimumWidth: 48
+                                clip: true
                                 spacing: 1
-                                Text {
-                                    Layout.fillWidth: true
-                                    Layout.minimumWidth: 0
-                                    text: root.instancesModel ? root.instancesModel.selected_name : "Minecraft"
-                                    color: "#f3f4f6"
-                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                    font.pixelSize: 11
-                                    font.bold: true
-                                    elide: Text.ElideRight
-                                }
                                 RowLayout {
-                                    Layout.fillWidth: true
-                                    Layout.minimumWidth: 0
-                                    spacing: 4
-                                    Rectangle {
-                                        Layout.preferredWidth: 6
-                                        Layout.preferredHeight: 6
-                                        Layout.alignment: Qt.AlignVCenter
-                                        width: 6; height: 6; radius: 3
-                                        color: root.theme ? root.theme.accent : "#10b981"
-                                    }
+                                    Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 5
+                                    Rectangle { Layout.preferredWidth: 7; Layout.preferredHeight: 7; radius: 3.5; color: "#34d399" }
                                     Text {
-                                        Layout.fillWidth: true
-                                        Layout.minimumWidth: 0
-                                        text: ((root.theme ? root.theme.tr("in_game_dot") : "En partida · ")) + root.formatElapsed(root.sessionSeconds)
-                                        color: root.theme ? root.theme.accent : "#10b981"
-                                        font.family: root.theme ? root.theme.monoFont : "Monospace"
-                                        font.features: root.theme ? root.theme.tnumFeatures : ({})
-                                        font.pixelSize: 10
-                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true; Layout.minimumWidth: 0
+                                        text: root.instancesModel ? root.instancesModel.selected_name : "Minecraft"
+                                        color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.weight: Font.DemiBold; elide: Text.ElideRight
                                     }
+                                }
+                                Text {
+                                    Layout.fillWidth: true; Layout.minimumWidth: 0
+                                    text: (root.theme ? root.theme.tr("in_game_dot") : "EN PARTIDA · ").toUpperCase() + root.formatElapsed(root.sessionSeconds)
+                                    color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.features: root.theme ? root.theme.tnumFeatures : ({})
+                                    font.pixelSize: 9; elide: Text.ElideRight
                                 }
                             }
 
-                            Rectangle {
-                                id: logsPillBtn
-                                Layout.preferredHeight: 26
-                                Layout.preferredWidth: root.compactLogsBtn ? 28 : (logsBtnRow.implicitWidth + 14)
-                                Layout.alignment: Qt.AlignVCenter
-                                height: 26
-                                width: root.compactLogsBtn ? 28 : (logsBtnRow.implicitWidth + 14)
-                                radius: 13
-                                color: logsArea.containsMouse ? "#26ffffff" : "#14ffffff"
-                                border.width: 1
-                                border.color: logsArea.containsMouse ? "#44ffffff" : "#22ffffff"
-
-                                Row {
-                                    id: logsBtnRow
-                                    anchors.centerIn: parent
-                                    spacing: 4
-                                    Icon { width: 12; height: 12; name: "terminal"; color: "#e5e7eb"; anchors.verticalCenter: parent.verticalCenter }
-                                    Text {
-                                        visible: !root.compactLogsBtn
-                                        text: root.theme ? root.theme.tr("logs_short") : "Logs"
-                                        color: "#e5e7eb"
-                                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                        font.pixelSize: 11; font.bold: true
-                                        anchors.verticalCenter: parent.verticalCenter
-                                    }
-                                }
-                                MouseArea {
-                                    id: logsArea
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.openLogsModal()
-                                }
+                            GhostButton {
+                                theme: root.theme; buttonHeight: 28; cornerRadius: 14; pixelSize: 11; horizontalPadding: 9
+                                compact: root.compactLogsBtn
+                                iconName: "terminal"
+                                text: root.theme ? root.theme.tr("logs_short") : "Logs"
+                                onClicked: root.openLogsModal()
                             }
 
-                            Rectangle {
-                                id: stopPillBtn
-                                Layout.preferredHeight: 26
-                                Layout.preferredWidth: stopBtnRow.implicitWidth + 14
-                                Layout.alignment: Qt.AlignVCenter
-                                height: 26
-                                width: stopBtnRow.implicitWidth + 14
-                                radius: 13
-                                color: stopArea.containsMouse ? "#45ef4444" : "#28ef4444"
-                                border.width: 1
-                                border.color: stopArea.containsMouse ? "#99ef4444" : "#59ef4444"
-
-                                Row {
-                                    id: stopBtnRow
-                                    anchors.centerIn: parent
-                                    spacing: 4
-                                    Icon { width: 10; height: 10; name: "square"; filled: true; color: "#fca5a5"; anchors.verticalCenter: parent.verticalCenter }
-                                    Text {
-                                        text: root.theme ? root.theme.tr("stop_short") : "Detener"
-                                        color: "#fecaca"
-                                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                        font.pixelSize: 11
-                                        font.bold: true
-                                        anchors.verticalCenter: parent.verticalCenter
-                                    }
-                                }
-                                MouseArea {
-                                    id: stopArea
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: if (root.controller) root.controller.stop_instance()
-                                }
+                            GhostButton {
+                                theme: root.theme; variant: "danger"; buttonHeight: 28; cornerRadius: 14; pixelSize: 11; horizontalPadding: 10
+                                iconName: "square"; iconFilled: true
+                                text: root.theme ? root.theme.tr("stop_short") : "Detener"
+                                onClicked: if (root.controller) root.controller.stop_instance()
                             }
                         }
                     }
 
-                    // Close expanded drawer button
-                    Row {
-                        id: closeIslandBtnRow
-                        visible: root.isIslandExpanded && root.currentTab !== "instances"
-                        Layout.alignment: Qt.AlignVCenter
-                        spacing: 6
+                    // Botón cerrar drawer
+                    GhostButton {
+                        visible: root.showCloseBtn
+                        theme: root.theme; compact: true; buttonHeight: 32; cornerRadius: 16; iconName: "close"; pixelSize: 12
+                        onClicked: root.closeIsland()
+                    }
+                }
+            }
 
-                        Rectangle {
-                            width: 1
-                            height: 22
-                            anchors.verticalCenter: parent.verticalCenter
-                            color: "#22ffffff"
-                        }
-
-                        Rectangle {
-                            width: 32
-                            height: 32
-                            radius: 16
-                            anchors.verticalCenter: parent.verticalCenter
-                            color: closeIslandArea.containsMouse ? "#22ffffff" : "transparent"
-
-                            Icon {
-                                anchors.centerIn: parent
-                                width: 15
-                                height: 15
-                                name: "x"
-                                color: closeIslandArea.containsMouse ? "#ffffff" : "#9ca3af"
-                            }
-
-                            MouseArea {
-                                id: closeIslandArea
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.closeIsland()
-                            }
-                        }
+            // Tooltip flotante debajo en hover (exacto a DynamicIslandHeader.tsx:184)
+            Rectangle {
+                visible: root.hoveredIndex >= 0
+                x: 12 + root.hoveredIndex * 52 + 24 - width * 0.5
+                y: islandPill.height + 8
+                width: hoverTipTxt.implicitWidth + 22
+                height: 26
+                radius: 13
+                color: root.theme ? root.theme.bgElevated : "#1d222c"
+                border.width: 1
+                border.color: root.theme ? root.theme.borderStrong : "#1fffffff"
+                z: 200
+                Text {
+                    id: hoverTipTxt
+                    anchors.centerIn: parent
+                    color: "#f4f6f9"
+                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                    font.pixelSize: 11; font.weight: Font.DemiBold
+                    text: {
+                        var keys = ["nav_instances", "nav_discover", "nav_mods", "nav_settings"]
+                        return (root.hoveredIndex >= 0 && root.theme) ? root.theme.tr(keys[root.hoveredIndex]) : ""
                     }
                 }
             }
         }
 
-        // Balance spacer right
-        Item {
-            Layout.fillWidth: true
-            Layout.minimumWidth: 4
-        }
+        Item { Layout.fillWidth: true }
 
-        // Right: Symmetric + Nueva Estancia (40px, r20) + Split Account Capsule (40px, r20)
-        Row {
-            id: rightActions
+        // Derecha: + Nueva Instancia + Split Pill Cuenta
+        RowLayout {
             Layout.alignment: Qt.AlignVCenter
             spacing: 10
 
-            // New Instance pill with Gaussian SoftGlow hover + top specular hairline
-            Item {
-                width: root.showNewInstLabel ? (newInstRow.implicitWidth + 28) : 40
-                height: 40
-                anchors.verticalCenter: parent.verticalCenter
-
-                SoftGlow {
-                    anchors.fill: parent
-                    radius: 20
-                    blurMax: 22
-                    blurAmount: 0.88
-                    glowColor: root.theme ? root.theme.accent : "#10b981"
-                    glowOpacity: newInstArea.containsMouse ? 0.36 : 0.0
-                }
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: 20
-                    clip: true
-                    color: newInstArea.containsMouse
-                        ? (root.theme ? root.theme.rgba(root.theme.bgElevated, 0.96) : "#1b1f28")
-                        : (root.theme ? root.theme.rgba(root.theme.bgSurface, 0.92) : "#14171e")
-                    border.width: 1
-                    border.color: newInstArea.containsMouse
-                        ? (root.theme ? root.theme.rgba(root.theme.accent, 0.65) : "#10b981")
-                        : "#22ffffff"
-                    scale: newInstArea.pressed ? 0.96 : 1.0
-                    Behavior on scale { NumberAnimation { duration: 100 } }
-
-                    Rectangle {
-                        anchors.top: parent.top
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 12
-                        height: 1
-                        color: newInstArea.containsMouse ? "#45ffffff" : "#22ffffff"
-                    }
-
-                    Row {
-                        id: newInstRow
-                        anchors.centerIn: parent
-                        spacing: 7
-                        Icon {
-                            width: 14
-                            height: 14
-                            anchors.verticalCenter: parent.verticalCenter
-                            name: "plus"
-                            color: root.theme ? root.theme.accent : "#10b981"
-                        }
-                        Text {
-                            visible: root.showNewInstLabel
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: root.theme ? root.theme.tr("new_instance") : "Nueva Estancia"
-                            color: "#f3f4f6"
-                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                            font.pixelSize: 12
-                            font.bold: true
-                        }
-                    }
-
-                    MouseArea {
-                        id: newInstArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.openCreateInstance()
-                    }
-                }
+            GhostButton {
+                theme: root.theme
+                buttonHeight: 40
+                cornerRadius: 20
+                horizontalPadding: 15
+                pixelSize: 12
+                compact: !root.showNewInstLabel
+                iconName: "plus"
+                text: root.theme ? root.theme.tr("new_instance") : "Nueva Instancia"
+                onClicked: root.openCreateInstance()
             }
 
-            // Split Account Capsule (identical 40px height & 20px pill radius)
             Rectangle {
-                id: accountCapsule
-                height: 40
-                width: leftAccBtn.width + 1 + rightAccChevron.width
+                id: accountSplit
+                Layout.preferredHeight: 40
+                Layout.preferredWidth: accNameRow.implicitWidth + 52
                 radius: 20
-                clip: true
-                anchors.verticalCenter: parent.verticalCenter
-                color: root.theme ? root.theme.rgba(root.theme.bgSurface, 0.92) : "#14171e"
+                color: root.theme ? root.theme.rgba(root.theme.bgSurface, 0.92) : "#eb12151b"
                 border.width: 1
-                border.color: (root.accountMenuOpen || accMainArea.containsMouse || accChevronArea.containsMouse)
-                    ? (root.theme ? root.theme.rgba(root.theme.accent, 0.55) : "#10b981")
-                    : "#22ffffff"
+                border.color: root.accountMenuOpen ? (root.theme ? root.theme.accent : "#10b981") : "#14ffffff"
 
-                Rectangle {
-                    anchors.top: parent.top
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.leftMargin: 14
-                    anchors.rightMargin: 14
-                    height: 1
-                    color: "#22ffffff"
-                }
-
-                Row {
+                RowLayout {
                     anchors.fill: parent
+                    spacing: 0
 
                     Item {
-                        id: leftAccBtn
-                        width: accInnerRow.implicitWidth + 24
-                        height: parent.height
-
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Rectangle {
+                            anchors.fill: parent; radius: 20
+                            color: accMainArea.containsMouse ? "#0fffffff" : "transparent"
+                        }
                         Row {
-                            id: accInnerRow
+                            id: accNameRow
                             anchors.centerIn: parent
                             spacing: 8
-
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: root.controller ? root.controller.active_account_name : "GhostPlayer"
-                                color: accMainArea.containsMouse ? "#ffffff" : "#e5e7eb"
+                                color: "#e2e7ef"
                                 font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                font.pixelSize: 12
-                                font.bold: true
-                                width: Math.min(implicitWidth, root.width < 1040 ? 88 : 124)
+                                font.pixelSize: 12; font.weight: Font.Medium
                                 elide: Text.ElideRight
+                                width: Math.min(implicitWidth, 118)
                             }
-
                             PlayerHead {
-                                width: 26
-                                height: 26
                                 anchors.verticalCenter: parent.verticalCenter
+                                width: 26; height: 26
                                 username: root.controller ? root.controller.active_account_name : "GhostPlayer"
-                                uuid: root.controller ? root.controller.active_account_uuid : ""
-                                skinUrl: root.controller ? root.controller.active_account_skin : ""
+                                skinUrl: root.activeAccountSkin
+                                theme: root.theme
                             }
                         }
-
                         MouseArea {
                             id: accMainArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                root.accountMenuOpen = false
-                                root.openAccountModal()
-                            }
+                            anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: { root.accountMenuOpen = false; root.openAccountModal() }
                         }
                     }
 
-                    Rectangle {
-                        width: 1
-                        height: 22
-                        anchors.verticalCenter: parent.verticalCenter
-                        color: "#1fffffff"
-                    }
+                    Rectangle { Layout.preferredWidth: 1; Layout.fillHeight: true; color: "#14ffffff" }
 
                     Item {
-                        id: rightAccChevron
-                        width: 28
-                        height: parent.height
-
+                        Layout.preferredWidth: 32
+                        Layout.fillHeight: true
                         Icon {
-                            anchors.centerIn: parent
-                            width: 13
-                            height: 13
-                            name: "chevron-down"
-                            color: accChevronArea.containsMouse ? "#ffffff" : "#9ca3af"
+                            anchors.centerIn: parent; width: 13; height: 13; name: "chevron_down"
+                            color: root.accountMenuOpen ? (root.theme ? root.theme.accent : "#10b981") : "#9ca3af"
                             rotation: root.accountMenuOpen ? 180 : 0
                             Behavior on rotation { NumberAnimation { duration: 150 } }
                         }
-
                         MouseArea {
-                            id: accChevronArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
+                            anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: root.accountMenuOpen = !root.accountMenuOpen
                         }
                     }
                 }
-            }
-        }
-    }
 
-    // Floating Hover Tooltip below Dynamic Island
-    Rectangle {
-        visible: root.hoveredTabLabel.length > 0
-        x: Math.max(12, Math.min(root.width - width - 12, root.hoveredTabCenterX - width * 0.5))
-        y: islandWrapper.y + islandWrapper.height + 6
-        width: tipText.implicitWidth + 20
-        height: 22
-        radius: 11
-        color: root.theme ? root.theme.bgElevated : "#1b1f28"
-        border.width: 1
-        border.color: "#29ffffff"
-        z: 60
-
-        Text {
-            id: tipText
-            anchors.centerIn: parent
-            text: root.hoveredTabLabel
-            color: "#f3f4f6"
-            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-            font.pixelSize: 11
-            font.bold: true
-        }
-    }
-
-    // Quick Account Switcher Popover with SoftGlow drop shadow & click guard
-    Item {
-        visible: opacity > 0.01
-        opacity: root.accountMenuOpen ? 1.0 : 0.0
-        scale: root.accountMenuOpen ? 1.0 : 0.965
-        anchors.right: parent.right
-        anchors.rightMargin: 24
-        anchors.top: parent.bottom
-        anchors.topMargin: -4
-        width: 248
-        height: switcherCol.implicitHeight + 16
-        z: 100
-
-        Behavior on opacity { NumberAnimation { duration: 130; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.16, 1.0, 0.3, 1.0] } }
-        Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.16, 1.0, 0.3, 1.0] } }
-
-        SoftGlow {
-            anchors.fill: parent
-            shadowOnly: true
-            radius: 16
-            shadowBlur: 0.9
-            shadowColor: "#e6000000"
-            shadowOffsetY: 12
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            radius: 16
-            color: root.theme ? root.theme.bgSurface : "#14171e"
-            border.width: 1
-            border.color: root.theme ? root.theme.rgba(root.theme.accent, 0.35) : "#29ffffff"
-            clip: true
-
-            MouseArea { anchors.fill: parent }
-
-            Column {
-                id: switcherCol
-            anchors.fill: parent
-            anchors.margins: 8
-            spacing: 4
-
-            Text {
-                x: 8
-                text: root.theme ? root.theme.tr("quick_acc_switch") : "CAMBIO RÁPIDO DE CUENTA"
-                color: "#9ca3af"
-                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                font.pixelSize: 10
-                font.bold: true
-            }
-
-            Repeater {
-                model: root.accountsList
-                delegate: Rectangle {
-                    width: switcherCol.width
-                    height: 40
-                    radius: 10
-                    color: modelData.is_active
-                        ? (root.theme ? root.theme.rgba(root.theme.accent, 0.16) : "#2210b981")
-                        : (swItemArea.containsMouse ? "#14ffffff" : "transparent")
-                    border.width: modelData.is_active ? 1 : 0
-                    border.color: root.theme ? root.theme.rgba(root.theme.accent, 0.4) : "#10b981"
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 8
-                        anchors.rightMargin: 8
-                        spacing: 8
-
-                        PlayerHead {
-                            width: 26
-                            height: 26
-                            username: modelData.username || "Player"
-                            uuid: modelData.uuid || ""
-                            skinUrl: (modelData.is_active && root.controller) ? root.controller.active_account_skin : (modelData.skin_url || "")
-                        }
-
-                        Column {
-                            Layout.fillWidth: true
-                            spacing: 1
-                            Text {
-                                text: modelData.username || "Player"
-                                color: "#f3f4f6"
-                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                font.pixelSize: 12
-                                font.bold: true
-                                elide: Text.ElideRight
-                            }
-                            Text {
-                                text: modelData.account_type === "Microsoft"
-                                    ? (root.theme ? root.theme.tr("acc_ms_official") : "Microsoft Oficial")
-                                    : (modelData.account_type === "ElyBy"
-                                        ? (root.theme ? root.theme.tr("acc_elyby_short") : "Ely.by Auth")
-                                        : (root.theme ? root.theme.tr("acc_offline_short") : "Perfil Offline"))
-                                color: "#9ca3af"
-                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                font.pixelSize: 10
-                            }
-                        }
-
-                        Icon {
-                            visible: modelData.is_active === true
-                            width: 14
-                            height: 14
-                            name: "check"
-                            color: root.theme ? root.theme.accent : "#10b981"
-                        }
-                    }
-
-                    MouseArea {
-                        id: swItemArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            if (root.controller) root.controller.set_active_account(modelData.id)
-                            root.accountMenuOpen = false
-                        }
-                    }
+                AccountQuickPopover {
+                    theme: root.theme
+                    controller: root.controller
+                    accountsList: root.accountsList
+                    isOpen: root.accountMenuOpen
+                    anchors.right: parent.right
+                    anchors.top: parent.bottom
+                    anchors.topMargin: 8
+                    onCloseRequested: root.accountMenuOpen = false
+                    onOpenAccountsModal: root.openAccountModal()
                 }
             }
-
-            Rectangle {
-                width: parent.width
-                height: 1
-                color: "#1affffff"
-            }
-
-            Rectangle {
-                width: parent.width
-                height: 32
-                radius: 8
-                color: manageAccArea.containsMouse ? "#14ffffff" : "transparent"
-
-                Row {
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.left: parent.left
-                    anchors.leftMargin: 8
-                    spacing: 6
-                    Icon {
-                        width: 13; height: 13; name: "user"
-                        color: root.theme ? root.theme.accent : "#10b981"
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-                    Text {
-                        text: root.theme ? root.theme.tr("manage_acc_skins") : "Gestionar cuentas y skins..."
-                        color: root.theme ? root.theme.accent : "#10b981"
-                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                        font.pixelSize: 11
-                        font.bold: true
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-                }
-
-                MouseArea {
-                    id: manageAccArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        root.accountMenuOpen = false
-                        root.openAccountModal()
-                    }
-                }
-            }
-        }
         }
     }
 }

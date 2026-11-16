@@ -62,7 +62,7 @@ Item {
         && !root.paused
         && root.theme !== null && root.theme !== undefined
         && root.theme.particlesEnabled
-        && root.theme.motionMode !== "reduced"
+        && !root.theme.isReducedMotion
         && (root.theme.particlesIdleEnabled || root.activeBurstCount > 0 || root.wavePendingCount > 0)
 
     onBurstSeqChanged: {
@@ -96,7 +96,7 @@ Item {
 
     function targetIdleCount() {
         if (!root.theme || !root.theme.particlesEnabled || !root.theme.particlesIdleEnabled) return 0
-        if (root.theme.motionMode === "reduced") return 0
+        if (root.theme.isReducedMotion) return 0
         var d = root.theme.particleDensity
         return d === "subtle" ? 12 : (d === "vivid" ? 30 : 20)
     }
