@@ -361,31 +361,42 @@ Item {
                             Rectangle {
                                 visible: root.deviceCode !== null
                                 Layout.fillWidth: true
-                                height: 84
+                                Layout.preferredHeight: Math.max(88, codeCol.implicitHeight + 18)
+                                height: Math.max(88, codeCol.implicitHeight + 18)
                                 radius: 10
+                                clip: true
                                 color: "#40000000"
                                 border.width: 1
                                 border.color: root.theme ? root.theme.accent : "#10b981"
 
                                 ColumnLayout {
-                                    anchors.fill: parent
-                                    anchors.margins: 10
-                                    spacing: 4
+                                    id: codeCol
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.margins: 9
+                                    spacing: 5
 
                                     RowLayout {
                                         Layout.fillWidth: true
+                                        Layout.minimumWidth: 0
+                                        spacing: 6
                                         Text {
+                                            Layout.fillWidth: true
+                                            Layout.minimumWidth: 0
                                             text: root.theme ? root.theme.tr("acc_msa_code_prompt") : "Introduce este código en microsoft.com/link:"
                                             color: "#d1d5db"
                                             font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                             font.pixelSize: 10
+                                            wrapMode: Text.WordWrap
                                         }
-                                        Item { Layout.fillWidth: true }
                                         Text {
+                                            Layout.alignment: Qt.AlignTop
                                             text: root.theme ? root.theme.tr("acc_msa_open_link") : "Abrir enlace"
                                             color: root.theme ? root.theme.accent : "#10b981"
                                             font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                             font.pixelSize: 10
+                                            font.bold: true
                                             font.underline: true
                                             MouseArea {
                                                 anchors.fill: parent
@@ -407,13 +418,23 @@ Item {
 
                                     RowLayout {
                                         Layout.fillWidth: true
-                                        Text { text: root.theme ? root.theme.tr("acc_msa_waiting") : "Esperando autorización en el navegador..."; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10 }
-                                        Item { Layout.fillWidth: true }
+                                        Layout.minimumWidth: 0
+                                        spacing: 6
+                                        Text {
+                                            Layout.fillWidth: true
+                                            Layout.minimumWidth: 0
+                                            text: root.theme ? root.theme.tr("acc_msa_waiting") : "Esperando autorización en el navegador..."
+                                            color: "#9ca3af"
+                                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                                            font.pixelSize: 10
+                                            elide: Text.ElideRight
+                                        }
                                         Text {
                                             text: root.theme ? root.theme.tr("cancel") : "Cancelar"
                                             color: "#f87171"
                                             font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                             font.pixelSize: 10
+                                            font.bold: true
                                             MouseArea {
                                                 anchors.fill: parent
                                                 cursorShape: Qt.PointingHandCursor
@@ -503,10 +524,10 @@ Item {
                                 }
                                 Rectangle {
                                     Layout.preferredHeight: 30
-                                    Layout.preferredWidth: 74
-                                    height: 30; width: 74; radius: 8
+                                    Layout.preferredWidth: Math.max(76, vincTxt.implicitWidth + 24)
+                                    height: 30; width: Math.max(76, vincTxt.implicitWidth + 24); radius: 8
                                     color: root.theme ? root.theme.accent : "#10b981"
-                                    Text { anchors.centerIn: parent; text: root.theme ? root.theme.tr("acc_link_btn") : "Vincular"; color: "#ffffff"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.bold: true }
+                                    Text { id: vincTxt; anchors.centerIn: parent; text: root.theme ? root.theme.tr("acc_link_btn") : "Vincular"; color: "#ffffff"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.bold: true }
                                     MouseArea {
                                         anchors.fill: parent
                                         cursorShape: Qt.PointingHandCursor
@@ -606,10 +627,10 @@ Item {
                                 }
                                 Rectangle {
                                     Layout.preferredHeight: 36
-                                    Layout.preferredWidth: 100
-                                    height: 36; width: 100; radius: 8
+                                    Layout.preferredWidth: Math.max(100, offCreateTxt.implicitWidth + 28)
+                                    height: 36; width: Math.max(100, offCreateTxt.implicitWidth + 28); radius: 8
                                     color: root.theme ? root.theme.accent : "#10b981"
-                                    Text { anchors.centerIn: parent; text: root.theme ? root.theme.tr("acc_offline_create") : "+ Crear"; color: "#ffffff"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.bold: true }
+                                    Text { id: offCreateTxt; anchors.centerIn: parent; text: root.theme ? root.theme.tr("acc_offline_create") : "+ Crear"; color: "#ffffff"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.bold: true }
                                     MouseArea {
                                         anchors.fill: parent
                                         cursorShape: Qt.PointingHandCursor
@@ -685,25 +706,45 @@ Item {
                         Layout.fillWidth: true
                         spacing: 16
 
-                        // 3D Skin Box
+                        // 3D Skin Box with ambient bloom aura
                         Rectangle {
                             Layout.preferredWidth: 184
                             Layout.preferredHeight: 204
                             width: 184
                             height: 204
                             radius: 16
-                            color: "#09ffffff"
+                            color: "#0bffffff"
                             border.width: 1
-                            border.color: "#1fffffff"
+                            border.color: root.theme ? root.theme.rgba(root.theme.accent, 0.34) : "#2effffff"
                             clip: true
 
                             Rectangle {
                                 anchors.fill: parent
                                 radius: 16
                                 gradient: Gradient {
-                                    GradientStop { position: 0.0; color: root.theme ? root.theme.rgba(root.theme.accent, 0.16) : "#2210b981" }
-                                    GradientStop { position: 0.8; color: "transparent" }
+                                    GradientStop { position: 0.0; color: root.theme ? root.theme.rgba(root.theme.accent, 0.22) : "#2a10b981" }
+                                    GradientStop { position: 0.85; color: "transparent" }
                                 }
+                            }
+
+                            // Center radial bloom halo behind 3D avatar
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 136
+                                height: 136
+                                radius: 68
+                                color: root.theme ? root.theme.rgba(root.theme.accent, 0.14) : "#2010b981"
+                            }
+
+                            // Top specular glass highlight
+                            Rectangle {
+                                anchors.top: parent.top
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.leftMargin: 16
+                                anchors.rightMargin: 16
+                                height: 1
+                                color: "#3dffffff"
                             }
 
                             SkinViewer3D {
@@ -850,14 +891,21 @@ Item {
 
                                     Rectangle {
                                         Layout.preferredHeight: 34
-                                        Layout.preferredWidth: 82
+                                        Layout.preferredWidth: Math.max(84, applySkinTxt.implicitWidth + 28)
                                         height: 34
-                                        width: 82
+                                        width: Math.max(84, applySkinTxt.implicitWidth + 28)
                                         radius: 8
-                                        color: root.theme ? root.theme.accent : "#10b981"
-                                        Text { anchors.centerIn: parent; text: root.theme ? root.theme.tr("acc_apply") : "Aplicar"; color: "#ffffff"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.bold: true }
+                                        clip: true
+                                        color: applySkinArea.containsMouse ? (root.theme ? root.theme.accentHover : "#34d399") : (root.theme ? root.theme.accent : "#10b981")
+                                        Rectangle {
+                                            anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
+                                            anchors.leftMargin: 8; anchors.rightMargin: 8; height: 1; color: "#55ffffff"
+                                        }
+                                        Text { id: applySkinTxt; anchors.centerIn: parent; text: root.theme ? root.theme.tr("acc_apply") : "Aplicar"; color: "#ffffff"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.bold: true }
                                         MouseArea {
+                                            id: applySkinArea
                                             anchors.fill: parent
+                                            hoverEnabled: true
                                             cursorShape: Qt.PointingHandCursor
                                             onClicked: {
                                                 if (root.controller && root.skinInput.trim().length > 0) {
@@ -945,8 +993,17 @@ Item {
                                         height: 68
                                         radius: 10
                                         color: modelData.active ? (root.theme ? root.theme.rgba(root.theme.accent, 0.20) : "#2210b981") : "#0bffffff"
-                                        border.width: 1
+                                        border.width: modelData.active ? 1.5 : 1
                                         border.color: modelData.active ? (root.theme ? root.theme.accent : "#10b981") : "#1fffffff"
+
+                                        Rectangle {
+                                            visible: !!modelData.active
+                                            anchors.centerIn: parent
+                                            width: parent.width - 12
+                                            height: 28
+                                            radius: 14
+                                            color: root.theme ? root.theme.rgba(root.theme.accent, 0.14) : "#2010b981"
+                                        }
 
                                         ColumnLayout {
                                             anchors.fill: parent
@@ -985,6 +1042,7 @@ Item {
                                                 horizontalAlignment: Text.AlignHCenter
                                                 text: modelData.alias || "Capa"
                                                 color: "#f3f4f6"
+                                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                                 font.pixelSize: 11
                                                 font.bold: !!modelData.active
                                                 elide: Text.ElideRight

@@ -319,6 +319,26 @@ ApplicationWindow {
                 onClicked: window.switchTab("instances")
             }
 
+            // Soft ambient bloom halo behind floating drawer (zero square shadow artifacts!)
+            Rectangle {
+                x: floatingIslandBox.x - 8
+                y: floatingIslandBox.y - 6
+                width: floatingIslandBox.width + 16
+                height: floatingIslandBox.height + 14
+                radius: 25
+                color: theme.rgba(theme.accent, 0.08)
+            }
+            Rectangle {
+                x: floatingIslandBox.x - 2
+                y: floatingIslandBox.y - 2
+                width: floatingIslandBox.width + 4
+                height: floatingIslandBox.height + 4
+                radius: 20
+                color: "transparent"
+                border.width: 2
+                border.color: theme.rgba(theme.accent, 0.16)
+            }
+
             Item {
                 id: floatingIslandBox
                 width: Math.min(parent.width - 48, Math.max(760, window.islandCustomWidth))

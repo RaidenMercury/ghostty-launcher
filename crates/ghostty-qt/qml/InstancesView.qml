@@ -493,35 +493,57 @@ Item {
                         color: isDraggingThis
                             ? (root.theme ? root.theme.bgElevated : "#1b1f28")
                             : (isSelected
-                                ? (root.theme ? Qt.tint(root.theme.bgSurface, root.theme.rgba(root.theme.accent, 0.18)) : "#142e27")
+                                ? (root.theme ? Qt.tint(root.theme.bgSurface, root.theme.rgba(root.theme.accent, 0.20)) : "#142e27")
                                 : (cardArea.containsMouse ? (root.theme ? root.theme.bgElevated : "#1b1f28") : (root.theme ? root.theme.bgSurface : "#14171e")))
                         border.width: isDraggingThis ? 1.5 : 1
                         border.color: isDraggingThis
                             ? (root.theme ? root.theme.accent : "#10b981")
                             : (isSelected
-                                ? (root.theme ? root.theme.rgba(root.theme.accent, 0.52) : "#10b981")
-                                : (cardArea.containsMouse ? "#26ffffff" : "#14ffffff"))
+                                ? (root.theme ? root.theme.rgba(root.theme.accent, 0.62) : "#10b981")
+                                : (cardArea.containsMouse ? "#2cffffff" : "#16ffffff"))
+
+                        // Soft left accent bloom indicator on selected or dragged card
+                        Rectangle {
+                            visible: isSelected || isDraggingThis
+                            width: 3
+                            height: parent.height - 18
+                            anchors.left: parent.left
+                            anchors.leftMargin: 3
+                            anchors.verticalCenter: parent.verticalCenter
+                            radius: 1.5
+                            color: root.theme ? root.theme.accent : "#10b981"
+                        }
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 10
+                            anchors.leftMargin: 9
                             anchors.rightMargin: 12
-                            spacing: 10
+                            spacing: 9
 
-                            // Dedicated Individual Drag-to-Reorder Handle
-                            Item {
-                                Layout.preferredWidth: 22
-                                Layout.preferredHeight: 44
-                                width: 22; height: 44
+                            // Dedicated Large Tactile Drag-to-Reorder Handle
+                            Rectangle {
+                                Layout.preferredWidth: 30
+                                Layout.preferredHeight: 50
+                                width: 30; height: 50
+                                radius: 9
+                                color: isDraggingThis
+                                    ? (root.theme ? root.theme.rgba(root.theme.accent, 0.25) : "#4010b981")
+                                    : (gripMouse.containsMouse ? "#1fffffff" : "#0effffff")
+                                border.width: 1
+                                border.color: isDraggingThis
+                                    ? (root.theme ? root.theme.accent : "#10b981")
+                                    : (gripMouse.containsMouse ? "#38ffffff" : "#18ffffff")
+                                Behavior on color { ColorAnimation { duration: 130 } }
+                                Behavior on border.color { ColorAnimation { duration: 130 } }
 
                                 Icon {
                                     anchors.centerIn: parent
-                                    width: 13
-                                    height: 13
+                                    width: 18
+                                    height: 18
                                     name: "grip"
                                     color: isDraggingThis
                                         ? (root.theme ? root.theme.accent : "#10b981")
-                                        : (gripMouse.containsMouse || cardArea.containsMouse ? "#9ca3af" : "#4b5563")
+                                        : (gripMouse.containsMouse ? "#f3f4f6" : (cardArea.containsMouse ? "#d1d5db" : "#8b93a1"))
                                 }
 
                                 MouseArea {
@@ -573,7 +595,9 @@ Item {
                                 radius: 10
                                 color: "#12ffffff"
                                 border.width: 1
-                                border.color: "#1fffffff"
+                                border.color: isSelected
+                                    ? (root.theme ? root.theme.rgba(root.theme.accent, 0.42) : "#5510b981")
+                                    : "#1fffffff"
 
                                 InstanceIcon {
                                     anchors.fill: parent
@@ -583,13 +607,16 @@ Item {
                             }
 
                             Column {
+                                id: colMeta
                                 Layout.fillWidth: true
+                                Layout.minimumWidth: 0
                                 spacing: 3
 
                                 Row {
+                                    width: parent.width
                                     spacing: 6
                                     Text {
-                                        width: Math.min(implicitWidth, 175)
+                                        width: Math.max(0, Math.min(implicitWidth, colMeta.width - (isRunningThis ? 14 : 0)))
                                         text: modelData.name || "Instancia"
                                         color: "#f3f4f6"
                                         font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
@@ -606,6 +633,8 @@ Item {
                                 }
 
                                 Row {
+                                    width: parent.width
+                                    clip: true
                                     spacing: 5
                                     Text {
                                         text: (modelData.loader || "vanilla").toUpperCase()
@@ -657,7 +686,7 @@ Item {
                         MouseArea {
                             id: cardArea
                             anchors.fill: parent
-                            anchors.leftMargin: 34
+                            anchors.leftMargin: 44
                             anchors.rightMargin: 38
                             hoverEnabled: true
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -758,7 +787,8 @@ Item {
                 // Top Hero Banner (HeroMovingCanvas already clips its top corners cleanly to radius 18)
                 Item {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 248
+                    Layout.preferredHeight: Math.max(248, heroContentRow.implicitHeight + 56)
+                    clip: true
 
                     HeroMovingCanvas {
                         anchors.fill: parent
@@ -767,44 +797,84 @@ Item {
                         active: !root.heroPaused && !(root.controller && root.controller.playing_instance_id.length > 0)
                     }
 
+                    // Top specular light hairline along Hero card crown
+                    Rectangle {
+                        anchors.top: parent.top
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.leftMargin: 28
+                        anchors.rightMargin: 28
+                        height: 1
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0.0; color: "transparent" }
+                            GradientStop { position: 0.5; color: "#44ffffff" }
+                            GradientStop { position: 1.0; color: "transparent" }
+                        }
+                    }
+
                     RowLayout {
+                        id: heroContentRow
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
                         anchors.margins: 24
-                        spacing: 20
+                        spacing: 18
 
-                        Rectangle {
+                        Item {
                             Layout.preferredWidth: 80
                             Layout.preferredHeight: 80
                             width: 80
                             height: 80
-                            radius: 18
-                            color: "#33000000"
-                            border.width: 1
-                            border.color: "#29ffffff"
 
-                            InstanceIcon {
+                            // Multi-layer ambient bloom aura behind Hero Icon
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 112
+                                height: 112
+                                radius: 56
+                                color: root.theme ? root.theme.rgba(root.theme.accent, 0.14) : "#2410b981"
+                            }
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 92
+                                height: 92
+                                radius: 22
+                                color: root.theme ? root.theme.rgba(root.theme.accent, 0.22) : "#3810b981"
+                            }
+
+                            Rectangle {
                                 anchors.fill: parent
-                                anchors.margins: 10
-                                iconSource: root.instancesModel ? root.instancesModel.selected_icon : "minecraft"
+                                radius: 18
+                                color: "#40000000"
+                                border.width: 1
+                                border.color: root.theme ? root.theme.rgba(root.theme.accent, 0.48) : "#44ffffff"
+
+                                InstanceIcon {
+                                    anchors.fill: parent
+                                    anchors.margins: 10
+                                    iconSource: root.instancesModel ? root.instancesModel.selected_icon : "minecraft"
+                                }
                             }
                         }
 
                         ColumnLayout {
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             spacing: 6
 
-                            Row {
+                            Flow {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
                                 spacing: 8
 
                                 Rectangle {
                                     height: 22
                                     width: loaderBadgeText.implicitWidth + 16
                                     radius: 6
-                                    color: root.theme ? root.theme.rgba(root.theme.accent, 0.20) : "#2210b981"
+                                    color: root.theme ? root.theme.rgba(root.theme.accent, 0.22) : "#2210b981"
                                     border.width: 1
-                                    border.color: root.theme ? root.theme.rgba(root.theme.accent, 0.45) : "#10b981"
+                                    border.color: root.theme ? root.theme.rgba(root.theme.accent, 0.48) : "#10b981"
 
                                     Text {
                                         id: loaderBadgeText
@@ -813,6 +883,7 @@ Item {
                                             ? (root.instancesModel.selected_loader.toUpperCase() + " · " + root.instancesModel.selected_version)
                                             : ""
                                         color: "#f3f4f6"
+                                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                         font.pixelSize: 10
                                         font.bold: true
                                     }
@@ -832,6 +903,7 @@ Item {
                                         anchors.centerIn: parent
                                         text: root.instancesModel ? root.instancesModel.selected_group : ""
                                         color: "#d1d5db"
+                                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                         font.pixelSize: 10
                                     }
                                 }
@@ -859,23 +931,28 @@ Item {
 
                             Text {
                                 Layout.fillWidth: true
+                                Layout.minimumWidth: 0
                                 text: root.instancesModel ? root.instancesModel.selected_name : ""
                                 color: "#ffffff"
                                 font.family: root.theme ? root.theme.displayFont : "Sans Serif"
-                                font.pixelSize: 30
+                                font.pixelSize: 28
                                 font.bold: true
                                 elide: Text.ElideRight
                             }
 
-                            Row {
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
                                 spacing: 8
+
                                 Rectangle {
                                     width: 8; height: 8; radius: 4
-                                    anchors.verticalCenter: parent.verticalCenter
+                                    Layout.alignment: Qt.AlignVCenter
                                     color: root.isCurrentPlaying ? "#10b981" : (root.theme ? root.theme.accent : "#10b981")
                                 }
                                 Text {
-                                    anchors.verticalCenter: parent.verticalCenter
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
                                     text: (root.controller && root.controller.is_launching)
                                         ? root.controller.launch_status
                                         : (root.isCurrentPlaying
@@ -884,9 +961,10 @@ Item {
                                     color: "#d1d5db"
                                     font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                     font.pixelSize: 12
+                                    elide: Text.ElideRight
                                 }
                                 Text {
-                                    anchors.verticalCenter: parent.verticalCenter
+                                    Layout.alignment: Qt.AlignVCenter
                                     text: root.instancesModel
                                         ? ("· RAM: " + (root.instancesModel.selected_ram_mb / 1024.0).toFixed(1) + " GB · " +
                                            root.instancesModel.selected_res_width + "×" + root.instancesModel.selected_res_height)
@@ -898,59 +976,92 @@ Item {
                             }
                         }
 
-                        // Primary JUGAR / DETENER Button
-                        Rectangle {
-                            Layout.preferredWidth: playBtnRow.implicitWidth + 48
+                        // Primary JUGAR / DETENER Button + Bloom Glow
+                        Item {
+                            Layout.preferredWidth: playBtnRow.implicitWidth + 44
                             Layout.preferredHeight: 50
-                            width: playBtnRow.implicitWidth + 48
-                            height: 50
-                            radius: 14
-                            color: root.isCurrentPlaying
-                                ? "#ef4444"
-                                : (playBtnArea.containsMouse
-                                    ? (root.theme ? root.theme.accentHover : "#34d399")
-                                    : (root.theme ? root.theme.accent : "#10b981"))
-                            scale: playBtnArea.pressed ? 0.96 : (playBtnArea.containsMouse ? 1.02 : 1.0)
-                            Behavior on scale { NumberAnimation { duration: 120 } }
+                            Layout.alignment: Qt.AlignVCenter
 
-                            Row {
-                                id: playBtnRow
-                                anchors.centerIn: parent
-                                spacing: 10
-
-                                Icon {
-                                    width: 16; height: 16
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    name: root.isCurrentPlaying ? "square" : "play"
-                                    filled: true
-                                    color: "#ffffff"
-                                }
-
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: root.isCurrentPlaying
-                                        ? (root.theme ? root.theme.tr("stop_game") : "DETENER")
-                                        : ((root.controller && root.controller.is_launching)
-                                            ? (root.theme ? root.theme.tr("starting_game") : "INICIANDO...")
-                                            : (root.theme ? root.theme.tr("play_now") : "JUGAR AHORA"))
-                                    color: "#ffffff"
-                                    font.family: root.theme ? root.theme.displayFont : "Sans Serif"
-                                    font.pixelSize: 15
-                                    font.bold: true
-                                }
+                            // Outer ambient CTA bloom
+                            Rectangle {
+                                property real bloomPad: playBtnArea.containsMouse ? 7 : 4
+                                Behavior on bloomPad { NumberAnimation { duration: 150 } }
+                                x: -bloomPad
+                                y: -bloomPad
+                                width: parent.width + bloomPad * 2
+                                height: parent.height + bloomPad * 2
+                                radius: 14 + bloomPad
+                                color: root.isCurrentPlaying
+                                    ? (playBtnArea.containsMouse ? "#42ef4444" : "#26ef4444")
+                                    : (root.theme ? root.theme.rgba(root.theme.accent, playBtnArea.containsMouse ? 0.34 : 0.18) : "#3310b981")
+                                Behavior on color { ColorAnimation { duration: 150 } }
                             }
 
-                            MouseArea {
-                                id: playBtnArea
+                            Rectangle {
                                 anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    if (!root.controller || !root.instancesModel) return
-                                    if (root.isCurrentPlaying) {
-                                        root.controller.stop_instance()
-                                    } else {
-                                        root.controller.launch_instance(root.instancesModel.selected_id)
+                                radius: 14
+                                clip: true
+                                color: root.isCurrentPlaying
+                                    ? (playBtnArea.containsMouse ? "#f87171" : "#ef4444")
+                                    : (playBtnArea.containsMouse
+                                        ? (root.theme ? root.theme.accentHover : "#34d399")
+                                        : (root.theme ? root.theme.accent : "#10b981"))
+                                border.width: 1
+                                border.color: "#44ffffff"
+                                scale: playBtnArea.pressed ? 0.96 : (playBtnArea.containsMouse ? 1.02 : 1.0)
+                                Behavior on scale { NumberAnimation { duration: 120 } }
+
+                                // Top specular gloss stripe
+                                Rectangle {
+                                    anchors.top: parent.top
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.leftMargin: 12
+                                    anchors.rightMargin: 12
+                                    anchors.topMargin: 1
+                                    height: 1
+                                    color: "#66ffffff"
+                                }
+
+                                Row {
+                                    id: playBtnRow
+                                    anchors.centerIn: parent
+                                    spacing: 10
+
+                                    Icon {
+                                        width: 16; height: 16
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        name: root.isCurrentPlaying ? "square" : "play"
+                                        filled: true
+                                        color: "#ffffff"
+                                    }
+
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: root.isCurrentPlaying
+                                            ? (root.theme ? root.theme.tr("stop_game") : "DETENER")
+                                            : ((root.controller && root.controller.is_launching)
+                                                ? (root.theme ? root.theme.tr("starting_game") : "INICIANDO...")
+                                                : (root.theme ? root.theme.tr("play_now") : "JUGAR AHORA"))
+                                        color: "#ffffff"
+                                        font.family: root.theme ? root.theme.displayFont : "Sans Serif"
+                                        font.pixelSize: 15
+                                        font.bold: true
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: playBtnArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (!root.controller || !root.instancesModel) return
+                                        if (root.isCurrentPlaying) {
+                                            root.controller.stop_instance()
+                                        } else {
+                                            root.controller.launch_instance(root.instancesModel.selected_id)
+                                        }
                                     }
                                 }
                             }

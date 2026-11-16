@@ -191,10 +191,12 @@ Canvas {
             ctx.stroke()
         } else if (n === "grip") {
             ctx.beginPath()
-            var ys = [6, 12, 18]
+            var ys = [5.5, 12, 18.5]
             for (var r = 0; r < 3; r++) {
-                ctx.arc(9, ys[r], 1.2, 0, Math.PI * 2)
-                ctx.arc(15, ys[r], 1.2, 0, Math.PI * 2)
+                ctx.moveTo(10.8, ys[r])
+                ctx.arc(8.8, ys[r], 1.85, 0, Math.PI * 2)
+                ctx.moveTo(17.2, ys[r])
+                ctx.arc(15.2, ys[r], 1.85, 0, Math.PI * 2)
             }
             ctx.fill()
         } else if (n === "palette") {

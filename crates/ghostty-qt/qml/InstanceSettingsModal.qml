@@ -462,9 +462,9 @@ Item {
                 spacing: 8
 
                 Rectangle {
-                    height: 36; width: 100; radius: 8
+                    height: 36; width: Math.max(96, dupTxt.implicitWidth + 24); radius: 8
                     color: "#0bffffff"; border.width: 1; border.color: "#1fffffff"
-                    Text { anchors.centerIn: parent; text: root.theme ? root.theme.tr("duplicate_label") : "Duplicar"; color: "#e5e7eb"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.bold: true }
+                    Text { id: dupTxt; anchors.centerIn: parent; text: root.theme ? root.theme.tr("duplicate_label") : "Duplicar"; color: "#e5e7eb"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.bold: true }
                     MouseArea {
                         anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                         onClicked: {
@@ -475,9 +475,9 @@ Item {
                 }
 
                 Rectangle {
-                    height: 36; width: 100; radius: 8
+                    height: 36; width: Math.max(96, delModalTxt.implicitWidth + 24); radius: 8
                     color: "#26ef4444"; border.width: 1; border.color: "#59ef4444"
-                    Text { anchors.centerIn: parent; text: root.theme ? root.theme.tr("delete_label") : "Eliminar"; color: "#fca5a5"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.bold: true }
+                    Text { id: delModalTxt; anchors.centerIn: parent; text: root.theme ? root.theme.tr("delete_label") : "Eliminar"; color: "#fca5a5"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.bold: true }
                     MouseArea {
                         anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                         onClicked: {
@@ -489,14 +489,26 @@ Item {
 
                 Item { Layout.fillWidth: true }
 
-                Rectangle {
-                    height: 36; width: Math.max(145, instSaveTxt.implicitWidth + 28); radius: 8
-                    color: root.theme ? root.theme.accent : "#10b981"
-                    Text { id: instSaveTxt; anchors.centerIn: parent; text: root.theme ? root.theme.tr("save_changes") : "Guardar Cambios"; color: "#ffffff"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.bold: true }
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
+                Item {
+                    Layout.preferredHeight: 36
+                    Layout.preferredWidth: Math.max(145, instSaveTxt.implicitWidth + 28)
+                    height: 36; width: Math.max(145, instSaveTxt.implicitWidth + 28)
+
+                    Rectangle {
+                        x: -3; y: -3; width: parent.width + 6; height: parent.height + 6; radius: 11
+                        color: root.theme ? root.theme.rgba(root.theme.accent, 0.24) : "#3810b981"
+                    }
+
+                    Rectangle {
+                        anchors.fill: parent; radius: 8; clip: true
+                        color: root.theme ? root.theme.accent : "#10b981"
+                        border.width: 1; border.color: "#44ffffff"
+                        Rectangle { anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right; anchors.leftMargin: 8; anchors.rightMargin: 8; height: 1; color: "#55ffffff" }
+                        Text { id: instSaveTxt; anchors.centerIn: parent; text: root.theme ? root.theme.tr("save_changes") : "Guardar Cambios"; color: "#ffffff"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.bold: true }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
                             if (root.controller && root.instancesModel) {
                                 root.controller.update_instance_fields(
                                     root.instancesModel.selected_id,
@@ -523,4 +535,5 @@ Item {
             }
         }
     }
+}
 }

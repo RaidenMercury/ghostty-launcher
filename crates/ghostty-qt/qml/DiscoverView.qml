@@ -716,10 +716,16 @@ Rectangle {
 
                             Rectangle {
                                 height: 28
-                                width: 84
+                                width: Math.max(84, instVerTxt.implicitWidth + 24)
                                 radius: 7
+                                clip: true
                                 color: root.theme ? root.theme.accent : "#10b981"
+                                Rectangle {
+                                    anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
+                                    anchors.leftMargin: 6; anchors.rightMargin: 6; height: 1; color: "#55ffffff"
+                                }
                                 Text {
+                                    id: instVerTxt
                                     anchors.centerIn: parent
                                     text: root.theme ? root.theme.tr("disc_install") : "Instalar"
                                     color: "#ffffff"

@@ -237,10 +237,10 @@ Item {
                                     { id: "all", key: "create_all_vers" }
                                 ]
                                 delegate: Rectangle {
-                                    height: 22; width: 70; radius: 6
+                                    height: 24; width: Math.max(68, vFiltTxt.implicitWidth + 18); radius: 6
                                     readonly property bool active: root.versionFilter === modelData.id
                                     color: active ? (root.theme ? root.theme.accent : "#10b981") : "#0bffffff"
-                                    Text { anchors.centerIn: parent; text: root.theme ? root.theme.tr(modelData.key) : modelData.id; color: "#ffffff"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.bold: active }
+                                    Text { id: vFiltTxt; anchors.centerIn: parent; text: root.theme ? root.theme.tr(modelData.key) : modelData.id; color: "#ffffff"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.bold: active }
                                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.versionFilter = modelData.id }
                                 }
                             }
@@ -411,9 +411,10 @@ Item {
                                 font.bold: true
                             }
                             Rectangle {
-                                height: 28; width: 148; radius: 7
+                                height: 28; width: Math.max(140, horSetupTxt.implicitWidth + 28); radius: 7
                                 color: root.theme ? root.theme.accent : "#10b981"
                                 Text {
+                                    id: horSetupTxt
                                     anchors.centerIn: parent
                                     text: (root.controller && root.controller.is_preparing_horizon)
                                         ? (root.theme ? root.theme.tr("horizon_preparing") : "Preparando...")
@@ -503,38 +504,49 @@ Item {
 
                 Rectangle {
                     Layout.preferredHeight: 38
-                    Layout.preferredWidth: 100
-                    height: 38; width: 100; radius: 10
+                    Layout.preferredWidth: Math.max(100, createCancelTxt.implicitWidth + 28)
+                    height: 38; width: Math.max(100, createCancelTxt.implicitWidth + 28); radius: 10
                     color: "#0bffffff"; border.width: 1; border.color: "#1fffffff"
-                    Text { anchors.centerIn: parent; text: root.theme ? root.theme.tr("cancel") : "Cancelar"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.bold: true }
+                    Text { id: createCancelTxt; anchors.centerIn: parent; text: root.theme ? root.theme.tr("cancel") : "Cancelar"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.bold: true }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.isOpen = false }
                 }
 
-                Rectangle {
+                Item {
                     Layout.preferredHeight: 38
                     Layout.preferredWidth: Math.max(156, createSubmitTxt.implicitWidth + 28)
-                    height: 38; width: Math.max(156, createSubmitTxt.implicitWidth + 28); radius: 10
-                    color: root.theme ? root.theme.accent : "#10b981"
-                    Text { id: createSubmitTxt; anchors.centerIn: parent; text: root.theme ? root.theme.tr("create_btn") : "+ Crear Instancia"; color: "#ffffff"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.bold: true }
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            if (root.controller) {
-                                var ver = root.selectedLoader === "horizon" && root.horizonStatus && root.horizonStatus.target_mc_version
-                                    ? root.horizonStatus.target_mc_version
-                                    : root.selectedMcVersion
-                                root.controller.create_instance_full(
-                                    root.instName,
-                                    ver,
-                                    root.selectedLoader,
-                                    "minecraft",
-                                    root.ramGb * 1024,
-                                    root.jvmArgs,
-                                    root.preLaunch
-                                )
-                                root.instName = ""
-                                root.isOpen = false
+                    height: 38; width: Math.max(156, createSubmitTxt.implicitWidth + 28)
+
+                    Rectangle {
+                        x: -3; y: -3; width: parent.width + 6; height: parent.height + 6; radius: 13
+                        color: root.theme ? root.theme.rgba(root.theme.accent, 0.24) : "#3810b981"
+                    }
+
+                    Rectangle {
+                        anchors.fill: parent; radius: 10; clip: true
+                        color: root.theme ? root.theme.accent : "#10b981"
+                        border.width: 1; border.color: "#44ffffff"
+                        Rectangle { anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right; anchors.leftMargin: 10; anchors.rightMargin: 10; height: 1; color: "#55ffffff" }
+                        Text { id: createSubmitTxt; anchors.centerIn: parent; text: root.theme ? root.theme.tr("create_btn") : "+ Crear Instancia"; color: "#ffffff"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.bold: true }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (root.controller) {
+                                    var ver = root.selectedLoader === "horizon" && root.horizonStatus && root.horizonStatus.target_mc_version
+                                        ? root.horizonStatus.target_mc_version
+                                        : root.selectedMcVersion
+                                    root.controller.create_instance_full(
+                                        root.instName,
+                                        ver,
+                                        root.selectedLoader,
+                                        "minecraft",
+                                        root.ramGb * 1024,
+                                        root.jvmArgs,
+                                        root.preLaunch
+                                    )
+                                    root.instName = ""
+                                    root.isOpen = false
+                                }
                             }
                         }
                     }
