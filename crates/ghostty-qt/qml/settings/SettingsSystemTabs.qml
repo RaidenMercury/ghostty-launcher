@@ -104,14 +104,20 @@ ColumnLayout {
                 Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 6
                 RowLayout {
                     Layout.fillWidth: true
-                    Text { Layout.fillWidth: true; text: "Memoria Mínima (-Xms)"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
-                    Text { text: (root.minRamMb / 1024).toFixed(1) + " GB"; color: root.theme ? root.theme.accent : "#10b981"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.features: root.theme ? root.theme.tnumFeatures : ({}); font.pixelSize: 12; font.weight: Font.Bold }
+                    Text { Layout.fillWidth: true; text: "Memoria Mínima (-Xms MB)"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+                    Text { text: (root.minRamMb / 1024).toFixed(1) + " GB"; color: root.theme ? root.theme.accent : "#10b981"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.features: root.theme ? root.theme.tnumFeatures : ({}); font.pixelSize: 11; font.weight: Font.Bold }
                 }
-                Row {
-                    spacing: 6
-                    Repeater {
-                        model: [1024, 2048, 4096]
-                        delegate: PillFilter { required property int modelData; theme: root.theme; label: (modelData/1024) + " GB"; active: root.minRamMb === modelData; onClicked: root.updateMinRam(modelData) }
+                GlassInput {
+                    Layout.fillWidth: true
+                    theme: root.theme
+                    boxHeight: 38
+                    monospace: true
+                    placeholderText: "1024"
+                    text: "" + root.minRamMb
+                    onEdited: function(v) {
+                        var digits = v.replace(/[^0-9]/g, "")
+                        var n = parseInt(digits, 10)
+                        if (!isNaN(n) && n >= 256) root.updateMinRam(Math.min(65536, n))
                     }
                 }
             }
@@ -119,14 +125,20 @@ ColumnLayout {
                 Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 6
                 RowLayout {
                     Layout.fillWidth: true
-                    Text { Layout.fillWidth: true; text: "Memoria Máxima (-Xmx)"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
-                    Text { text: (root.maxRamMb / 1024).toFixed(1) + " GB"; color: root.theme ? root.theme.accent : "#10b981"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.features: root.theme ? root.theme.tnumFeatures : ({}); font.pixelSize: 12; font.weight: Font.Bold }
+                    Text { Layout.fillWidth: true; text: "Memoria Máxima (-Xmx MB)"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+                    Text { text: (root.maxRamMb / 1024).toFixed(1) + " GB"; color: root.theme ? root.theme.accent : "#10b981"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.features: root.theme ? root.theme.tnumFeatures : ({}); font.pixelSize: 11; font.weight: Font.Bold }
                 }
-                Row {
-                    spacing: 6
-                    Repeater {
-                        model: [2048, 4096, 6144, 8192, 12288]
-                        delegate: PillFilter { required property int modelData; theme: root.theme; label: (modelData/1024) + "G"; active: root.maxRamMb === modelData; onClicked: root.updateMaxRam(modelData) }
+                GlassInput {
+                    Layout.fillWidth: true
+                    theme: root.theme
+                    boxHeight: 38
+                    monospace: true
+                    placeholderText: "4096"
+                    text: "" + root.maxRamMb
+                    onEdited: function(v) {
+                        var digits = v.replace(/[^0-9]/g, "")
+                        var n = parseInt(digits, 10)
+                        if (!isNaN(n) && n >= 512) root.updateMaxRam(Math.min(65536, n))
                     }
                 }
             }
@@ -142,19 +154,89 @@ ColumnLayout {
         GlassInput { Layout.fillWidth: true; theme: root.theme; monospace: true; text: root.jvmArgs; onEdited: function(v) { root.updateJvmArgs(v) } }
     }
 
-    // DISCORD RPC
+    // DISCORD RPC + VISTA PREVIA EN VIVO (igual a SettingsView.tsx:671)
     ColumnLayout {
         visible: root.section === "discord"
-        Layout.fillWidth: true; spacing: 12
+        Layout.fillWidth: true; spacing: 14
         RowLayout {
             Layout.fillWidth: true
-            Text { Layout.fillWidth: true; text: "DISCORD RICH PRESENCE"; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
+            Text { Layout.fillWidth: true; text: root.theme ? root.theme.tr("discord_title") : "DISCORD RICH PRESENCE"; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
             PillFilter { theme: root.theme; filledAccent: true; label: root.discordEnabled ? "Activado" : "Desactivado"; active: root.discordEnabled; onClicked: root.toggleDiscord() }
         }
-        Text { text: "Detalles (Línea 1)"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
-        GlassInput { Layout.fillWidth: true; theme: root.theme; text: root.discordDetails; onEdited: function(v) { root.updateDiscordDetails(v) } }
-        Text { text: "Estado (Línea 2)"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
-        GlassInput { Layout.fillWidth: true; theme: root.theme; text: root.discordState; onEdited: function(v) { root.updateDiscordState(v) } }
+        Text { text: root.theme ? root.theme.tr("discord_sub") : "Muestra tu actividad de GhosttyLauncher en tiempo real dentro de Discord"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+
+        RowLayout {
+            Layout.fillWidth: true; spacing: 14
+            ColumnLayout {
+                Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 6
+                Text { text: "Detalles (Línea 1)"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+                GlassInput { Layout.fillWidth: true; theme: root.theme; boxHeight: 38; text: root.discordDetails; onEdited: function(v) { root.updateDiscordDetails(v) } }
+            }
+            ColumnLayout {
+                Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 6
+                Text { text: "Estado (Línea 2)"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+                GlassInput { Layout.fillWidth: true; theme: root.theme; boxHeight: 38; text: root.discordState; onEdited: function(v) { root.updateDiscordState(v) } }
+            }
+        }
+
+        // Vista previa realista estilo Discord Activity Card
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.maximumWidth: 440
+            Layout.preferredHeight: 92
+            radius: 12
+            color: root.theme ? root.theme.bgCard : "#171b23"
+            border.width: 1
+            border.color: root.theme ? root.theme.borderSubtle : "#14ffffff"
+            opacity: root.discordEnabled ? 1.0 : 0.45
+            Behavior on opacity { NumberAnimation { duration: 160 } }
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.margins: 14
+                spacing: 14
+
+                Item {
+                    Layout.preferredWidth: 62; Layout.preferredHeight: 62
+                    Rectangle {
+                        anchors.fill: parent; radius: 11; color: "#77000000"
+                        border.width: 1; border.color: "#1affffff"
+                        GhosttyMascot { anchors.centerIn: parent; theme: root.theme; size: "sm"; mood: "happy"; showFrame: false }
+                    }
+                    Rectangle {
+                        width: 14; height: 14; radius: 7
+                        anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.rightMargin: -2; anchors.bottomMargin: -2
+                        color: root.theme ? root.theme.spectralMint : "#10b981"
+                        border.width: 2.5; border.color: root.theme ? root.theme.bgSurface : "#12151b"
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true; spacing: 3
+                    Text {
+                        text: root.theme ? root.theme.tr("discord_playing_game") : "JUGANDO A UN JUEGO"
+                        color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 0.6
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: root.discordDetails.length > 0 ? root.discordDetails : "GhosttyLauncher"
+                        color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold; elide: Text.ElideRight
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: root.discordState.length > 0 ? root.discordState : "Explorando estancias"
+                        color: "#e2e7ef"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; elide: Text.ElideRight
+                    }
+                    Text {
+                        text: "00:42:18"
+                        color: root.theme ? root.theme.spectralMint : "#10b981"
+                        font.family: root.theme ? root.theme.monoFont : "Monospace"
+                        font.features: root.theme ? root.theme.tnumFeatures : ({})
+                        font.pixelSize: 11
+                    }
+                }
+            }
+        }
     }
 
     // AVANZADO

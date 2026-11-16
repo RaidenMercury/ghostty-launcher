@@ -325,7 +325,9 @@ ApplicationWindow {
             color: "#8805070c"
             z: 20
 
-            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on opacity {
+                NumberAnimation { duration: theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.easeOut }
+            }
 
             MouseArea {
                 anchors.fill: parent
@@ -350,17 +352,23 @@ ApplicationWindow {
                 width: Math.min(parent.width - 36, Math.max(660, window.islandCustomWidth))
                 height: Math.min(parent.height - 18, Math.max(460, window.islandCustomHeight))
                 x: Math.round((parent.width - width) / 2)
-                y: 8
-                scale: window.isExpandedIslandActive ? 1.0 : 0.965
+                y: window.isExpandedIslandActive ? 8 : -8
+                transformOrigin: Item.Top
+                scale: window.isExpandedIslandActive ? 1.0 : 0.955
 
-                Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.16, 1.0, 0.3, 1.0] } }
+                Behavior on scale {
+                    NumberAnimation { duration: theme.durDrawer; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.easeDrawer }
+                }
+                Behavior on y {
+                    NumberAnimation { duration: theme.durDrawer; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.easeDrawer }
+                }
                 Behavior on width {
                     enabled: !islandRightResize.pressed && !islandCornerResize.pressed
-                    NumberAnimation { duration: 220; easing.type: Easing.OutExpo }
+                    SpringAnimation { spring: theme.islandSpring; damping: 0.62; epsilon: 0.5 }
                 }
                 Behavior on height {
                     enabled: !islandBottomResize.pressed && !islandCornerResize.pressed
-                    NumberAnimation { duration: 220; easing.type: Easing.OutExpo }
+                    SpringAnimation { spring: theme.islandSpring; damping: 0.62; epsilon: 0.5 }
                 }
 
                 MouseArea { anchors.fill: parent }
@@ -369,7 +377,9 @@ ApplicationWindow {
                     anchors.fill: parent
                     visible: controller.active_tab === "discover"
                     opacity: visible ? 1.0 : 0.0
-                    Behavior on opacity { NumberAnimation { duration: 150 } }
+                    y: visible ? 0 : 6
+                    Behavior on opacity { NumberAnimation { duration: theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.easeOut } }
+                    Behavior on y { NumberAnimation { duration: theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.easeOut } }
                     theme: theme
                     controller: controller
                     instancesModel: instancesModel
@@ -380,7 +390,9 @@ ApplicationWindow {
                     anchors.fill: parent
                     visible: controller.active_tab === "mods"
                     opacity: visible ? 1.0 : 0.0
-                    Behavior on opacity { NumberAnimation { duration: 150 } }
+                    y: visible ? 0 : 6
+                    Behavior on opacity { NumberAnimation { duration: theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.easeOut } }
+                    Behavior on y { NumberAnimation { duration: theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.easeOut } }
                     theme: theme
                     controller: controller
                     instancesModel: instancesModel
@@ -401,7 +413,9 @@ ApplicationWindow {
                     anchors.fill: parent
                     visible: controller.active_tab === "settings"
                     opacity: visible ? 1.0 : 0.0
-                    Behavior on opacity { NumberAnimation { duration: 150 } }
+                    y: visible ? 0 : 6
+                    Behavior on opacity { NumberAnimation { duration: theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.easeOut } }
+                    Behavior on y { NumberAnimation { duration: theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.easeOut } }
                     theme: theme
                     controller: controller
                     instancesModel: instancesModel

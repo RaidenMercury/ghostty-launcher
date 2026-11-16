@@ -19,7 +19,7 @@ ModalShell {
     property string selectedLoader: "fabric"
     property string selectedVersion: "1.21.4"
     property string versionFilter: "releases" // "releases" | "snapshots" | "all"
-    property int ramGb: 4
+    property int ramMb: 4096
     property string jvmArgs: "-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200"
     property string preLaunch: ""
 
@@ -133,7 +133,6 @@ ModalShell {
 
         GlassSelect {
             Layout.fillWidth: true
-            width: parent.width
             theme: root.theme
             controlHeight: 38
             currentValue: root.selectedVersion
@@ -142,7 +141,7 @@ ModalShell {
         }
     }
 
-    // Slider RAM asignada
+    // Memoria RAM Asignada (cuadro de texto exacto MB + barra visual alineada)
     ColumnLayout {
         visible: root.selectedLoader !== "horizon"
         Layout.fillWidth: true; spacing: 6
@@ -151,28 +150,24 @@ ModalShell {
             Row {
                 spacing: 6; Layout.fillWidth: true
                 Icon { width: 13; height: 13; name: "cpu"; color: root.theme ? root.theme.accent : "#10b981"; anchors.verticalCenter: parent.verticalCenter }
-                Text { text: root.theme ? root.theme.tr("ram_assigned_caps") : "Memoria RAM Asignada"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter }
+                Text { text: root.theme ? root.theme.tr("ram_assigned_caps") : "Memoria RAM Asignada (MB)"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter }
             }
             Text {
-                text: root.ramGb + " GB (" + (root.ramGb * 1024) + " MB)"
+                text: (root.ramMb / 1024).toFixed(1) + " GB"
                 color: root.theme ? root.theme.accent : "#10b981"; font.family: root.theme ? root.theme.monoFont : "Monospace"
                 font.features: root.theme ? root.theme.tnumFeatures : ({}); font.pixelSize: 12; font.weight: Font.Bold
             }
         }
-        Slider {
-            id: ramSlider
+        GlassInput {
             Layout.fillWidth: true
-            from: 1; to: 16; stepSize: 1; value: root.ramGb
-            onValueChanged: root.ramGb = Math.round(value)
-            background: Rectangle {
-                x: ramSlider.leftPadding; y: ramSlider.topPadding + ramSlider.availableHeight / 2 - 2
-                width: ramSlider.availableWidth; height: 4; radius: 2; color: "#1fffffff"
-                Rectangle { width: ramSlider.visualPosition * parent.width; height: parent.height; radius: 2; color: root.theme ? root.theme.accent : "#10b981" }
-            }
-            handle: Rectangle {
-                x: ramSlider.leftPadding + ramSlider.visualPosition * (ramSlider.availableWidth - width)
-                y: ramSlider.topPadding + ramSlider.availableHeight / 2 - 7
-                width: 14; height: 14; radius: 7; color: "#ffffff"; border.width: 2; border.color: root.theme ? root.theme.accent : "#10b981"
+            theme: root.theme
+            boxHeight: 36
+            monospace: true
+            placeholderText: "4096"
+            text: "" + root.ramMb
+            onEdited: function(v) {
+                var n = parseInt(v.replace(/[^0-9]/g, ""), 10)
+                if (!isNaN(n) && n >= 512) root.ramMb = Math.min(65536, n)
             }
         }
     }
@@ -213,7 +208,7 @@ ModalShell {
                 if (!root.controller) return
                 var nm = root.instName.trim()
                 if (nm.length === 0) nm = (root.selectedLoader === "horizon" ? "Horizon Rust" : ("Minecraft " + root.selectedVersion))
-                root.controller.create_instance_full(nm, root.selectedLoader === "horizon" ? "horizon" : root.selectedVersion, root.selectedLoader, "minecraft", root.ramGb * 1024, root.jvmArgs, root.preLaunch)
+                root.controller.create_instance_full(nm, root.selectedLoader === "horizon" ? "horizon" : root.selectedVersion, root.selectedLoader, "minecraft", Math.max(512, root.ramMb), root.jvmArgs, root.preLaunch)
                 root.instName = ""
                 root.isOpen = false
             }

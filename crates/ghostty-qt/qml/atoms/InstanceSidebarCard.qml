@@ -6,6 +6,7 @@ Item {
     id: root
     property var theme
     property var itemData
+    property Item dragScopeItem: null
     property bool isSelected: false
     property bool isRunning: false
     property bool isDragging: false
@@ -20,6 +21,12 @@ Item {
     signal dragEnded()
 
     implicitHeight: 68
+    z: root.isDragging ? 100 : (cardHover.hovered ? 5 : 1)
+
+    HoverHandler {
+        id: cardHover
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.Stylus
+    }
 
     Rectangle {
         id: cardFrame
@@ -27,26 +34,39 @@ Item {
         anchors.leftMargin: 8
         anchors.rightMargin: 8
         y: root.visualOffsetY
-        z: root.isDragging ? 50 : 1
-        scale: root.isDragging ? 1.016 : 1.0
+        scale: root.isDragging ? 1.02 : (cardArea.pressed ? 0.985 : 1.0)
         radius: 11
 
         color: root.isDragging
             ? (root.theme ? root.theme.bgElevated : "#1d222c")
             : (root.isSelected
                 ? (root.theme ? root.theme.bgElevated : "#1d222c")
-                : (cardArea.containsMouse ? (root.theme ? root.theme.bgCard : "#171b23") : (root.theme ? root.theme.bgSurface : "#12151b")))
+                : (cardHover.hovered ? (root.theme ? root.theme.bgCard : "#171b23") : (root.theme ? root.theme.bgSurface : "#12151b")))
 
         border.width: 1
         border.color: root.isDragging
-            ? "#44ffffff"
+            ? (root.theme ? root.theme.accentBorder : "#6610b981")
             : (root.isSelected
                 ? (root.theme ? root.theme.accentBorder : "#6b10b981")
-                : (cardArea.containsMouse ? "#1affffff" : "#0cffffff"))
+                : (cardHover.hovered ? (root.theme ? root.theme.rgba(root.theme.accent, 0.38) : "#4410b981") : "#0cffffff"))
 
-        Behavior on y { enabled: !root.isDragging; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-        Behavior on color { ColorAnimation { duration: 140 } }
+        Behavior on y {
+            enabled: !root.isDragging
+            SpringAnimation {
+                spring: root.theme ? root.theme.springStiff : 5.4
+                damping: 0.64
+                epsilon: 0.25
+            }
+        }
+        Behavior on scale {
+            NumberAnimation {
+                duration: root.theme ? root.theme.durPress : 110
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0]
+            }
+        }
+        Behavior on color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
+        Behavior on border.color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
 
         // Tinte acento 14% en tarjeta seleccionada (exacto .instance-card.active)
         Rectangle {
@@ -54,6 +74,17 @@ Item {
             anchors.fill: parent
             radius: parent.radius
             color: root.theme ? root.theme.accentSoft : "#2410b981"
+        }
+
+        // Glow radial siguiendo al cursor dentro de la tarjeta según el color del launcher
+        PointerGlow {
+            theme: root.theme
+            enabledGlow: !root.isDragging
+            glowRadius: 110
+            maxOpacity: root.isSelected ? 0.16 : 0.22
+            activeOverride: cardHover.hovered
+            manualX: cardHover.hovered ? cardHover.point.position.x : -1
+            manualY: cardHover.hovered ? cardHover.point.position.y : -1
         }
 
         SoftGlow {
@@ -67,9 +98,9 @@ Item {
             anchors.rightMargin: 10
             spacing: 9
 
-            // Grip vertical discreto (igual a InstancesView.tsx:124)
+            // Grip vertical claro y responsivo para reordenar
             Item {
-                Layout.preferredWidth: 20
+                Layout.preferredWidth: 26
                 Layout.fillHeight: true
                 Row {
                     anchors.centerIn: parent
@@ -82,7 +113,9 @@ Item {
                                 model: 3
                                 Rectangle {
                                     width: 2.5; height: 2.5; radius: 1.25
-                                    color: (dragArea.containsMouse || root.isDragging) ? "#e2e7ef" : "#4b5563"
+                                    color: (dragArea.containsMouse || root.isDragging)
+                                        ? (root.theme ? root.theme.accent : "#10b981")
+                                        : (cardHover.hovered ? "#9ca3af" : "#4b5563")
                                 }
                             }
                         }
@@ -95,12 +128,12 @@ Item {
                     cursorShape: root.isDragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                     preventStealing: true
                     onPressed: function(mouse) {
-                        var pt = mapToItem(null, mouse.x, mouse.y)
+                        var pt = mapToItem(root.dragScopeItem ? root.dragScopeItem : root.parent, mouse.x, mouse.y)
                         root.dragStarted(pt.y)
                     }
                     onPositionChanged: function(mouse) {
                         if (!pressed) return
-                        var pt = mapToItem(null, mouse.x, mouse.y)
+                        var pt = mapToItem(root.dragScopeItem ? root.dragScopeItem : root.parent, mouse.x, mouse.y)
                         root.dragMoved(pt.y)
                     }
                     onReleased: root.dragEnded()
@@ -188,7 +221,7 @@ Item {
         MouseArea {
             id: cardArea
             anchors.fill: parent
-            anchors.leftMargin: 30
+            anchors.leftMargin: 32
             anchors.rightMargin: 34
             hoverEnabled: true
             acceptedButtons: Qt.LeftButton | Qt.RightButton

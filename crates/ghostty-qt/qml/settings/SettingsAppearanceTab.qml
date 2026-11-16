@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Dialogs
 import "../atoms"
 
 ColumnLayout {
@@ -9,6 +10,21 @@ ColumnLayout {
 
     signal themeMutated()
     spacing: 18
+
+    ColorDialog {
+        id: accentPickerDialog
+        title: root.theme ? root.theme.tr("accent_color_title") : "Color de Acento"
+        selectedColor: root.theme ? root.theme.accent : "#10b981"
+        onAccepted: {
+            if (root.theme) {
+                var c = selectedColor.toString()
+                if (c.length >= 7) {
+                    root.theme.accentColor = "#" + c.substring(c.length - 6)
+                    root.themeMutated()
+                }
+            }
+        }
+    }
 
     // IDIOMA DEL LAUNCHER
     ColumnLayout {
@@ -130,27 +146,28 @@ ColumnLayout {
 
     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.theme ? root.theme.borderHairline : "#0fffffff" }
 
-    // TEMA BASE + ACENTO + PARTÍCULAS
+    // TEMA BASE + ACENTO + COLOR PICKER
     ColumnLayout {
         Layout.fillWidth: true; spacing: 10
-        Text { text: "Tema Base y Acento"; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
+        Text { text: root.theme ? root.theme.tr("theme_base_title") : "Tema Base y Acento"; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
         RowLayout {
             Layout.fillWidth: true; spacing: 8
             Repeater {
-                model: ["obsidian", "cobalt", "ember", "crimson", "teal"]
+                model: ["obsidian", "cobalt", "indigo", "ember", "crimson", "teal"]
                 delegate: Rectangle {
                     required property string modelData
                     readonly property var p: root.theme ? root.theme.presets[modelData] : null
                     readonly property bool active: root.theme && root.theme.preset === modelData
                     Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.preferredHeight: 62; radius: 10
-                    color: active ? (root.theme ? root.theme.accentSoft : "#2210b981") : (root.theme ? root.theme.bgCard : "#171b23")
-                    border.width: active ? 1.5 : 1; border.color: active ? (root.theme ? root.theme.accent : "#10b981") : "#12ffffff"
+                    color: active ? (root.theme ? root.theme.accentSoft : "#2210b981") : (presetArea.containsMouse ? (root.theme ? root.theme.bgElevated : "#1d222c") : (root.theme ? root.theme.bgCard : "#171b23"))
+                    border.width: active ? 1.5 : 1; border.color: active ? (root.theme ? root.theme.accent : "#10b981") : (presetArea.containsMouse ? (root.theme ? root.theme.rgba(root.theme.accent, 0.35) : "#22ffffff") : "#12ffffff")
+                    PointerGlow { theme: root.theme; glowRadius: 68; maxOpacity: 0.18; customColor: p ? p.accent : "#10b981"; activeOverride: presetArea.containsMouse; manualX: presetArea.containsMouse ? presetArea.mouseX : -1; manualY: presetArea.containsMouse ? presetArea.mouseY : -1 }
                     ColumnLayout {
                         anchors.fill: parent; anchors.margins: 8; spacing: 5
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 18; radius: 5; color: p ? p.bgVoid : "#0c0e12"; border.width: 2; border.color: p ? p.accent : "#10b981" }
                         Text { Layout.fillWidth: true; text: p ? p.label : modelData; color: "#e2e7ef"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: Font.DemiBold; elide: Text.ElideRight }
                     }
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (root.theme) { root.theme.applyPreset(modelData); root.themeMutated() } }
+                    MouseArea { id: presetArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (root.theme) { root.theme.applyPreset(modelData); root.themeMutated() } }
                 }
             }
         }
@@ -158,11 +175,63 @@ ColumnLayout {
             Layout.fillWidth: true; spacing: 8
             Repeater {
                 model: root.theme ? root.theme.accentSwatches : []
-                delegate: PillFilter {
+                delegate: Rectangle {
+                    id: swBtn
                     required property var modelData
-                    theme: root.theme; label: root.theme ? root.theme.tr(modelData.key) : modelData.id
-                    active: root.theme && root.theme.accentColor.toLowerCase() === modelData.hex.toLowerCase()
-                    onClicked: if (root.theme) { root.theme.accentColor = modelData.hex; root.themeMutated() }
+                    readonly property bool active: root.theme && root.theme.accentColor.toLowerCase() === modelData.hex.toLowerCase()
+                    height: 30
+                    width: swRow.implicitWidth + 20
+                    radius: 8
+                    color: active ? (root.theme ? root.theme.accentSoft : "#2210b981") : (swArea.containsMouse ? "#14ffffff" : "#0affffff")
+                    border.width: 1
+                    border.color: active ? modelData.hex : (swArea.containsMouse ? root.theme.rgba(modelData.hex, 0.55) : "#14ffffff")
+                    scale: swArea.pressed ? 0.97 : 1.0
+                    Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] } }
+                    PointerGlow { theme: root.theme; glowRadius: 56; maxOpacity: 0.22; customColor: modelData.hex; activeOverride: swArea.containsMouse; manualX: swArea.containsMouse ? swArea.mouseX : -1; manualY: swArea.containsMouse ? swArea.mouseY : -1 }
+                    Row {
+                        id: swRow; anchors.centerIn: parent; spacing: 7
+                        Rectangle { width: 12; height: 12; radius: 3; color: modelData.hex; anchors.verticalCenter: parent.verticalCenter }
+                        Text { text: root.theme ? root.theme.tr(modelData.key) : modelData.id; color: active ? "#f4f6f9" : "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.weight: active ? Font.Bold : Font.Medium; anchors.verticalCenter: parent.verticalCenter }
+                    }
+                    MouseArea { id: swArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (root.theme) { root.theme.accentColor = modelData.hex; root.themeMutated() } }
+                }
+            }
+
+            // Selector de Color personalizado (Color Picker + Código Hex editable)
+            Rectangle {
+                height: 30
+                width: pickerRow.implicitWidth + 16
+                radius: 8
+                color: pickerArea.containsMouse ? "#14ffffff" : "#0affffff"
+                border.width: 1
+                border.color: pickerArea.containsMouse ? (root.theme ? root.theme.rgba(root.theme.accent, 0.45) : "#44ffffff") : "#14ffffff"
+                PointerGlow { theme: root.theme; glowRadius: 62; maxOpacity: 0.20; activeOverride: pickerArea.containsMouse; manualX: pickerArea.containsMouse ? pickerArea.mouseX : -1; manualY: pickerArea.containsMouse ? pickerArea.mouseY : -1 }
+                Row {
+                    id: pickerRow; anchors.centerIn: parent; spacing: 8
+                    Rectangle {
+                        width: 16; height: 16; radius: 4
+                        color: root.theme ? root.theme.accent : "#10b981"
+                        border.width: 1; border.color: "#55ffffff"
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                    Text {
+                        text: root.theme ? root.theme.accentColor.toUpperCase() : "#10B981"
+                        color: "#f4f6f9"
+                        font.family: root.theme ? root.theme.monoFont : "Monospace"
+                        font.pixelSize: 11; font.weight: Font.DemiBold
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                    Text {
+                        text: "Selector"
+                        color: "#9ca3af"
+                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                        font.pixelSize: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                }
+                MouseArea {
+                    id: pickerArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                    onClicked: accentPickerDialog.open()
                 }
             }
         }

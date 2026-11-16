@@ -29,15 +29,26 @@ Canvas {
 
         var n = root.name
         if (n === "gamepad") {
+            // Ergonomic Gamepad2 silhouette matching Lucide Gamepad2
             ctx.beginPath()
-            ctx.moveTo(6, 11); ctx.lineTo(10, 11)
-            ctx.moveTo(8, 9); ctx.lineTo(8, 13)
-            ctx.moveTo(15, 12); ctx.lineTo(15.05, 12)
-            ctx.moveTo(18, 10); ctx.lineTo(18.05, 10)
+            ctx.moveTo(6.5, 6.5)
+            ctx.lineTo(17.5, 6.5)
+            ctx.bezierCurveTo(20.6, 6.5, 22.0, 9.8, 21.5, 14.2)
+            ctx.bezierCurveTo(21.1, 17.3, 19.6, 18.6, 17.8, 17.8)
+            ctx.bezierCurveTo(16.6, 17.2, 15.8, 15.6, 14.8, 15.2)
+            ctx.lineTo(9.2, 15.2)
+            ctx.bezierCurveTo(8.2, 15.6, 7.4, 17.2, 6.2, 17.8)
+            ctx.bezierCurveTo(4.4, 18.6, 2.9, 17.3, 2.5, 14.2)
+            ctx.bezierCurveTo(2.0, 9.8, 3.4, 6.5, 6.5, 6.5)
+            ctx.closePath()
             ctx.stroke()
             ctx.beginPath()
-            ctx.roundedRect(2, 6, 20, 12, 5, 5)
+            ctx.moveTo(6.4, 11.0); ctx.lineTo(9.6, 11.0)
+            ctx.moveTo(8.0, 9.4); ctx.lineTo(8.0, 12.6)
             ctx.stroke()
+            ctx.fillStyle = root.color
+            ctx.beginPath(); ctx.arc(15.2, 12.1, 1.05, 0, Math.PI * 2); ctx.fill()
+            ctx.beginPath(); ctx.arc(17.5, 10.2, 1.05, 0, Math.PI * 2); ctx.fill()
         } else if (n === "compass") {
             ctx.beginPath()
             ctx.arc(12, 12, 9.5, 0, Math.PI * 2)
@@ -52,18 +63,28 @@ Canvas {
             ctx.moveTo(12, 12); ctx.lineTo(12, 21.5)
             ctx.stroke()
         } else if (n === "settings") {
+            // Verdadero engranaje de 8 dientes (Lucide Settings) sin líneas radiales tipo timón
+            var teeth = 8
+            var rOuter = 9.7
+            var rInner = 6.9
             ctx.beginPath()
-            ctx.arc(12, 12, 3.2, 0, Math.PI * 2)
-            ctx.stroke()
-            ctx.beginPath()
-            for (var i = 0; i < 8; i++) {
-                var a = (i * Math.PI) / 4
-                ctx.moveTo(12 + Math.cos(a) * 6.5, 12 + Math.sin(a) * 6.5)
-                ctx.lineTo(12 + Math.cos(a) * 9.5, 12 + Math.sin(a) * 9.5)
+            for (var ti = 0; ti < teeth; ti++) {
+                var baseA = (ti * 2 * Math.PI) / teeth - Math.PI / 2
+                var step = (2 * Math.PI) / teeth
+                var a0 = baseA - step * 0.16
+                var a1 = baseA + step * 0.16
+                var a2 = baseA + step * 0.34
+                var a3 = baseA + step * 0.66
+                var x0 = 12 + Math.cos(a0) * rOuter, y0 = 12 + Math.sin(a0) * rOuter
+                if (ti === 0) ctx.moveTo(x0, y0); else ctx.lineTo(x0, y0)
+                ctx.lineTo(12 + Math.cos(a1) * rOuter, 12 + Math.sin(a1) * rOuter)
+                ctx.lineTo(12 + Math.cos(a2) * rInner, 12 + Math.sin(a2) * rInner)
+                ctx.lineTo(12 + Math.cos(a3) * rInner, 12 + Math.sin(a3) * rInner)
             }
+            ctx.closePath()
             ctx.stroke()
             ctx.beginPath()
-            ctx.arc(12, 12, 7.8, 0, Math.PI * 2)
+            ctx.arc(12, 12, 3.0, 0, Math.PI * 2)
             ctx.stroke()
         } else if (n === "plus") {
             ctx.beginPath()

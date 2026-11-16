@@ -272,7 +272,7 @@ ModalShell {
                     RowLayout {
                         Layout.fillWidth: true; spacing: 8
                         Repeater {
-                            model: [{ id: "classic", label: "Clásico (4px)" }, { id: "slim", label: "Slim (3px)" }]
+                            model: [{ id: "classic", label: "Clásico" }, { id: "slim", label: "Slim" }]
                             delegate: PillFilter {
                                 required property var modelData
                                 theme: root.theme; label: modelData.label; pillHeight: 32

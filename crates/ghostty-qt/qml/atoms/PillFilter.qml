@@ -27,9 +27,28 @@ Rectangle {
     border.width: filledAccent && active ? 0 : 1
     border.color: active
         ? (root.theme ? root.theme.accentBorder : "#6610b981")
-        : (pillArea.containsMouse ? "#1fffffff" : "#12ffffff")
+        : (pillArea.containsMouse ? (root.theme ? root.theme.rgba(root.theme.accent, 0.36) : "#4410b981") : "#12ffffff")
 
-    Behavior on color { ColorAnimation { duration: 130 } }
+    scale: pillArea.pressed ? 0.97 : 1.0
+    Behavior on scale {
+        NumberAnimation {
+            duration: root.theme ? root.theme.durPress : 110
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0]
+        }
+    }
+    Behavior on color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
+    Behavior on border.color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
+
+    PointerGlow {
+        theme: root.theme
+        enabledGlow: !root.active
+        glowRadius: 56
+        maxOpacity: 0.20
+        activeOverride: pillArea.containsMouse
+        manualX: pillArea.containsMouse ? pillArea.mouseX : -1
+        manualY: pillArea.containsMouse ? pillArea.mouseY : -1
+    }
 
     Row {
         id: innerRow

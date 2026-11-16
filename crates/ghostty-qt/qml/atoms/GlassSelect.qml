@@ -35,7 +35,23 @@ Item {
         border.width: 1
         border.color: menuPopup.visible
             ? (root.theme ? root.theme.accentBorder : "#6610b981")
-            : (triggerArea.containsMouse ? (root.theme ? root.theme.borderStrong : "#1fffffff") : (root.theme ? root.theme.borderSubtle : "#14ffffff"))
+            : (triggerArea.containsMouse ? (root.theme ? root.theme.rgba(root.theme.accent, 0.36) : "#4410b981") : (root.theme ? root.theme.borderSubtle : "#14ffffff"))
+
+        scale: triggerArea.pressed ? 0.985 : 1.0
+        Behavior on scale {
+            NumberAnimation { duration: root.theme ? root.theme.durPress : 110; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] }
+        }
+        Behavior on color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
+        Behavior on border.color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
+
+        PointerGlow {
+            theme: root.theme
+            glowRadius: 72
+            maxOpacity: 0.18
+            activeOverride: triggerArea.containsMouse
+            manualX: triggerArea.containsMouse ? triggerArea.mouseX : -1
+            manualY: triggerArea.containsMouse ? triggerArea.mouseY : -1
+        }
 
         RowLayout {
             id: btnRow
@@ -101,6 +117,18 @@ Item {
         modal: false
         focus: true
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+        enter: Transition {
+            ParallelAnimation {
+                NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: root.theme ? root.theme.durFast : 140; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] }
+                NumberAnimation { property: "scale"; from: 0.95; to: 1.0; duration: root.theme ? root.theme.durFast : 140; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] }
+            }
+        }
+        exit: Transition {
+            ParallelAnimation {
+                NumberAnimation { property: "opacity"; from: 1.0; to: 0.0; duration: 110; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] }
+                NumberAnimation { property: "scale"; from: 1.0; to: 0.96; duration: 110; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] }
+            }
+        }
 
         background: Rectangle {
             radius: 11

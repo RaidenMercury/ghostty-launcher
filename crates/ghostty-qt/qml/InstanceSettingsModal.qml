@@ -164,11 +164,38 @@ ModalShell {
                 Text { text: "Ruta Ejecutable Java"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
                 GlassInput { Layout.fillWidth: true; theme: root.theme; monospace: true; placeholderText: "Autodetectado"; text: root.editJavaPath; onEdited: function(v) { root.editJavaPath = v } }
                 RowLayout {
-                    Layout.fillWidth: true
-                    Text { Layout.fillWidth: true; text: "Memoria Máxima (-Xmx): " + (root.editMaxRam / 1024).toFixed(1) + " GB"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12 }
-                    Row {
-                        spacing: 6
-                        Repeater { model: [2048, 4096, 6144, 8192, 12288]; delegate: PillFilter { required property int modelData; theme: root.theme; label: (modelData/1024)+"G"; active: root.editMaxRam === modelData; onClicked: root.editMaxRam = modelData } }
+                    Layout.fillWidth: true; spacing: 12
+                    ColumnLayout {
+                        Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 5
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text { Layout.fillWidth: true; text: "Memoria Mínima (-Xms MB)"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+                            Text { text: (root.editMinRam / 1024).toFixed(1) + " GB"; color: root.theme ? root.theme.accent : "#10b981"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.features: root.theme ? root.theme.tnumFeatures : ({}); font.pixelSize: 11; font.weight: Font.Bold }
+                        }
+                        GlassInput {
+                            Layout.fillWidth: true; theme: root.theme; boxHeight: 36; monospace: true; placeholderText: "1024"
+                            text: "" + root.editMinRam
+                            onEdited: function(v) {
+                                var n = parseInt(v.replace(/[^0-9]/g, ""), 10)
+                                if (!isNaN(n) && n >= 256) root.editMinRam = Math.min(65536, n)
+                            }
+                        }
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 5
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text { Layout.fillWidth: true; text: "Memoria Máxima (-Xmx MB)"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+                            Text { text: (root.editMaxRam / 1024).toFixed(1) + " GB"; color: root.theme ? root.theme.accent : "#10b981"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.features: root.theme ? root.theme.tnumFeatures : ({}); font.pixelSize: 11; font.weight: Font.Bold }
+                        }
+                        GlassInput {
+                            Layout.fillWidth: true; theme: root.theme; boxHeight: 36; monospace: true; placeholderText: "4096"
+                            text: "" + root.editMaxRam
+                            onEdited: function(v) {
+                                var n = parseInt(v.replace(/[^0-9]/g, ""), 10)
+                                if (!isNaN(n) && n >= 512) root.editMaxRam = Math.min(65536, n)
+                            }
+                        }
                     }
                 }
                 Text { text: "Argumentos JVM"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }

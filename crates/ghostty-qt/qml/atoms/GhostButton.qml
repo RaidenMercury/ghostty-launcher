@@ -1,5 +1,6 @@
 import QtQuick
 import ".."
+import QtQuick.Controls
 import QtQuick.Layouts
 
 Rectangle {
@@ -16,6 +17,7 @@ Rectangle {
     property int cornerRadius: 10
     property int pixelSize: 12
     property int horizontalPadding: 14
+    property string tooltipText: ""
     property alias hovered: btnArea.containsMouse
 
     signal clicked()
@@ -43,18 +45,33 @@ Rectangle {
     border.color: {
         if (variant === "primary") return "#29ffffff"
         if (variant === "danger") return btnArea.containsMouse ? "#66ef4444" : "#33ef4444"
-        return btnArea.containsMouse ? (root.theme ? root.theme.borderStrong : "#1fffffff") : (root.theme ? root.theme.borderHairline : "#0fffffff")
+        if (btnArea.containsMouse) return root.theme ? root.theme.rgba(root.theme.accent, 0.36) : "#4410b981"
+        return root.theme ? root.theme.borderHairline : "#0fffffff"
     }
 
-    scale: !enabledButton ? 1.0 : (btnArea.pressed ? 0.975 : (btnArea.containsMouse ? 1.01 : 1.0))
+    // Emil Kowalski: tactile press scale(0.97) ONLY — never zoom up on hover
+    scale: !enabledButton ? 1.0 : (btnArea.pressed ? 0.97 : 1.0)
     Behavior on scale {
         NumberAnimation {
-            duration: root.theme ? root.theme.durFast : 120
+            duration: root.theme ? root.theme.durPress : 110
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.theme ? root.theme.easeCurve : [0.16, 1.0, 0.3, 1.0]
+            easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0]
         }
     }
-    Behavior on color { ColorAnimation { duration: 140 } }
+    Behavior on color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
+    Behavior on border.color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
+
+    // Brillo bajo el cursor en relación al color de acento (0% CPU en reposo)
+    PointerGlow {
+        theme: root.theme
+        enabledGlow: root.enabledButton && root.variant !== "primary"
+        glowRadius: Math.max(54, root.width * 0.65)
+        maxOpacity: root.variant === "danger" ? 0.16 : 0.20
+        customColor: root.variant === "danger" ? "#ef4444" : (root.theme ? root.theme.accent : "#10b981")
+        activeOverride: btnArea.containsMouse
+        manualX: btnArea.containsMouse ? btnArea.mouseX : -1
+        manualY: btnArea.containsMouse ? btnArea.mouseY : -1
+    }
 
     // Sombra sutil hacia abajo en botones primarios (glass-button-primary)
     SoftGlow {
@@ -110,5 +127,26 @@ Rectangle {
         hoverEnabled: true
         cursorShape: root.enabledButton ? Qt.PointingHandCursor : Qt.ArrowCursor
         onClicked: root.clicked()
+    }
+
+    ToolTip {
+        visible: btnArea.containsMouse && root.tooltipText.length > 0
+        delay: 260
+        text: root.tooltipText
+        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+        font.pixelSize: 11
+        contentItem: Text {
+            text: root.tooltipText
+            color: "#f4f6f9"
+            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+            font.pixelSize: 11
+            font.weight: Font.Medium
+        }
+        background: Rectangle {
+            radius: 8
+            color: root.theme ? root.theme.bgElevated : "#1d222c"
+            border.width: 1
+            border.color: root.theme ? root.theme.borderStrong : "#1fffffff"
+        }
     }
 }

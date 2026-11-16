@@ -16,7 +16,28 @@ Item {
     property int sessionSeconds: 0
     property bool accountMenuOpen: false
     property int hoveredIndex: -1
+    property bool tooltipWarm: false
     property bool debugForcePlaying: false
+
+    Timer {
+        id: tooltipDelayTimer
+        interval: 220
+        onTriggered: if (root.hoveredIndex >= 0) root.tooltipWarm = true
+    }
+    Timer {
+        id: tooltipCooldownTimer
+        interval: 140
+        onTriggered: if (root.hoveredIndex < 0) root.tooltipWarm = false
+    }
+    onHoveredIndexChanged: {
+        if (hoveredIndex >= 0) {
+            tooltipCooldownTimer.stop()
+            if (!tooltipWarm) tooltipDelayTimer.restart()
+        } else {
+            tooltipDelayTimer.stop()
+            tooltipCooldownTimer.restart()
+        }
+    }
 
     signal tabSelected(string tabId)
     signal closeIsland()
@@ -123,7 +144,11 @@ Item {
             implicitWidth: Layout.preferredWidth
 
             Behavior on Layout.preferredWidth {
-                NumberAnimation { duration: root.theme ? root.theme.durSlow : 240; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.16, 1.0, 0.3, 1.0] }
+                SpringAnimation {
+                    spring: root.theme ? root.theme.islandSpring : 4.8
+                    damping: 0.56
+                    epsilon: 0.5
+                }
             }
 
             Rectangle {
@@ -138,13 +163,20 @@ Item {
                     anchors.fill: parent; z: -1; radius: 27; shadowOnly: true; shadowColor: "#bf000000"; shadowBlur: 0.72; shadowOffsetY: 8
                 }
 
+                PointerGlow {
+                    theme: root.theme
+                    glowRadius: 92
+                    maxOpacity: 0.16
+                    cornerRadius: 27
+                }
+
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 12
                     anchors.rightMargin: 12
                     spacing: 8
 
-                    // 4 Tabs con Sliding Active Pill animado
+                    // 4 Tabs con Sliding Active Pill animado con Spring physics (Apple Dynamic Island feel)
                     Item {
                         Layout.preferredWidth: root.navStripW
                         Layout.preferredHeight: 40
@@ -159,12 +191,13 @@ Item {
                             x: root.activeTabIdx * 52
                             color: root.theme ? root.theme.accent : "#10b981"
                             Behavior on x {
-                                NumberAnimation {
-                                    duration: root.theme ? root.theme.durSlow : 240
-                                    easing.type: Easing.BezierSpline
-                                    easing.bezierCurve: root.theme ? root.theme.easeCurve : [0.16, 1.0, 0.3, 1.0]
+                                SpringAnimation {
+                                    spring: root.theme ? root.theme.islandSpring : 4.8
+                                    damping: root.theme ? root.theme.islandDamp : 0.46
+                                    epsilon: 0.2
                                 }
                             }
+                            Behavior on color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
                         }
 
                         Row {
@@ -182,8 +215,29 @@ Item {
                                     width: 48; height: 40
                                     readonly property bool active: root.currentTab === modelData.id && (modelData.id === "instances" || root.isIslandExpanded)
 
-                                    scale: tabArea.pressed ? 0.94 : (tabArea.containsMouse ? 1.07 : 1.0)
-                                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        radius: 20
+                                        color: "#12ffffff"
+                                        opacity: (!parent.active && tabArea.containsMouse) ? 1.0 : 0.0
+                                        Behavior on opacity {
+                                            NumberAnimation {
+                                                duration: root.theme ? root.theme.durFast : 140
+                                                easing.type: Easing.BezierSpline
+                                                easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0]
+                                            }
+                                        }
+                                    }
+
+                                    // Emil Kowalski: scale(0.94) solo al presionar, cero zoom en hover
+                                    scale: tabArea.pressed ? 0.94 : 1.0
+                                    Behavior on scale {
+                                        NumberAnimation {
+                                            duration: root.theme ? root.theme.durPress : 110
+                                            easing.type: Easing.BezierSpline
+                                            easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0]
+                                        }
+                                    }
 
                                     Icon {
                                         anchors.centerIn: parent
@@ -309,11 +363,14 @@ Item {
                 }
             }
 
-            // Tooltip flotante debajo en hover (exacto a DynamicIslandHeader.tsx:184)
+            // Tooltip flotante debajo en hover (Emil Kowalski skip-delay + easeOut)
             Rectangle {
-                visible: root.hoveredIndex >= 0
-                x: 12 + root.hoveredIndex * 52 + 24 - width * 0.5
-                y: islandPill.height + 8
+                id: navTooltip
+                property int lastIdx: 0
+                visible: opacity > 0.01
+                opacity: (root.hoveredIndex >= 0 && root.tooltipWarm) ? 1.0 : 0.0
+                x: 12 + lastIdx * 52 + 24 - width * 0.5
+                y: (root.hoveredIndex >= 0 && root.tooltipWarm) ? (islandPill.height + 8) : (islandPill.height + 4)
                 width: hoverTipTxt.implicitWidth + 22
                 height: 26
                 radius: 13
@@ -321,6 +378,22 @@ Item {
                 border.width: 1
                 border.color: root.theme ? root.theme.borderStrong : "#1fffffff"
                 z: 200
+                Connections {
+                    target: root
+                    function onHoveredIndexChanged() {
+                        if (root.hoveredIndex >= 0) navTooltip.lastIdx = root.hoveredIndex
+                    }
+                }
+                Behavior on opacity {
+                    NumberAnimation { duration: 130; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] }
+                }
+                Behavior on y {
+                    NumberAnimation { duration: 130; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] }
+                }
+                Behavior on x {
+                    enabled: root.tooltipWarm
+                    NumberAnimation { duration: 130; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] }
+                }
                 Text {
                     id: hoverTipTxt
                     anchors.centerIn: parent
@@ -329,7 +402,7 @@ Item {
                     font.pixelSize: 11; font.weight: Font.DemiBold
                     text: {
                         var keys = ["nav_instances", "nav_discover", "nav_mods", "nav_settings"]
-                        return (root.hoveredIndex >= 0 && root.theme) ? root.theme.tr(keys[root.hoveredIndex]) : ""
+                        return (root.theme) ? root.theme.tr(keys[Math.max(0, Math.min(3, navTooltip.lastIdx))]) : ""
                     }
                 }
             }

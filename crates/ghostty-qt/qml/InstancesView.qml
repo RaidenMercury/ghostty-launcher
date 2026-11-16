@@ -164,47 +164,87 @@ Item {
                 }
             }
 
-            // Chips de filtro en Flow (nunca recortan en 115%)
-            Flow {
+            // Filtros rápidos + Desplegable de Grupos (nunca recorta texto a 115%)
+            ColumnLayout {
                 Layout.fillWidth: true
-                Layout.preferredHeight: implicitHeight
                 spacing: 6
 
-                Repeater {
-                    model: root.groupTabs
-                    delegate: PillFilter {
-                        required property var modelData
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    PillFilter {
                         theme: root.theme
-                        label: modelData.label
-                        count: modelData.count
-                        active: root.activeGroup === modelData.id
-                        pillHeight: 24
-                        onClicked: root.activeGroup = modelData.id
-                        onRightClicked: function(gx, gy) {
-                            if (modelData.custom) {
-                                var pt = root.mapFromItem(null, gx, gy)
-                                root.requestContextMenu(pt.x, pt.y, "group", modelData.rawGroup, "", false, false, modelData.rawGroup)
+                        label: root.theme ? root.theme.tr("all") : "Todos"
+                        count: root.allInstances.length
+                        active: root.activeGroup === "all"
+                        pillHeight: 26
+                        onClicked: root.activeGroup = "all"
+                    }
+
+                    PillFilter {
+                        theme: root.theme
+                        label: root.theme ? root.theme.tr("favorites") : "Favoritos"
+                        count: root.favCount
+                        active: root.activeGroup === "favorites"
+                        pillHeight: 26
+                        onClicked: root.activeGroup = "favorites"
+                    }
+
+                    Item { Layout.fillWidth: true }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    GlassSelect {
+                        id: groupSelect
+                        Layout.fillWidth: true
+                        theme: root.theme
+                        controlHeight: 30
+                        placeholder: root.theme ? root.theme.tr("group") : "Grupo"
+                        currentValue: (root.activeGroup === "all" || root.activeGroup === "favorites") ? "all" : root.activeGroup
+                        options: {
+                            var opts = [
+                                { value: "all",      label: (root.theme ? root.theme.tr("group") : "Grupo") + ": " + (root.theme ? root.theme.tr("all") : "Todos"), badge: "" + root.allInstances.length },
+                                { value: "vanilla",  label: root.theme ? root.theme.tr("vanilla") : "Vanilla",       badge: "" + root.vanillaCount },
+                                { value: "modpacks", label: root.theme ? root.theme.tr("modpacks") : "Modpacks",     badge: "" + root.modpackCount }
+                            ]
+                            for (var i = 0; i < root.groupTabs.length; i++) {
+                                var gt = root.groupTabs[i]
+                                if (gt.custom) {
+                                    opts.push({ value: gt.id, label: gt.rawGroup, badge: "" })
+                                }
                             }
+                            return opts
                         }
+                        onValueSelected: function(v) { root.activeGroup = v }
+                    }
+
+                    GhostButton {
+                        theme: root.theme
+                        compact: true
+                        buttonHeight: 30
+                        cornerRadius: 8
+                        iconName: root.showNewGroupInput ? "close" : "plus"
+                        pixelSize: 11
+                        tooltipText: root.theme ? root.theme.tr("group") : "Nuevo grupo"
+                        onClicked: root.showNewGroupInput = !root.showNewGroupInput
                     }
                 }
+            }
 
-                PillFilter {
-                    visible: !root.showNewGroupInput
-                    theme: root.theme
-                    label: root.theme ? root.theme.tr("group") : "Grupo"
-                    iconName: "plus"
-                    pillHeight: 24
-                    onClicked: root.showNewGroupInput = true
-                }
-
+            RowLayout {
+                visible: root.showNewGroupInput
+                Layout.fillWidth: true
+                spacing: 6
                 GlassInput {
-                    visible: root.showNewGroupInput
-                    width: 115
+                    Layout.fillWidth: true
                     theme: root.theme
-                    boxHeight: 24
-                    cornerRadius: 12
-                    placeholderText: root.theme ? root.theme.tr("name_placeholder") : "Nombre..."
+                    boxHeight: 30
+                    cornerRadius: 9
+                    placeholderText: root.theme ? root.theme.tr("name_placeholder") : "Nombre del grupo..."
                     onAccepted: {
                         var clean = text.trim()
                         if (clean.length > 0) {
@@ -218,6 +258,7 @@ Item {
 
             // Lista de Instancias con bleed de 8px para el drag sin barras negras
             Item {
+                id: instListScope
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.leftMargin: -8
@@ -247,6 +288,7 @@ Item {
                         required property var modelData
                         required property int index
                         width: instListView.width
+                        dragScopeItem: instListScope
                         theme: root.theme
                         itemData: modelData
                         isSelected: root.instancesModel && root.instancesModel.selected_id === modelData.id
@@ -283,7 +325,7 @@ Item {
                         onDragEnded: {
                             if (root.draggingId === modelData.id && root.dragHoverIndex >= 0 && root.dragHoverIndex !== root.dragStartIndex && root.instancesModel) {
                                 var targetId = root.filteredInstances[root.dragHoverIndex].id
-                                root.instancesModel.reorder_instance_by_id(modelData.id, targetId)
+                                root.instancesModel.move_instance_to(modelData.id, targetId)
                             }
                             root.resetDragState()
                         }
@@ -513,23 +555,43 @@ Item {
                         }
                     }
 
-                    // Botones secundarios limpios (Flow exacto a 01_wk_instances.png)
+                    // Botones secundarios limpios: Gestor de Mods / Ajustes / Carpeta + Consola/Exportar/Eliminar solo iconos
                     Flow {
                         Layout.fillWidth: true
-                        spacing: 10
+                        spacing: 8
 
                         GhostButton { theme: root.theme; iconName: "package"; text: root.theme ? root.theme.tr("mods_manager") : "Gestor de Mods"; onClicked: root.openModsTab() }
                         GhostButton { theme: root.theme; iconName: "sliders"; text: root.theme ? root.theme.tr("instance_settings") : "Ajustes de la Instancia"; onClicked: root.openInstanceSettings("general") }
                         GhostButton { theme: root.theme; iconName: "folder"; text: root.theme ? root.theme.tr("open_folder") : "Abrir Carpeta"; onClicked: if (root.controller && root.instancesModel) root.controller.open_instance_folder(root.instancesModel.selected_id) }
-                        GhostButton { theme: root.theme; iconName: "terminal"; text: root.theme ? root.theme.tr("console") : "Consola / Logs"; onClicked: root.openLogsModal() }
+
+                        GhostButton {
+                            theme: root.theme
+                            compact: true
+                            iconName: "terminal"
+                            tooltipText: root.theme ? root.theme.tr("console") : "Consola / Logs"
+                            onClicked: root.openLogsModal()
+                        }
 
                         Item {
                             width: exportBtn.implicitWidth; height: 36
-                            GhostButton { id: exportBtn; theme: root.theme; iconName: "share"; text: root.theme ? root.theme.tr("export_label") : "Exportar"; onClicked: root.exportMenuOpen = !root.exportMenuOpen }
+                            GhostButton {
+                                id: exportBtn
+                                theme: root.theme
+                                compact: true
+                                iconName: "share"
+                                tooltipText: root.theme ? root.theme.tr("export_label") : "Exportar"
+                                onClicked: root.exportMenuOpen = !root.exportMenuOpen
+                            }
                             Popup {
                                 visible: root.exportMenuOpen
                                 onClosed: root.exportMenuOpen = false
-                                y: 40; width: 195; padding: 5
+                                y: 42; width: 195; padding: 5
+                                enter: Transition {
+                                    ParallelAnimation {
+                                        NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: root.theme ? root.theme.durFast : 140; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] }
+                                        NumberAnimation { property: "scale"; from: 0.95; to: 1.0; duration: root.theme ? root.theme.durFast : 140; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] }
+                                    }
+                                }
                                 background: Rectangle { radius: 11; color: root.theme ? root.theme.bgElevated : "#1d222c"; border.width: 1; border.color: root.theme ? root.theme.borderStrong : "#1fffffff" }
                                 contentItem: ColumnLayout {
                                     spacing: 2
@@ -541,7 +603,11 @@ Item {
                         }
 
                         GhostButton {
-                            theme: root.theme; iconName: "trash"; text: root.theme ? root.theme.tr("delete_label") : "Eliminar"
+                            theme: root.theme
+                            variant: "danger"
+                            compact: true
+                            iconName: "trash"
+                            tooltipText: root.theme ? root.theme.tr("delete_label") : "Eliminar"
                             onClicked: if (root.instancesModel) root.requestDeleteInstance(root.instancesModel.selected_id, root.instancesModel.selected_name)
                         }
                     }

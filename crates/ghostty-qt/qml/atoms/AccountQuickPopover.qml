@@ -18,13 +18,14 @@ Item {
     width: 260
     height: popCol.implicitHeight + 16
     z: 220
+    transformOrigin: Item.TopRight
 
     Behavior on opacity {
-        NumberAnimation { duration: 140; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.16, 1.0, 0.3, 1.0] }
+        NumberAnimation { duration: root.theme ? root.theme.durFast : 140; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] }
     }
-    scale: isOpen ? 1.0 : 0.97
+    scale: isOpen ? 1.0 : 0.94
     Behavior on scale {
-        NumberAnimation { duration: 140; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.16, 1.0, 0.3, 1.0] }
+        NumberAnimation { duration: root.theme ? root.theme.durBase : 170; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] }
     }
 
     Rectangle {

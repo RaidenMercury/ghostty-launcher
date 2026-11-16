@@ -28,7 +28,7 @@ Item {
         NumberAnimation {
             duration: root.theme ? root.theme.durFast : 140
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.theme ? root.theme.easeCurve : [0.16, 1.0, 0.3, 1.0]
+            easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0]
         }
     }
 
@@ -57,12 +57,12 @@ Item {
         border.width: 1
         border.color: root.theme ? root.theme.borderStrong : "#1fffffff"
 
-        scale: root.isOpen ? 1.0 : 0.965
+        scale: root.isOpen ? 1.0 : 0.95
         Behavior on scale {
             NumberAnimation {
-                duration: root.theme ? root.theme.durBase : 180
+                duration: root.theme ? root.theme.durDrawer : 220
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: root.theme ? root.theme.easeCurve : [0.16, 1.0, 0.3, 1.0]
+                easing.bezierCurve: root.theme ? root.theme.easeDrawer : [0.32, 0.72, 0.0, 1.0]
             }
         }
 

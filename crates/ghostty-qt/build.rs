@@ -126,6 +126,7 @@ fn main() {
                 "qml/Theme.qml",
                 "qml/SoftGlow.qml",
                 "qml/atoms/BackdropBlur.qml",
+                "qml/atoms/PointerGlow.qml",
                 "qml/atoms/GhostButton.qml",
                 "qml/atoms/GlassInput.qml",
                 "qml/atoms/GlassSelect.qml",

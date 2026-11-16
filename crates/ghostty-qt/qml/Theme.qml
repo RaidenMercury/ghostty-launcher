@@ -18,14 +18,23 @@ QtObject {
     property real uiScale: 1.0
     property string language: "es"
 
-    // Motion tokens exactos de src/motion/MotionEngine.tsx (WORKBENCH_EASE)
-    readonly property var easeCurve: [0.16, 1.0, 0.3, 1.0]
+    // Motor de Movimiento Unificado (Emil Kowalski / Animate): curvas GPU, nunca ease-in ni scale(0)
+    readonly property var easeOut: [0.23, 1.0, 0.32, 1.0]
+    readonly property var easeInOut: [0.77, 0.0, 0.175, 1.0]
+    readonly property var easeDrawer: [0.32, 0.72, 0.0, 1.0]
+    readonly property var easeCurve: easeOut
     readonly property bool isReducedMotion: motionMode === "minimal" || motionMode === "reduced"
-    readonly property int durFast: isReducedMotion ? 60 : 120
-    readonly property int durBase: isReducedMotion ? 80 : 180
-    readonly property int durSlow: isReducedMotion ? 80 : 240
+    readonly property int durPress: isReducedMotion ? 45 : 110
+    readonly property int durFast: isReducedMotion ? 55 : 140
+    readonly property int durBase: isReducedMotion ? 70 : 190
+    readonly property int durSlow: isReducedMotion ? 80 : 230
+    readonly property int durDrawer: isReducedMotion ? 80 : 240
     readonly property int durationFast: durFast
     readonly property int durationNormal: durBase
+    readonly property real springStiff: isReducedMotion ? 12.0 : 5.4
+    readonly property real springDamp: isReducedMotion ? 1.0 : 0.48
+    readonly property real islandSpring: isReducedMotion ? 12.0 : 4.8
+    readonly property real islandDamp: isReducedMotion ? 1.0 : 0.46
     readonly property var tnumFeatures: ({ "tnum": 1 })
     readonly property bool isBlurEnabled: backdropMode !== "translucent"
 
@@ -72,6 +81,7 @@ QtObject {
     readonly property var presets: ({
         "obsidian": { id: "obsidian", label: "Obsidian Emerald", bgVoid: "#0c0e12", bgSurface: "#12151b", bgCard: "#171b23", bgElevated: "#1d222c", accent: "#10b981", accentHover: "#34d399" },
         "cobalt":   { id: "cobalt",   label: "Graphite Cobalt",  bgVoid: "#0b0f14", bgSurface: "#11161f", bgCard: "#161c28", bgElevated: "#1d2534", accent: "#3b82f6", accentHover: "#60a5fa" },
+        "indigo":   { id: "indigo",   label: "Obsidian Indigo",  bgVoid: "#0c0d14", bgSurface: "#12131d", bgCard: "#171926", bgElevated: "#1e2133", accent: "#6366f1", accentHover: "#818cf8" },
         "ember":    { id: "ember",    label: "Charcoal Amber",   bgVoid: "#110f0d", bgSurface: "#171411", bgCard: "#1e1a16", bgElevated: "#26211c", accent: "#f59e0b", accentHover: "#fbbf24" },
         "crimson":  { id: "crimson",  label: "Smoked Crimson",   bgVoid: "#110d0f", bgSurface: "#181215", bgCard: "#1f171b", bgElevated: "#271e23", accent: "#ef4444", accentHover: "#f87171" },
         "teal":     { id: "teal",     label: "Abyssal Teal",     bgVoid: "#0a1011", bgSurface: "#0f1719", bgCard: "#141e21", bgElevated: "#1a272b", accent: "#14b8a6", accentHover: "#2dd4bf" }
@@ -80,6 +90,7 @@ QtObject {
     readonly property var accentSwatches: [
         { id: "emerald", key: "swatch_emerald", hex: "#10b981" },
         { id: "cobalt",  key: "swatch_cobalt",  hex: "#3b82f6" },
+        { id: "indigo",  key: "swatch_indigo",  hex: "#6366f1" },
         { id: "amber",   key: "swatch_amber",   hex: "#f59e0b" },
         { id: "crimson", key: "swatch_crimson", hex: "#ef4444" },
         { id: "teal",    key: "swatch_teal",    hex: "#14b8a6" },
