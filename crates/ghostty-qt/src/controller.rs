@@ -575,6 +575,12 @@ pub mod qobject {
             self: Pin<&mut LauncherController>,
             file_url: &QString,
         ) -> QString;
+
+        #[qinvokable]
+        fn capture_dir(self: &LauncherController) -> QString;
+
+        #[qinvokable]
+        fn exit_app(self: &LauncherController, code: i32);
     }
 }
 
@@ -2498,5 +2504,14 @@ impl qobject::LauncherController {
             return QString::from(&format!("data:image/png;base64,{b64}"));
         }
         QString::from("")
+    }
+
+    pub fn capture_dir(&self) -> QString {
+        let val = std::env::var("GHOSTTY_CAPTURE_DIR").unwrap_or_default();
+        QString::from(&val)
+    }
+
+    pub fn exit_app(&self, code: i32) {
+        std::process::exit(code);
     }
 }

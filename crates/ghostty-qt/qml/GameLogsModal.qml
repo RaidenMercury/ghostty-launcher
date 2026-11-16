@@ -58,31 +58,38 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 10
-                Icon { width: 16; height: 16; name: "terminal"; color: root.theme ? root.theme.accent : "#10b981" }
-                Column {
+                Icon { Layout.preferredWidth: 16; Layout.preferredHeight: 16; width: 16; height: 16; name: "terminal"; color: root.theme ? root.theme.accent : "#10b981" }
+                ColumnLayout {
                     Layout.fillWidth: true
+                    spacing: 2
                     Text {
+                        Layout.fillWidth: true
                         text: "CONSOLA DE LOGS · " + (root.instancesModel ? root.instancesModel.selected_name : "Minecraft")
                         color: "#f3f4f6"
                         font.family: root.theme ? root.theme.displayFont : "Sans Serif"
-                        font.pixelSize: 16
+                        font.pixelSize: 15
                         font.bold: true
+                        elide: Text.ElideRight
                     }
                     Text {
+                        Layout.fillWidth: true
                         text: (root.controller && root.controller.playing_instance_id.length > 0)
                             ? "Proceso activo en ejecución"
                             : "Proceso finalizado / latest.log"
                         color: "#9ca3af"
                         font.pixelSize: 11
+                        elide: Text.ElideRight
                     }
                 }
 
                 Rectangle {
-                    height: 30; width: 128; radius: 8
+                    Layout.preferredHeight: 30
+                    Layout.preferredWidth: 120
+                    height: 30; width: 120; radius: 8
                     color: "#14ffffff"; border.width: 1; border.color: root.theme ? root.theme.accent : "#10b981"
                     Text {
                         anchors.centerIn: parent
-                        text: (root.controller && root.controller.is_analyzing_crash) ? "Analizando..." : "Analizar Crash"
+                        text: (root.controller && root.controller.is_analyzing_crash) ? "Analizando..." : "Diagnosticar"
                         color: "#f3f4f6"; font.pixelSize: 11; font.bold: true
                     }
                     MouseArea {
@@ -92,7 +99,9 @@ Item {
                 }
 
                 Rectangle {
-                    height: 30; width: 80; radius: 8
+                    Layout.preferredHeight: 30
+                    Layout.preferredWidth: 78
+                    height: 30; width: 78; radius: 8
                     color: "#0bffffff"; border.width: 1; border.color: "#1fffffff"
                     Text { anchors.centerIn: parent; text: "Limpiar"; color: "#d1d5db"; font.pixelSize: 11 }
                     MouseArea {
@@ -103,7 +112,9 @@ Item {
 
                 Rectangle {
                     visible: root.controller && root.controller.playing_instance_id.length > 0
-                    height: 30; width: 84; radius: 8
+                    Layout.preferredHeight: 30
+                    Layout.preferredWidth: 82
+                    height: 30; width: 82; radius: 8
                     color: "#26ef4444"; border.width: 1; border.color: "#59ef4444"
                     Text { anchors.centerIn: parent; text: "Detener"; color: "#fca5a5"; font.pixelSize: 11; font.bold: true }
                     MouseArea {
@@ -113,6 +124,8 @@ Item {
                 }
 
                 MouseArea {
+                    Layout.preferredWidth: 28
+                    Layout.preferredHeight: 28
                     width: 28; height: 28; cursorShape: Qt.PointingHandCursor
                     onClicked: root.isOpen = false
                     Icon { anchors.centerIn: parent; width: 14; height: 14; name: "x"; color: "#9ca3af" }

@@ -328,18 +328,53 @@ Item {
             // RAM Slider
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 4
+                spacing: 6
                 RowLayout {
                     Layout.fillWidth: true
                     Text { text: "MEMORIA RAM ASIGNADA"; color: "#9ca3af"; font.family: "Monospace"; font.pixelSize: 10; font.bold: true }
                     Item { Layout.fillWidth: true }
                     Text { text: root.ramGb + " GB (" + (root.ramGb * 1024) + " MB)"; color: root.theme ? root.theme.accent : "#10b981"; font.family: "Monospace"; font.pixelSize: 12; font.bold: true }
                 }
-                Slider {
+                Item {
+                    id: createRamSlider
                     Layout.fillWidth: true
-                    from: 2; to: 16; stepSize: 1
-                    value: root.ramGb
-                    onMoved: root.ramGb = Math.round(value)
+                    Layout.preferredHeight: 22
+                    height: 22
+                    readonly property real ratio: Math.max(0, Math.min(1, (root.ramGb - 2) / 14.0))
+
+                    Rectangle {
+                        width: parent.width
+                        height: 6
+                        radius: 3
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: "#1fffffff"
+                        Rectangle {
+                            width: parent.width * createRamSlider.ratio
+                            height: parent.height
+                            radius: 3
+                            color: root.theme ? root.theme.accent : "#10b981"
+                        }
+                    }
+
+                    Rectangle {
+                        width: 16; height: 16; radius: 8
+                        x: (parent.width - width) * createRamSlider.ratio
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: root.theme ? root.theme.accent : "#10b981"
+                        border.width: 2
+                        border.color: "#ffffff"
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        function updateVal(mx) {
+                            var r = Math.max(0, Math.min(1, mx / Math.max(1, width)))
+                            root.ramGb = Math.round(2 + r * 14)
+                        }
+                        onPressed: function(mouse) { updateVal(mouse.x) }
+                        onPositionChanged: function(mouse) { if (pressed) updateVal(mouse.x) }
+                    }
                 }
             }
 
@@ -350,6 +385,8 @@ Item {
                 Item { Layout.fillWidth: true }
 
                 Rectangle {
+                    Layout.preferredHeight: 38
+                    Layout.preferredWidth: 100
                     height: 38; width: 100; radius: 10
                     color: "#0bffffff"; border.width: 1; border.color: "#1fffffff"
                     Text { anchors.centerIn: parent; text: "Cancelar"; color: "#d1d5db"; font.pixelSize: 12; font.bold: true }
@@ -357,9 +394,11 @@ Item {
                 }
 
                 Rectangle {
+                    Layout.preferredHeight: 38
+                    Layout.preferredWidth: 156
                     height: 38; width: 156; radius: 10
                     color: root.theme ? root.theme.accent : "#10b981"
-                    Text { anchors.centerIn: parent; text: "Crear Estancia"; color: "#ffffff"; font.pixelSize: 12; font.bold: true }
+                    Text { anchors.centerIn: parent; text: "+ Crear Instancia"; color: "#ffffff"; font.pixelSize: 12; font.bold: true }
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor

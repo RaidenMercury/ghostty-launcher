@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Window
+import QtQuick.Effects
 import com.ghostty.launcher 1.0
 
 ApplicationWindow {
@@ -27,9 +28,20 @@ ApplicationWindow {
     }
 
     property bool isIslandExpanded: false
+    property real islandCustomWidth: 960
+    property real islandCustomHeight: 656
     property string activeGroupTarget: ""
     property string contextModFilename: ""
     property string contextModUpdateVer: ""
+
+    readonly property bool isExpandedIslandActive: window.isIslandExpanded && controller.active_tab !== "instances"
+    readonly property bool isAnyOverlayOpen: isExpandedIslandActive
+        || accountModal.isOpen
+        || createModal.isOpen
+        || instanceSettingsModal.isOpen
+        || logsModal.isOpen
+        || confirmModal.isOpen
+        || contextMenu.isOpen
 
     function switchTab(tabId) {
         controller.active_tab = tabId
@@ -43,6 +55,91 @@ ApplicationWindow {
     Component.onCompleted: {
         theme.loadFromJson(controller.theme_settings_json)
         controller.initialize()
+        var capDir = controller.capture_dir()
+        if (capDir && capDir.length > 0) {
+            autoCaptureTimer.captureDirectory = capDir
+            autoCaptureTimer.start()
+        }
+    }
+
+    Timer {
+        id: autoCaptureTimer
+        property string captureDirectory: ""
+        property int step: 0
+        interval: 260
+        repeat: true
+        running: false
+        onTriggered: {
+            var dir = captureDirectory
+            // Never mutate state in the same tick as grabToImage!
+            if (step === 1) {
+                window.switchTab("instances")
+            } else if (step === 3) {
+                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/01_qt_instances.png") })
+            } else if (step === 4) {
+                window.switchTab("discover")
+            } else if (step === 7) {
+                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/02_qt_discover.png") })
+            } else if (step === 8) {
+                window.switchTab("mods")
+            } else if (step === 11) {
+                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/03_qt_mods.png") })
+            } else if (step === 12) {
+                window.switchTab("settings")
+                settingsView.activeSection = "general"
+            } else if (step === 14) {
+                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/04_qt_settings_0.png") })
+            } else if (step === 15) {
+                settingsView.activeSection = "java"
+            } else if (step === 17) {
+                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/04_qt_settings_1.png") })
+            } else if (step === 18) {
+                settingsView.activeSection = "memory"
+            } else if (step === 20) {
+                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/04_qt_settings_2.png") })
+            } else if (step === 21) {
+                settingsView.activeSection = "discord"
+            } else if (step === 23) {
+                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/04_qt_settings_3.png") })
+            } else if (step === 24) {
+                settingsView.activeSection = "appearance"
+            } else if (step === 26) {
+                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/04_qt_settings_4.png") })
+            } else if (step === 27) {
+                settingsView.activeSection = "advanced"
+            } else if (step === 29) {
+                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/04_qt_settings_5.png") })
+            } else if (step === 30) {
+                window.switchTab("instances")
+                createModal.isOpen = true
+            } else if (step === 32) {
+                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/05_qt_create_modal.png") })
+            } else if (step === 33) {
+                createModal.isOpen = false
+                accountModal.isOpen = true
+            } else if (step === 35) {
+                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/06_qt_account_modal.png") })
+            } else if (step === 36) {
+                accountModal.isOpen = false
+                instanceSettingsModal.activeTab = "general"
+                instanceSettingsModal.isOpen = true
+            } else if (step === 38) {
+                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/07_qt_instance_settings.png") })
+            } else if (step === 39) {
+                instanceSettingsModal.isOpen = false
+                logsModal.isOpen = true
+            } else if (step === 41) {
+                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/08_qt_logs_modal.png") })
+            } else if (step === 42) {
+                logsModal.isOpen = false
+                contextMenu.openAt(180, 210, "instance", instancesModel.selected_name, instancesModel.selected_loader.toUpperCase() + " · " + instancesModel.selected_version, instancesModel.selected_favorite, false)
+            } else if (step === 44) {
+                rootViewport.grabToImage(function(res) { res.saveToFile(dir + "/09_qt_context_menu.png") })
+            } else if (step >= 46) {
+                controller.exit_app(0)
+            }
+            step = step + 1
+        }
     }
 
     Connections {
@@ -78,14 +175,20 @@ ApplicationWindow {
     Shortcut { sequence: "Alt+4"; onActivated: window.switchTab("settings") }
     Shortcut { sequence: "Alt+N"; onActivated: createModal.isOpen = true }
 
-    // LAYER 1 (z: 1): Global Minecraft Particles Canvas behind UI
-    MinecraftParticlesCanvas {
+    Rectangle {
+        id: rootViewport
         anchors.fill: parent
-        z: 1
-        theme: theme
-        burstSeq: controller.burst_seq
-        burstKind: controller.burst_kind
-    }
+        color: theme.bgVoid
+
+        // LAYER 1 (z: 1): Global Minecraft Particles Canvas behind UI
+        MinecraftParticlesCanvas {
+            anchors.fill: parent
+            z: 1
+            theme: theme
+            burstSeq: controller.burst_seq
+            burstKind: controller.burst_kind
+            paused: window.isAnyOverlayOpen
+        }
 
     // LAYER 2 (z: 40): Top Dynamic Island Header
     DynamicIslandHeader {
@@ -129,11 +232,26 @@ ApplicationWindow {
         InstancesView {
             id: instancesView
             anchors.fill: parent
+            enabled: !window.isAnyOverlayOpen
             theme: theme
             controller: controller
             instancesModel: instancesModel
-            opacity: window.isIslandExpanded ? 0.15 : 1.0
-            Behavior on opacity { NumberAnimation { duration: 180 } }
+
+            readonly property bool hardwareBlurSupported: GraphicsInfo.api === GraphicsInfo.OpenGL
+                || GraphicsInfo.api === GraphicsInfo.Vulkan
+                || GraphicsInfo.api === GraphicsInfo.Metal
+
+            opacity: (window.isAnyOverlayOpen && (!hardwareBlurSupported || theme.backdropMode === "solid")) ? 0.32 : 1.0
+            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+
+            layer.enabled: window.isAnyOverlayOpen && hardwareBlurSupported && theme && theme.backdropMode !== "solid"
+            layer.effect: MultiEffect {
+                blurEnabled: true
+                blurMax: 32
+                blur: window.isAnyOverlayOpen ? (theme.backdropMode === "balanced" ? 0.48 : 0.76) : 0.0
+                saturation: window.isAnyOverlayOpen ? -0.08 : 0.0
+                Behavior on blur { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            }
 
             onOpenCreateInstance: createModal.isOpen = true
             onOpenInstanceSettings: function(initialTab) {
@@ -145,7 +263,7 @@ ApplicationWindow {
             onOpenLogsModal: logsModal.isOpen = true
             onRequestContextMenu: function(mx, my, kind, name, meta, fav, playing, extraGroup) {
                 window.activeGroupTarget = extraGroup || ""
-                var pt = instancesView.mapToItem(window.contentItem, mx, my)
+                var pt = instancesView.mapToItem(rootViewport, mx, my)
                 contextMenu.openAt(pt.x, pt.y, kind, name, meta, fav, playing)
             }
             onRequestDeleteInstance: function(instId, instName) {
@@ -159,46 +277,157 @@ ApplicationWindow {
             }
         }
 
-        // Expanded Dynamic Island Overlay Drawer (Discover / Mods / Settings)
-        Item {
+        // Expanded Dynamic Island Floating Overlay Window (Discover / Mods / Settings)
+        Rectangle {
+            id: islandScrim
             anchors.fill: parent
-            visible: window.isIslandExpanded && controller.active_tab !== "instances"
+            anchors.leftMargin: -24
+            anchors.rightMargin: -24
+            anchors.topMargin: -4
+            anchors.bottomMargin: -12
+            visible: opacity > 0.01
+            opacity: window.isExpandedIslandActive ? 1.0 : 0.0
+            color: "#8805070c"
             z: 20
 
-            DiscoverView {
+            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+
+            MouseArea {
                 anchors.fill: parent
-                visible: controller.active_tab === "discover"
-                theme: theme
-                controller: controller
-                instancesModel: instancesModel
+                onClicked: window.switchTab("instances")
             }
 
-            ModsManagerView {
-                id: modsView
-                anchors.fill: parent
-                visible: controller.active_tab === "mods"
-                theme: theme
-                controller: controller
-                instancesModel: instancesModel
-                onOpenDiscoverTab: window.switchTab("discover")
-                onRequestContentMenu: function(mx, my, fname, enabled, pinned, updVer) {
-                    window.contextModFilename = fname
-                    window.contextModUpdateVer = updVer || ""
-                    contextMenu.isEnabledMod = enabled
-                    contextMenu.isPinnedMod = pinned
-                    contextMenu.updateVersion = updVer || ""
-                    var pt = modsView.mapToItem(window.contentItem, mx, my)
-                    contextMenu.openAt(pt.x, pt.y, "content", fname, modsView.kind.toUpperCase(), false, false)
+            Item {
+                id: floatingIslandBox
+                width: Math.min(parent.width - 48, Math.max(760, window.islandCustomWidth))
+                height: Math.min(parent.height - 20, Math.max(480, window.islandCustomHeight))
+                x: Math.round((parent.width - width) / 2)
+                y: 8
+                scale: window.isExpandedIslandActive ? 1.0 : 0.975
+
+                Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutExpo } }
+                Behavior on width {
+                    enabled: !islandRightResize.pressed && !islandCornerResize.pressed
+                    NumberAnimation { duration: 220; easing.type: Easing.OutExpo }
                 }
-            }
+                Behavior on height {
+                    enabled: !islandBottomResize.pressed && !islandCornerResize.pressed
+                    NumberAnimation { duration: 220; easing.type: Easing.OutExpo }
+                }
 
-            SettingsView {
-                anchors.fill: parent
-                visible: controller.active_tab === "settings"
-                theme: theme
-                controller: controller
-                instancesModel: instancesModel
-                onCloseRequested: window.switchTab("instances")
+                MouseArea { anchors.fill: parent }
+
+                DiscoverView {
+                    anchors.fill: parent
+                    visible: controller.active_tab === "discover"
+                    opacity: visible ? 1.0 : 0.0
+                    Behavior on opacity { NumberAnimation { duration: 150 } }
+                    theme: theme
+                    controller: controller
+                    instancesModel: instancesModel
+                }
+
+                ModsManagerView {
+                    id: modsView
+                    anchors.fill: parent
+                    visible: controller.active_tab === "mods"
+                    opacity: visible ? 1.0 : 0.0
+                    Behavior on opacity { NumberAnimation { duration: 150 } }
+                    theme: theme
+                    controller: controller
+                    instancesModel: instancesModel
+                    onOpenDiscoverTab: window.switchTab("discover")
+                    onRequestContentMenu: function(mx, my, fname, enabled, pinned, updVer) {
+                        window.contextModFilename = fname
+                        window.contextModUpdateVer = updVer || ""
+                        contextMenu.isEnabledMod = enabled
+                        contextMenu.isPinnedMod = pinned
+                        contextMenu.updateVersion = updVer || ""
+                        var pt = modsView.mapToItem(rootViewport, mx, my)
+                        contextMenu.openAt(pt.x, pt.y, "content", fname, modsView.kind.toUpperCase(), false, false)
+                    }
+                }
+
+                SettingsView {
+                    id: settingsView
+                    anchors.fill: parent
+                    visible: controller.active_tab === "settings"
+                    opacity: visible ? 1.0 : 0.0
+                    Behavior on opacity { NumberAnimation { duration: 150 } }
+                    theme: theme
+                    controller: controller
+                    instancesModel: instancesModel
+                    onCloseRequested: window.switchTab("instances")
+                }
+
+                // Interactive Resize Handles (Right, Bottom, Bottom-Right Corner)
+                MouseArea {
+                    id: islandRightResize
+                    width: 8
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 16
+                    cursorShape: Qt.SizeHorCursor
+                    property real startX: 0
+                    property real startW: 0
+                    onPressed: function(mouse) {
+                        startX = mapToItem(islandScrim, mouse.x, mouse.y).x
+                        startW = floatingIslandBox.width
+                    }
+                    onPositionChanged: function(mouse) {
+                        if (!pressed) return
+                        var curX = mapToItem(islandScrim, mouse.x, mouse.y).x
+                        window.islandCustomWidth = Math.max(760, Math.min(islandScrim.width - 48, startW + (curX - startX) * 2))
+                    }
+                }
+
+                MouseArea {
+                    id: islandBottomResize
+                    height: 8
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.rightMargin: 16
+                    cursorShape: Qt.SizeVerCursor
+                    property real startY: 0
+                    property real startH: 0
+                    onPressed: function(mouse) {
+                        startY = mapToItem(islandScrim, mouse.x, mouse.y).y
+                        startH = floatingIslandBox.height
+                    }
+                    onPositionChanged: function(mouse) {
+                        if (!pressed) return
+                        var curY = mapToItem(islandScrim, mouse.x, mouse.y).y
+                        window.islandCustomHeight = Math.max(480, Math.min(islandScrim.height - 20, startH + (curY - startY)))
+                    }
+                }
+
+                MouseArea {
+                    id: islandCornerResize
+                    width: 16
+                    height: 16
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    cursorShape: Qt.SizeFDiagCursor
+                    property real startX: 0
+                    property real startY: 0
+                    property real startW: 0
+                    property real startH: 0
+                    onPressed: function(mouse) {
+                        var pt = mapToItem(islandScrim, mouse.x, mouse.y)
+                        startX = pt.x
+                        startY = pt.y
+                        startW = floatingIslandBox.width
+                        startH = floatingIslandBox.height
+                    }
+                    onPositionChanged: function(mouse) {
+                        if (!pressed) return
+                        var pt = mapToItem(islandScrim, mouse.x, mouse.y)
+                        window.islandCustomWidth = Math.max(760, Math.min(islandScrim.width - 48, startW + (pt.x - startX) * 2))
+                        window.islandCustomHeight = Math.max(480, Math.min(islandScrim.height - 20, startH + (pt.y - startY)))
+                    }
+                }
             }
         }
     }
@@ -321,12 +550,13 @@ ApplicationWindow {
         }
     }
 
-    ToastOverlay {
-        anchors.right: parent.right
-        anchors.bottom: footerDock.top
-        anchors.rightMargin: 20
-        anchors.bottomMargin: 14
-        theme: theme
-        controller: controller
+        ToastOverlay {
+            anchors.right: parent.right
+            anchors.bottom: footerDock.top
+            anchors.rightMargin: 20
+            anchors.bottomMargin: 14
+            theme: theme
+            controller: controller
+        }
     }
 }

@@ -204,16 +204,40 @@ Item {
                         background: Rectangle { height: 38; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
                     }
 
-                    CheckBox {
-                        checked: root.editFavorite
-                        text: "Marcar como estancia favorita"
-                        onToggled: root.editFavorite = checked
-                        contentItem: Text {
-                            leftPadding: 26
-                            text: parent.text
-                            color: "#e5e7eb"
-                            font.pixelSize: 12
-                            verticalAlignment: Text.AlignVCenter
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 38
+                        height: 38; radius: 8
+                        color: "#0bffffff"
+                        border.width: 1
+                        border.color: root.editFavorite ? (root.theme ? root.theme.accent : "#10b981") : "#1fffffff"
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 12
+                            anchors.rightMargin: 12
+                            spacing: 10
+                            Rectangle {
+                                Layout.preferredWidth: 16; Layout.preferredHeight: 16
+                                width: 16; height: 16; radius: 4
+                                color: root.editFavorite ? (root.theme ? root.theme.accent : "#10b981") : "#14ffffff"
+                                border.width: 1
+                                border.color: root.editFavorite ? (root.theme ? root.theme.accent : "#10b981") : "#38ffffff"
+                                Icon { visible: root.editFavorite; anchors.centerIn: parent; width: 11; height: 11; name: "check"; color: "#ffffff" }
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: "Marcar como estancia favorita"
+                                color: "#e5e7eb"
+                                font.pixelSize: 12
+                                elide: Text.ElideRight
+                            }
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.editFavorite = !root.editFavorite
                         }
                     }
 
@@ -280,11 +304,46 @@ Item {
                         Item { Layout.fillWidth: true }
                         Text { text: root.editMaxRam + " MB (" + (root.editMaxRam / 1024.0).toFixed(1) + " GB)"; color: root.theme ? root.theme.accent : "#10b981"; font.family: "Monospace"; font.pixelSize: 12; font.bold: true }
                     }
-                    Slider {
+                    Item {
+                        id: instSetRamSlider
                         Layout.fillWidth: true
-                        from: 1024; to: 16384; stepSize: 512
-                        value: root.editMaxRam
-                        onMoved: root.editMaxRam = Math.round(value)
+                        Layout.preferredHeight: 22
+                        height: 22
+                        readonly property real ratio: Math.max(0, Math.min(1, (root.editMaxRam - 1024) / (16384 - 1024)))
+
+                        Rectangle {
+                            width: parent.width
+                            height: 6
+                            radius: 3
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: "#1fffffff"
+                            Rectangle {
+                                width: parent.width * instSetRamSlider.ratio
+                                height: parent.height
+                                radius: 3
+                                color: root.theme ? root.theme.accent : "#10b981"
+                            }
+                        }
+
+                        Rectangle {
+                            width: 16; height: 16; radius: 8
+                            x: (parent.width - width) * instSetRamSlider.ratio
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: root.theme ? root.theme.accent : "#10b981"
+                            border.width: 2
+                            border.color: "#ffffff"
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            function updateVal(mx) {
+                                var r = Math.max(0, Math.min(1, mx / Math.max(1, width)))
+                                root.editMaxRam = Math.round((1024 + r * (16384 - 1024)) / 512) * 512
+                            }
+                            onPressed: function(mouse) { updateVal(mouse.x) }
+                            onPositionChanged: function(mouse) { if (pressed) updateVal(mouse.x) }
+                        }
                     }
 
                     Text { text: "Ruta Ejecutable Java"; color: "#d1d5db"; font.pixelSize: 11 }
@@ -319,6 +378,7 @@ Item {
                     spacing: 12
 
                     RowLayout {
+                        Layout.fillWidth: true
                         spacing: 12
                         Column {
                             spacing: 4
@@ -338,11 +398,39 @@ Item {
                                 background: Rectangle { height: 34; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
                             }
                         }
-                        CheckBox {
-                            checked: root.editFullscreen
-                            text: "Pantalla Completa"
-                            onToggled: root.editFullscreen = checked
-                            contentItem: Text { leftPadding: 26; text: parent.text; color: "#e5e7eb"; font.pixelSize: 12; verticalAlignment: Text.AlignVCenter }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 4
+                            Text { text: "Modo de Pantalla"; color: "#d1d5db"; font.pixelSize: 11 }
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 34
+                                height: 34; radius: 8
+                                color: "#0bffffff"
+                                border.width: 1
+                                border.color: root.editFullscreen ? (root.theme ? root.theme.accent : "#10b981") : "#1fffffff"
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 10
+                                    anchors.rightMargin: 10
+                                    spacing: 8
+                                    Rectangle {
+                                        Layout.preferredWidth: 16; Layout.preferredHeight: 16
+                                        width: 16; height: 16; radius: 4
+                                        color: root.editFullscreen ? (root.theme ? root.theme.accent : "#10b981") : "#14ffffff"
+                                        border.width: 1
+                                        border.color: root.editFullscreen ? (root.theme ? root.theme.accent : "#10b981") : "#38ffffff"
+                                        Icon { visible: root.editFullscreen; anchors.centerIn: parent; width: 11; height: 11; name: "check"; color: "#ffffff" }
+                                    }
+                                    Text { Layout.fillWidth: true; text: "Pantalla Completa"; color: "#e5e7eb"; font.pixelSize: 12; elide: Text.ElideRight }
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.editFullscreen = !root.editFullscreen
+                                }
+                            }
                         }
                     }
 

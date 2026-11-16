@@ -6,8 +6,11 @@ Canvas {
     property color color: "#f3f4f6"
     property real strokeWidth: 2.0
     property bool filled: false
-    width: 16
-    height: 16
+    property real size: 16
+    implicitWidth: size
+    implicitHeight: size
+    width: size
+    height: size
 
     onNameChanged: requestPaint()
     onColorChanged: requestPaint()

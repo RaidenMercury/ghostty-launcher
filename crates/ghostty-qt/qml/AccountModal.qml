@@ -146,9 +146,11 @@ Item {
 
                 // LEFT COLUMN: Registered Accounts + Auth Tabs
                 ColumnLayout {
-                    Layout.preferredWidth: 320
+                    Layout.minimumWidth: 280
+                    Layout.preferredWidth: 280
+                    Layout.maximumWidth: 280
                     Layout.fillHeight: true
-                    spacing: 12
+                    spacing: 10
 
                     Row {
                         spacing: 6
@@ -186,71 +188,80 @@ Item {
                                 anchors.fill: parent
                                 anchors.leftMargin: 10
                                 anchors.rightMargin: 10
-                                spacing: 10
+                                spacing: 8
 
                                 PlayerHead {
+                                    Layout.preferredWidth: 32
+                                    Layout.preferredHeight: 32
                                     width: 32; height: 32
                                     username: modelData.username || "Player"
                                     uuid: modelData.uuid || ""
                                     skinUrl: (modelData.is_active && root.controller) ? root.controller.active_account_skin : (modelData.skin_url || "")
                                 }
 
-                                Column {
+                                ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 2
-                                    Row {
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
                                         spacing: 6
                                         Text {
-                                            width: Math.min(implicitWidth, 110)
+                                            Layout.fillWidth: true
                                             text: modelData.username || "Player"
                                             color: "#f3f4f6"
-                                            font.pixelSize: 13
+                                            font.pixelSize: 12
                                             font.bold: true
                                             elide: Text.ElideRight
                                         }
                                         Rectangle {
-                                            height: 16
-                                            width: badgeT.implicitWidth + 10
+                                            Layout.preferredHeight: 16
+                                            Layout.preferredWidth: badgeT.implicitWidth + 10
                                             radius: 8
                                             color: "#1affffff"
                                             border.width: 1
                                             border.color: "#29ffffff"
-                                            anchors.verticalCenter: parent.verticalCenter
                                             Text {
                                                 id: badgeT
                                                 anchors.centerIn: parent
                                                 text: modelData.account_type === "Microsoft" ? "MSA" :
-                                                      (modelData.account_type === "ElyBy" ? "ELY.BY" : "OFFLINE")
+                                                      (modelData.account_type === "ElyBy" ? "ELY.BY" : "OFF")
                                                 color: "#e5e7eb"
-                                                font.pixelSize: 9
+                                                font.pixelSize: 8
                                                 font.bold: true
                                             }
                                         }
                                     }
                                     Text {
+                                        Layout.fillWidth: true
                                         text: ((modelData.skin_model || "classic") === "slim" ? "Slim" : "Clásico") + " · " + (modelData.uuid || "").substring(0, 7)
                                         color: "#9ca3af"
                                         font.family: "Monospace"
                                         font.pixelSize: 10
+                                        elide: Text.ElideRight
                                     }
                                 }
 
                                 // Refresh session icon button
                                 MouseArea {
                                     visible: modelData.account_type !== "Offline"
-                                    width: 24; height: 24
+                                    Layout.preferredWidth: 22
+                                    Layout.preferredHeight: 22
+                                    width: 22; height: 22
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: if (root.controller) root.controller.refresh_account_session(modelData.id)
-                                    Icon { anchors.centerIn: parent; width: 13; height: 13; name: "refresh"; color: "#9ca3af" }
+                                    Icon { anchors.centerIn: parent; width: 12; height: 12; name: "refresh"; color: "#9ca3af" }
                                 }
 
                                 // Select / Active Checkmark button
                                 Rectangle {
-                                    width: 24; height: 24; radius: 12
+                                    Layout.preferredWidth: 22
+                                    Layout.preferredHeight: 22
+                                    width: 22; height: 22; radius: 11
                                     color: modelData.is_active ? (root.theme ? root.theme.accent : "#10b981") : "#14ffffff"
                                     Icon {
                                         anchors.centerIn: parent
-                                        width: 12; height: 12; name: "check"
+                                        width: 11; height: 11; name: "check"
                                         color: modelData.is_active ? "#ffffff" : "#9ca3af"
                                     }
                                     MouseArea {
@@ -262,20 +273,23 @@ Item {
 
                                 // Delete account button
                                 MouseArea {
-                                    width: 24; height: 24
+                                    Layout.preferredWidth: 22
+                                    Layout.preferredHeight: 22
+                                    width: 22; height: 22
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: if (root.controller) root.controller.remove_account(modelData.id)
-                                    Icon { anchors.centerIn: parent; width: 13; height: 13; name: "trash"; color: "#9ca3af" }
+                                    Icon { anchors.centerIn: parent; width: 12; height: 12; name: "trash"; color: "#9ca3af" }
                                 }
                             }
                         }
                     }
 
-                    Rectangle { Layout.fillWidth: true; height: 1; color: "#1affffff" }
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; height: 1; color: "#1affffff" }
 
                     // 3 Auth Tabs: Minecraft | Ely.by | Offline
                     Rectangle {
                         Layout.fillWidth: true
+                        Layout.preferredHeight: 36
                         height: 36
                         radius: 10
                         color: "#0bffffff"
@@ -404,7 +418,8 @@ Item {
                             Rectangle {
                                 visible: root.deviceCode === null
                                 Layout.fillWidth: true
-                                height: 42
+                                Layout.preferredHeight: 40
+                                height: 40
                                 radius: 10
                                 color: msaArea.containsMouse ? "#1fffffff" : "#12ffffff"
                                 border.width: 1
@@ -474,6 +489,8 @@ Item {
                                     background: Rectangle { height: 30; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
                                 }
                                 Rectangle {
+                                    Layout.preferredHeight: 30
+                                    Layout.preferredWidth: 74
                                     height: 30; width: 74; radius: 8
                                     color: root.theme ? root.theme.accent : "#10b981"
                                     Text { anchors.centerIn: parent; text: "Vincular"; color: "#ffffff"; font.pixelSize: 11; font.bold: true }
@@ -534,6 +551,7 @@ Item {
 
                             Rectangle {
                                 Layout.fillWidth: true
+                                Layout.preferredHeight: 34
                                 height: 34
                                 radius: 8
                                 color: root.theme ? root.theme.accent : "#10b981"
@@ -574,7 +592,9 @@ Item {
                                     background: Rectangle { height: 36; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
                                 }
                                 Rectangle {
-                                    height: 36; width: 110; radius: 8
+                                    Layout.preferredHeight: 36
+                                    Layout.preferredWidth: 100
+                                    height: 36; width: 100; radius: 8
                                     color: root.theme ? root.theme.accent : "#10b981"
                                     Text { anchors.centerIn: parent; text: "+ Crear"; color: "#ffffff"; font.pixelSize: 12; font.bold: true }
                                     MouseArea {
@@ -597,7 +617,7 @@ Item {
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    spacing: 14
+                    spacing: 12
 
                     // Header: ESTUDIO DE SKIN + Recargar Sesión
                     RowLayout {
@@ -617,6 +637,8 @@ Item {
                         Item { Layout.fillWidth: true }
                         Rectangle {
                             visible: root.controller && root.controller.active_account_type !== "Offline"
+                            Layout.preferredHeight: 28
+                            Layout.preferredWidth: relRow.implicitWidth + 18
                             height: 28
                             width: relRow.implicitWidth + 18
                             radius: 8
@@ -647,8 +669,10 @@ Item {
 
                         // 3D Skin Box
                         Rectangle {
-                            width: 196
-                            height: 216
+                            Layout.preferredWidth: 184
+                            Layout.preferredHeight: 204
+                            width: 184
+                            height: 204
                             radius: 16
                             color: "#09ffffff"
                             border.width: 1
@@ -676,14 +700,14 @@ Item {
                         // Right Controls: Arm Geometry, Upload PNG, Import by Nick/URL
                         ColumnLayout {
                             Layout.fillWidth: true
-                            spacing: 12
+                            spacing: 10
 
-                            Column {
+                            ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 5
                                 Text { text: "GEOMETRÍA DE BRAZOS"; color: "#9ca3af"; font.family: "Monospace"; font.pixelSize: 10 }
                                 RowLayout {
-                                    width: parent.width
+                                    Layout.fillWidth: true
                                     spacing: 8
 
                                     Repeater {
@@ -693,7 +717,8 @@ Item {
                                         ]
                                         delegate: Rectangle {
                                             Layout.fillWidth: true
-                                            height: 36
+                                            Layout.preferredHeight: 34
+                                            height: 34
                                             radius: 8
                                             readonly property bool active: root.controller && root.controller.active_account_model === modelData.id
                                             color: active ? (root.theme ? root.theme.rgba(root.theme.accent, 0.22) : "#2210b981") : "#0bffffff"
@@ -726,16 +751,17 @@ Item {
                                 }
                             }
 
-                            Column {
+                            ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 5
                                 Text { text: "ARCHIVO LOCAL (.PNG 64×64)"; color: "#9ca3af"; font.family: "Monospace"; font.pixelSize: 10 }
                                 RowLayout {
-                                    width: parent.width
+                                    Layout.fillWidth: true
                                     spacing: 8
 
                                     Rectangle {
                                         Layout.fillWidth: true
+                                        Layout.preferredHeight: 34
                                         height: 34
                                         radius: 8
                                         color: upArea.containsMouse ? "#1affffff" : "#0bffffff"
@@ -759,6 +785,8 @@ Item {
                                     }
 
                                     Rectangle {
+                                        Layout.preferredWidth: 34
+                                        Layout.preferredHeight: 34
                                         width: 34; height: 34; radius: 8
                                         color: "#0bffffff"
                                         border.width: 1
@@ -781,12 +809,12 @@ Item {
                                 }
                             }
 
-                            Column {
+                            ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 5
                                 Text { text: "IMPORTAR POR NICK PREMIUM O URL"; color: "#9ca3af"; font.family: "Monospace"; font.pixelSize: 10 }
                                 RowLayout {
-                                    width: parent.width
+                                    Layout.fillWidth: true
                                     spacing: 8
 
                                     TextField {
@@ -801,6 +829,8 @@ Item {
                                     }
 
                                     Rectangle {
+                                        Layout.preferredHeight: 34
+                                        Layout.preferredWidth: 82
                                         height: 34
                                         width: 82
                                         radius: 8
@@ -825,9 +855,9 @@ Item {
                         }
                     }
 
-                    Rectangle { Layout.fillWidth: true; height: 1; color: "#1affffff" }
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; height: 1; color: "#1affffff" }
 
-                    // CAPAS DE LA CUENTA
+                    // CAPAS DE LA CUENTA (Scrollable 3-column grid with pixel-art front cape preview)
                     ColumnLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
@@ -844,6 +874,8 @@ Item {
                             Item { Layout.fillWidth: true }
                             Rectangle {
                                 visible: root.activeCapeUrl.length > 0
+                                Layout.preferredHeight: 24
+                                Layout.preferredWidth: 88
                                 height: 24; width: 88; radius: 6
                                 color: "#0bffffff"; border.width: 1; border.color: "#1fffffff"
                                 Text { anchors.centerIn: parent; text: "Quitar capa"; color: "#d1d5db"; font.pixelSize: 10 }
@@ -866,52 +898,98 @@ Item {
                             Layout.fillWidth: true
                         }
 
-                        Flow {
+                        Flickable {
                             visible: root.capesList.length > 0
                             Layout.fillWidth: true
-                            spacing: 10
+                            Layout.fillHeight: true
+                            contentWidth: width
+                            contentHeight: capesGrid.implicitHeight
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
 
-                            Repeater {
-                                model: root.capesList
-                                delegate: Rectangle {
-                                    width: 120
-                                    height: 44
-                                    radius: 8
-                                    color: modelData.active ? (root.theme ? root.theme.rgba(root.theme.accent, 0.22) : "#2210b981") : "#0bffffff"
-                                    border.width: 1
-                                    border.color: modelData.active ? (root.theme ? root.theme.accent : "#10b981") : "#1fffffff"
+                            GridLayout {
+                                id: capesGrid
+                                width: parent.width
+                                columns: 3
+                                columnSpacing: 10
+                                rowSpacing: 10
 
-                                    Text {
-                                        anchors.centerIn: parent
-                                        width: parent.width - 12
-                                        horizontalAlignment: Text.AlignHCenter
-                                        text: modelData.alias || "Capa"
-                                        color: "#f3f4f6"
-                                        font.pixelSize: 11
-                                        font.bold: !!modelData.active
-                                        elide: Text.ElideRight
-                                    }
+                                Repeater {
+                                    model: root.capesList
+                                    delegate: Rectangle {
+                                        id: capeDelegateCard
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 68
+                                        height: 68
+                                        radius: 10
+                                        color: modelData.active ? (root.theme ? root.theme.rgba(root.theme.accent, 0.20) : "#2210b981") : "#0bffffff"
+                                        border.width: 1
+                                        border.color: modelData.active ? (root.theme ? root.theme.accent : "#10b981") : "#1fffffff"
 
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: if (root.controller) root.controller.set_account_cape(root.controller.active_account_id, modelData.id)
+                                        ColumnLayout {
+                                            anchors.fill: parent
+                                            anchors.margins: 6
+                                            spacing: 4
+
+                                            Canvas {
+                                                id: capePreviewCanvas
+                                                Layout.alignment: Qt.AlignHCenter
+                                                Layout.preferredWidth: 22
+                                                Layout.preferredHeight: 34
+                                                width: 22
+                                                height: 34
+                                                smooth: false
+                                                property string capeTexUrl: modelData.url || ""
+                                                onCapeTexUrlChanged: if (capeTexUrl.length > 0) loadImage(capeTexUrl)
+                                                Component.onCompleted: if (capeTexUrl.length > 0) loadImage(capeTexUrl)
+                                                onImageLoaded: requestPaint()
+                                                onPaint: {
+                                                    var ctx = getContext("2d")
+                                                    ctx.clearRect(0, 0, width, height)
+                                                    ctx.imageSmoothingEnabled = false
+                                                    if (capeTexUrl.length > 0 && isImageLoaded(capeTexUrl)) {
+                                                        ctx.drawImage(capeTexUrl, 1, 1, 10, 16, 1, 1, 20, 32)
+                                                    } else {
+                                                        ctx.fillStyle = modelData.active ? "#10b981" : "#334155"
+                                                        ctx.fillRect(2, 1, 18, 30)
+                                                        ctx.fillStyle = "#0f172a"
+                                                        ctx.fillRect(5, 5, 12, 16)
+                                                    }
+                                                }
+                                            }
+
+                                            Text {
+                                                Layout.fillWidth: true
+                                                horizontalAlignment: Text.AlignHCenter
+                                                text: modelData.alias || "Capa"
+                                                color: "#f3f4f6"
+                                                font.pixelSize: 11
+                                                font.bold: !!modelData.active
+                                                elide: Text.ElideRight
+                                            }
+                                        }
+
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: if (root.controller) root.controller.set_account_cape(root.controller.active_account_id, modelData.id)
+                                        }
                                     }
                                 }
                             }
                         }
 
-                        Item { Layout.fillHeight: true }
-
-                        Row {
+                        RowLayout {
+                            Layout.fillWidth: true
                             spacing: 8
-                            Icon { width: 13; height: 13; name: "shield"; color: root.theme ? root.theme.accent : "#10b981"; anchors.verticalCenter: parent.verticalCenter }
+                            Icon { Layout.preferredWidth: 13; Layout.preferredHeight: 13; width: 13; height: 13; name: "shield"; color: root.theme ? root.theme.accent : "#10b981" }
                             Text {
+                                Layout.fillWidth: true
                                 text: "Inyección automática de tokens MSA (`--accessToken`) y propiedades JVM de Ely.by (`-Dminecraft.api.*`)."
                                 color: "#9ca3af"
                                 font.family: "Monospace"
                                 font.pixelSize: 10
-                                anchors.verticalCenter: parent.verticalCenter
+                                elide: Text.ElideRight
                             }
                         }
                     }

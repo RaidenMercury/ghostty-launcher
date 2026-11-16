@@ -5,6 +5,7 @@ Canvas {
     property var theme
     property int burstSeq: 0
     property string burstKind: "preview"
+    property bool paused: false
 
     readonly property var spritePacks: ({
         "cherry": [
@@ -110,7 +111,7 @@ Canvas {
 
     Timer {
         interval: 33
-        running: root.visible && root.theme && root.theme.particlesEnabled && root.theme.motionMode !== "reduced"
+        running: root.visible && !root.paused && root.theme && root.theme.particlesEnabled && root.theme.motionMode !== "reduced"
         repeat: true
         onTriggered: {
             var dt = 0.033

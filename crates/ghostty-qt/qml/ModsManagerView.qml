@@ -127,7 +127,8 @@ Rectangle {
         // Top Header
         Rectangle {
             Layout.fillWidth: true
-            height: 142
+            Layout.preferredHeight: 158
+            height: 158
             color: "#09ffffff"
 
             ColumnLayout {
@@ -135,58 +136,71 @@ Rectangle {
                 anchors.margins: 18
                 spacing: 10
 
-                // Instance Info + Counters
+                // Row 1: Instance Info + Right-Aligned Counters (ColumnLayout avoids width overflow!)
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 12
 
                     InstanceIcon {
+                        Layout.preferredWidth: 36
+                        Layout.preferredHeight: 36
                         width: 36; height: 36
                         iconSource: root.instancesModel ? root.instancesModel.selected_icon : "minecraft"
                     }
 
-                    Column {
+                    ColumnLayout {
                         Layout.fillWidth: true
+                        spacing: 2
                         Text {
+                            Layout.fillWidth: true
                             text: root.instancesModel ? root.instancesModel.selected_name : "Sin estancia seleccionada"
                             color: "#f3f4f6"
                             font.family: root.theme ? root.theme.displayFont : "Sans Serif"
                             font.pixelSize: 16
                             font.bold: true
+                            elide: Text.ElideRight
                         }
                         Text {
+                            Layout.fillWidth: true
                             text: root.instancesModel
                                 ? (root.instancesModel.selected_loader.toUpperCase() + " · Minecraft " + root.instancesModel.selected_version)
                                 : ""
                             color: "#9ca3af"
                             font.pixelSize: 11
+                            elide: Text.ElideRight
                         }
                     }
 
-                    Row {
-                        spacing: 18
-                        Column {
-                            Text { text: "ACTIVOS"; color: "#9ca3af"; font.pixelSize: 9; font.bold: true }
-                            Text { text: "" + root.enabledCount; color: "#10b981"; font.family: "Monospace"; font.pixelSize: 14; font.bold: true }
+                    RowLayout {
+                        spacing: 16
+                        ColumnLayout {
+                            spacing: 1
+                            Text { Layout.alignment: Qt.AlignRight; text: "ACTIVOS"; color: "#9ca3af"; font.pixelSize: 9; font.bold: true }
+                            Text { Layout.alignment: Qt.AlignRight; text: "" + root.enabledCount; color: "#10b981"; font.family: "Monospace"; font.pixelSize: 14; font.bold: true }
                         }
-                        Column {
-                            Text { text: "INACTIVOS"; color: "#9ca3af"; font.pixelSize: 9; font.bold: true }
-                            Text { text: "" + (root.modsList.length - root.enabledCount); color: "#d1d5db"; font.family: "Monospace"; font.pixelSize: 14; font.bold: true }
+                        Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 26; color: "#1affffff" }
+                        ColumnLayout {
+                            spacing: 1
+                            Text { Layout.alignment: Qt.AlignRight; text: "INACTIVOS"; color: "#9ca3af"; font.pixelSize: 9; font.bold: true }
+                            Text { Layout.alignment: Qt.AlignRight; text: "" + (root.modsList.length - root.enabledCount); color: "#d1d5db"; font.family: "Monospace"; font.pixelSize: 14; font.bold: true }
                         }
-                        Column {
-                            Text { text: "TAMAÑO TOTAL"; color: "#9ca3af"; font.pixelSize: 9; font.bold: true }
-                            Text { text: root.totalMb.toFixed(1) + " MB"; color: "#f3f4f6"; font.family: "Monospace"; font.pixelSize: 14; font.bold: true }
+                        Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 26; color: "#1affffff" }
+                        ColumnLayout {
+                            spacing: 1
+                            Text { Layout.alignment: Qt.AlignRight; text: "PESO TOTAL"; color: "#9ca3af"; font.pixelSize: 9; font.bold: true }
+                            Text { Layout.alignment: Qt.AlignRight; text: root.totalMb.toFixed(1) + " MB"; color: "#f3f4f6"; font.family: "Monospace"; font.pixelSize: 14; font.bold: true }
                         }
                     }
                 }
 
-                // Content Tabs + Search + Actions
+                // Row 2: Kind Tabs + Search Input + Status Filter
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 10
 
-                    // Kind selector
                     Rectangle {
+                        Layout.preferredHeight: 32
+                        Layout.preferredWidth: kindRow.implicitWidth + 8
                         height: 32
                         width: kindRow.implicitWidth + 8
                         radius: 8
@@ -230,7 +244,8 @@ Rectangle {
 
                     // Search
                     Rectangle {
-                        Layout.preferredWidth: 210
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 32
                         height: 32
                         radius: 8
                         color: "#0dffffff"
@@ -242,7 +257,7 @@ Rectangle {
                             anchors.leftMargin: 10
                             anchors.rightMargin: 8
                             spacing: 6
-                            Icon { width: 13; height: 13; name: "search"; color: "#9ca3af" }
+                            Icon { Layout.preferredWidth: 13; Layout.preferredHeight: 13; width: 13; height: 13; name: "search"; color: "#9ca3af" }
                             TextField {
                                 Layout.fillWidth: true
                                 placeholderText: "Filtrar archivos..."
@@ -256,43 +271,60 @@ Rectangle {
                     }
 
                     // Filter All/Enabled/Disabled
-                    Row {
+                    Rectangle {
                         visible: root.kind === "mods"
-                        spacing: 4
-                        Repeater {
-                            model: [
-                                { id: "all", label: "Todos" },
-                                { id: "enabled", label: "Activos" },
-                                { id: "disabled", label: "Inactivos" }
-                            ]
-                            delegate: Rectangle {
-                                height: 28
-                                width: fTxt.implicitWidth + 14
-                                radius: 6
-                                readonly property bool active: root.filterState === modelData.id
-                                color: active ? "#1fffffff" : "transparent"
-                                Text {
-                                    id: fTxt
-                                    anchors.centerIn: parent
-                                    text: modelData.label
-                                    color: parent.active ? "#ffffff" : "#9ca3af"
-                                    font.pixelSize: 11
-                                    font.bold: parent.active
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.filterState = modelData.id
+                        Layout.preferredHeight: 32
+                        Layout.preferredWidth: stFilterRow.implicitWidth + 8
+                        height: 32; width: stFilterRow.implicitWidth + 8
+                        radius: 8
+                        color: "#0dffffff"
+                        border.width: 1
+                        border.color: "#1fffffff"
+
+                        Row {
+                            id: stFilterRow
+                            anchors.centerIn: parent
+                            spacing: 4
+                            Repeater {
+                                model: [
+                                    { id: "all", label: "Todos" },
+                                    { id: "enabled", label: "Activos" },
+                                    { id: "disabled", label: "Inactivos" }
+                                ]
+                                delegate: Rectangle {
+                                    height: 24
+                                    width: fTxt.implicitWidth + 14
+                                    radius: 6
+                                    readonly property bool active: root.filterState === modelData.id
+                                    color: active ? "#1fffffff" : "transparent"
+                                    Text {
+                                        id: fTxt
+                                        anchors.centerIn: parent
+                                        text: modelData.label
+                                        color: parent.active ? "#ffffff" : "#9ca3af"
+                                        font.pixelSize: 11
+                                        font.bold: parent.active
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.filterState = modelData.id
+                                    }
                                 }
                             }
                         }
                     }
+                }
 
-                    Item { Layout.fillWidth: true }
+                // Row 3: Action Buttons Toolbar (Auditar, Buscar Actualizaciones, Importar, Añadir recursos, Carpeta)
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
 
-                    // Action Buttons: Auditar, Buscar Actualizaciones, Importar, Carpeta
                     Rectangle {
                         visible: root.kind === "mods"
+                        Layout.preferredHeight: 32
+                        Layout.preferredWidth: audRow.implicitWidth + 18
                         height: 32
                         width: audRow.implicitWidth + 18
                         radius: 8
@@ -329,6 +361,8 @@ Rectangle {
                     }
 
                     Rectangle {
+                        Layout.preferredHeight: 32
+                        Layout.preferredWidth: chkRow.implicitWidth + 18
                         height: 32
                         width: chkRow.implicitWidth + 18
                         radius: 8
@@ -364,18 +398,53 @@ Rectangle {
                     }
 
                     Rectangle {
+                        Layout.preferredHeight: 32
+                        Layout.preferredWidth: impRow.implicitWidth + 18
                         height: 32
                         width: impRow.implicitWidth + 18
                         radius: 8
-                        color: root.theme ? root.theme.accent : "#10b981"
+                        color: impArea.containsMouse ? "#1affffff" : "#0bffffff"
+                        border.width: 1
+                        border.color: "#1fffffff"
 
                         Row {
                             id: impRow
                             anchors.centerIn: parent
                             spacing: 6
-                            Icon { width: 13; height: 13; name: "upload"; color: "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
+                            Icon { width: 13; height: 13; name: "upload"; color: "#e5e7eb"; anchors.verticalCenter: parent.verticalCenter }
                             Text {
                                 text: "Importar"
+                                color: "#e5e7eb"
+                                font.pixelSize: 11
+                                font.bold: true
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+                        }
+
+                        MouseArea {
+                            id: impArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: localModDialog.open()
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.preferredHeight: 32
+                        Layout.preferredWidth: addCatRow.implicitWidth + 20
+                        height: 32
+                        width: addCatRow.implicitWidth + 20
+                        radius: 8
+                        color: root.theme ? root.theme.accent : "#10b981"
+
+                        Row {
+                            id: addCatRow
+                            anchors.centerIn: parent
+                            spacing: 6
+                            Icon { width: 13; height: 13; name: "plus"; color: "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
+                            Text {
+                                text: "Añadir recursos"
                                 color: "#ffffff"
                                 font.pixelSize: 11
                                 font.bold: true
@@ -386,7 +455,42 @@ Rectangle {
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: localModDialog.open()
+                            onClicked: root.openDiscoverTab()
+                        }
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    Rectangle {
+                        Layout.preferredHeight: 32
+                        Layout.preferredWidth: openFolderModsRow.implicitWidth + 18
+                        height: 32
+                        width: openFolderModsRow.implicitWidth + 18
+                        radius: 8
+                        color: openFolderModsArea.containsMouse ? "#1affffff" : "#0bffffff"
+                        border.width: 1
+                        border.color: "#1fffffff"
+
+                        Row {
+                            id: openFolderModsRow
+                            anchors.centerIn: parent
+                            spacing: 6
+                            Icon { width: 13; height: 13; name: "folder"; color: "#d1d5db"; anchors.verticalCenter: parent.verticalCenter }
+                            Text {
+                                text: "Carpeta"
+                                color: "#d1d5db"
+                                font.pixelSize: 11
+                                font.bold: true
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+                        }
+
+                        MouseArea {
+                            id: openFolderModsArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: if (root.controller && root.instancesModel) root.controller.open_instance_folder(root.instancesModel.selected_id)
                         }
                     }
                 }

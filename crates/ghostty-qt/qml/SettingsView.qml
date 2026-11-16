@@ -121,6 +121,7 @@ Rectangle {
         // Top Bar
         Rectangle {
             Layout.fillWidth: true
+            Layout.preferredHeight: 68
             height: 68
             color: "#09ffffff"
 
@@ -130,25 +131,32 @@ Rectangle {
                 anchors.rightMargin: 24
                 spacing: 12
 
-                Column {
+                ColumnLayout {
                     Layout.fillWidth: true
+                    spacing: 2
                     Text {
+                        Layout.fillWidth: true
                         text: (root.theme && root.theme.language === "en") ? "GLOBAL & INSTANCE SETTINGS" : "CONFIGURACIÓN GLOBAL Y DE ESTANCIA"
                         color: "#f3f4f6"
                         font.family: root.theme ? root.theme.displayFont : "Sans Serif"
                         font.pixelSize: 18
                         font.bold: true
+                        elide: Text.ElideRight
                     }
                     Text {
+                        Layout.fillWidth: true
                         text: root.instancesModel && root.instancesModel.selected_id.length > 0
                             ? ("Sincronizado con estancia activa: " + root.instancesModel.selected_name)
                             : "Ajustes de apariencia, Java, memoria RAM y Discord RPC"
                         color: "#9ca3af"
                         font.pixelSize: 11
+                        elide: Text.ElideRight
                     }
                 }
 
                 Rectangle {
+                    Layout.preferredHeight: 36
+                    Layout.preferredWidth: rootDirRow.implicitWidth + 22
                     height: 36
                     width: rootDirRow.implicitWidth + 22
                     radius: 10
@@ -180,6 +188,8 @@ Rectangle {
                 }
 
                 Rectangle {
+                    Layout.preferredHeight: 36
+                    Layout.preferredWidth: saveRow.implicitWidth + 26
                     height: 36
                     width: saveRow.implicitWidth + 26
                     radius: 10
@@ -203,6 +213,23 @@ Rectangle {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
                         onClicked: root.saveAll()
+                    }
+                }
+
+                Rectangle {
+                    Layout.preferredWidth: 36
+                    Layout.preferredHeight: 36
+                    width: 36; height: 36; radius: 10
+                    color: closeSetArea.containsMouse ? "#1affffff" : "#0bffffff"
+                    border.width: 1
+                    border.color: "#1fffffff"
+                    Icon { anchors.centerIn: parent; width: 14; height: 14; name: "x"; color: "#d1d5db" }
+                    MouseArea {
+                        id: closeSetArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.closeRequested()
                     }
                 }
             }
@@ -532,6 +559,8 @@ Rectangle {
                                 }
 
                                 Rectangle {
+                                    Layout.preferredHeight: 30
+                                    Layout.preferredWidth: prevRow.implicitWidth + 20
                                     height: 30
                                     width: prevRow.implicitWidth + 20
                                     radius: 8
@@ -555,7 +584,7 @@ Rectangle {
                                 }
                             }
 
-                            // Toggles
+                            // Toggles (Custom Animated Switches — zero default white square CheckBox!)
                             RowLayout {
                                 Layout.fillWidth: true
                                 spacing: 10
@@ -567,28 +596,51 @@ Rectangle {
                                         { key: "launchBurstEnabled", title: "Ola al pulsar Jugar", sub: "Ráfaga de partículas al lanzar o instalar" }
                                     ]
                                     delegate: Rectangle {
+                                        readonly property bool isChecked: root.theme ? !!root.theme[modelData.key] : true
                                         Layout.fillWidth: true
+                                        Layout.preferredHeight: 54
                                         height: 54
                                         radius: 10
                                         color: "#0bffffff"
                                         border.width: 1
-                                        border.color: "#1affffff"
+                                        border.color: isChecked ? (root.theme ? root.theme.rgba(root.theme.accent, 0.45) : "#10b981") : "#1affffff"
 
                                         RowLayout {
                                             anchors.fill: parent
-                                            anchors.margins: 10
-                                            Column {
+                                            anchors.margins: 12
+                                            spacing: 10
+
+                                            ColumnLayout {
                                                 Layout.fillWidth: true
-                                                Text { text: modelData.title; color: "#f3f4f6"; font.pixelSize: 11; font.bold: true }
-                                                Text { text: modelData.sub; color: "#9ca3af"; font.pixelSize: 10; elide: Text.ElideRight; width: parent.width }
+                                                spacing: 2
+                                                Text { Layout.fillWidth: true; text: modelData.title; color: "#f3f4f6"; font.pixelSize: 11; font.bold: true; elide: Text.ElideRight }
+                                                Text { Layout.fillWidth: true; text: modelData.sub; color: "#9ca3af"; font.pixelSize: 10; elide: Text.ElideRight }
                                             }
-                                            CheckBox {
-                                                checked: root.theme ? root.theme[modelData.key] : true
-                                                onToggled: {
-                                                    if (root.theme) {
-                                                        root.theme[modelData.key] = checked
-                                                        root.persistTheme()
-                                                    }
+
+                                            // Custom Animated Toggle Switch (38x20)
+                                            Rectangle {
+                                                Layout.preferredWidth: 38
+                                                Layout.preferredHeight: 20
+                                                width: 38; height: 20; radius: 10
+                                                color: isChecked ? (root.theme ? root.theme.accent : "#10b981") : "#26ffffff"
+
+                                                Rectangle {
+                                                    width: 14; height: 14; radius: 7
+                                                    y: 3
+                                                    x: isChecked ? 21 : 3
+                                                    color: "#ffffff"
+                                                    Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                                                }
+                                            }
+                                        }
+
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                if (root.theme) {
+                                                    root.theme[modelData.key] = !isChecked
+                                                    root.persistTheme()
                                                 }
                                             }
                                         }
@@ -758,7 +810,7 @@ Rectangle {
                                     font.family: "Monospace"
                                     font.pixelSize: 12
                                     onTextChanged: if (parseInt(text) > 0) root.resWidth = parseInt(text)
-                                    background: Rectangle { radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
+                                    background: Rectangle { height: 36; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
                                 }
                             }
 
@@ -772,20 +824,114 @@ Rectangle {
                                     font.family: "Monospace"
                                     font.pixelSize: 12
                                     onTextChanged: if (parseInt(text) > 0) root.resHeight = parseInt(text)
-                                    background: Rectangle { radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
+                                    background: Rectangle { height: 36; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
                                 }
                             }
 
-                            CheckBox {
-                                text: "Pantalla Completa (Fullscreen)"
-                                checked: root.fullscreen
-                                onToggled: root.fullscreen = checked
-                                contentItem: Text {
-                                    leftPadding: 26
-                                    text: parent.text
-                                    color: "#e5e7eb"
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 4
+                                Text { text: "Modo de Ventana"; color: "#9ca3af"; font.pixelSize: 11 }
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 36
+                                    height: 36
+                                    radius: 8
+                                    color: "#0bffffff"
+                                    border.width: 1
+                                    border.color: root.fullscreen ? (root.theme ? root.theme.accent : "#10b981") : "#1fffffff"
+
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 12
+                                        anchors.rightMargin: 12
+                                        spacing: 10
+
+                                        // Custom 16x16 Checkbox (zero white box overlap!)
+                                        Rectangle {
+                                            Layout.preferredWidth: 16
+                                            Layout.preferredHeight: 16
+                                            width: 16; height: 16; radius: 4
+                                            color: root.fullscreen ? (root.theme ? root.theme.accent : "#10b981") : "#14ffffff"
+                                            border.width: 1
+                                            border.color: root.fullscreen ? (root.theme ? root.theme.accent : "#10b981") : "#38ffffff"
+
+                                            Icon {
+                                                visible: root.fullscreen
+                                                anchors.centerIn: parent
+                                                width: 11; height: 11
+                                                name: "check"
+                                                color: "#ffffff"
+                                            }
+                                        }
+
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: "Iniciar en Pantalla Completa (Fullscreen)"
+                                            color: "#e5e7eb"
+                                            font.pixelSize: 12
+                                            elide: Text.ElideRight
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.fullscreen = !root.fullscreen
+                                    }
+                                }
+                            }
+                        }
+
+                        // Direct Server Connection & Legal Notice Card
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 92
+                            height: 92
+                            radius: 12
+                            color: "#08ffffff"
+                            border.width: 1
+                            border.color: "#1affffff"
+
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 14
+                                spacing: 8
+                                Text { text: "Auto-conectar a Servidor (IP:Puerto)"; color: "#d1d5db"; font.pixelSize: 12; font.bold: true }
+                                TextField {
+                                    Layout.fillWidth: true
+                                    text: root.serverConnect
+                                    placeholderText: "Ej: play.hypixel.net:25565 (Opcional)"
+                                    placeholderTextColor: "#6b7280"
+                                    color: "#f3f4f6"
+                                    font.family: "Monospace"
                                     font.pixelSize: 12
-                                    verticalAlignment: Text.AlignVCenter
+                                    onTextChanged: root.serverConnect = text
+                                    background: Rectangle { height: 36; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 74
+                            height: 74
+                            radius: 12
+                            color: "#08ffffff"
+                            border.width: 1
+                            border.color: "#1affffff"
+
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 14
+                                spacing: 4
+                                Text { text: "AVISO LEGAL Y MARCA REGISTRADA"; color: "#9ca3af"; font.family: "Monospace"; font.pixelSize: 10; font.bold: true }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: "\"Minecraft\" es una marca registrada de Mojang Synergies AB. Ghostty Launcher es un proyecto independiente y no está afiliado con Mojang Studios ni Microsoft."
+                                    color: "#9ca3af"
+                                    font.pixelSize: 11
+                                    wrapMode: Text.WordWrap
                                 }
                             }
                         }
@@ -808,6 +954,8 @@ Rectangle {
                                 font.bold: true
                             }
                             Rectangle {
+                                Layout.preferredHeight: 32
+                                Layout.preferredWidth: 140
                                 height: 32
                                 width: 140
                                 radius: 8
@@ -845,6 +993,7 @@ Rectangle {
                             model: root.javaRuntimes
                             delegate: Rectangle {
                                 Layout.fillWidth: true
+                                Layout.preferredHeight: 46
                                 height: 46
                                 radius: 10
                                 readonly property bool active: root.selectedJavaPath === modelData.path
@@ -855,10 +1004,11 @@ Rectangle {
                                 RowLayout {
                                     anchors.fill: parent
                                     anchors.margins: 10
-                                    Column {
+                                    ColumnLayout {
                                         Layout.fillWidth: true
-                                        Text { text: "Java " + modelData.major_version + " (" + modelData.version + ")"; color: "#f3f4f6"; font.pixelSize: 12; font.bold: true }
-                                        Text { text: modelData.path; color: "#9ca3af"; font.family: "Monospace"; font.pixelSize: 10; elide: Text.ElideMiddle; width: parent.width }
+                                        spacing: 2
+                                        Text { Layout.fillWidth: true; text: "Java " + modelData.major_version + " (" + modelData.version + ")"; color: "#f3f4f6"; font.pixelSize: 12; font.bold: true; elide: Text.ElideRight }
+                                        Text { Layout.fillWidth: true; text: modelData.path; color: "#9ca3af"; font.family: "Monospace"; font.pixelSize: 10; elide: Text.ElideMiddle }
                                     }
                                     Text {
                                         visible: active
@@ -880,6 +1030,7 @@ Rectangle {
                         // Download Official Java Runtime
                         Rectangle {
                             Layout.fillWidth: true
+                            Layout.preferredHeight: 92
                             height: 92
                             radius: 12
                             color: "#0bffffff"
@@ -940,6 +1091,26 @@ Rectangle {
                             font.bold: true
                         }
 
+                        // 32-Segment Visual RAM Bar
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 16
+                            spacing: 3
+                            Repeater {
+                                model: 32
+                                delegate: Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    radius: 3
+                                    readonly property real segRatio: (index + 1) / 32.0
+                                    readonly property real maxRatio: root.maxRamMb / 16384.0
+                                    color: segRatio <= maxRatio
+                                        ? (root.theme ? root.theme.accent : "#10b981")
+                                        : (segRatio <= 0.75 ? "#18ffffff" : "#26ef4444")
+                                }
+                            }
+                        }
+
                         RowLayout {
                             Layout.fillWidth: true
                             Text { text: "Memoria Máxima (-Xmx)"; color: "#d1d5db"; font.pixelSize: 12 }
@@ -953,16 +1124,87 @@ Rectangle {
                             }
                         }
 
-                        Slider {
+                        // Custom Smooth RAM Slider
+                        Item {
+                            id: customMemSlider
                             Layout.fillWidth: true
-                            from: 1024
-                            to: 16384
-                            stepSize: 512
-                            value: root.maxRamMb
-                            onMoved: root.maxRamMb = Math.round(value)
+                            Layout.preferredHeight: 22
+                            height: 22
+                            readonly property real ratio: Math.max(0, Math.min(1, (root.maxRamMb - 1024) / (16384 - 1024)))
+
+                            Rectangle {
+                                width: parent.width
+                                height: 6
+                                radius: 3
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: "#1fffffff"
+                                Rectangle {
+                                    width: parent.width * customMemSlider.ratio
+                                    height: parent.height
+                                    radius: 3
+                                    color: root.theme ? root.theme.accent : "#10b981"
+                                }
+                            }
+
+                            Rectangle {
+                                width: 16; height: 16; radius: 8
+                                x: (parent.width - width) * customMemSlider.ratio
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: root.theme ? root.theme.accent : "#10b981"
+                                border.width: 2
+                                border.color: "#ffffff"
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                function updateVal(mx) {
+                                    var r = Math.max(0, Math.min(1, mx / Math.max(1, width)))
+                                    var v = Math.round((1024 + r * (16384 - 1024)) / 512) * 512
+                                    root.maxRamMb = v
+                                }
+                                onPressed: function(mouse) { updateVal(mouse.x) }
+                                onPositionChanged: function(mouse) { if (pressed) updateVal(mouse.x) }
+                            }
                         }
 
-                        Text { text: "Argumentos JVM adicionales"; color: "#d1d5db"; font.pixelSize: 12; font.bold: true }
+                        Text { text: "Perfiles de Recolector de Basura (GC) & Argumentos JVM"; color: "#d1d5db"; font.pixelSize: 12; font.bold: true }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            Repeater {
+                                model: [
+                                    { label: "G1GC (Aikar Standard)", flags: "-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:+AlwaysPreTouch" },
+                                    { label: "Shenandoah (Baja Latencia)", flags: "-XX:+UnlockExperimentalVMOptions -XX:+UseShenandoahGC -XX:ShenandoahGCHeuristics=compact -XX:+AlwaysPreTouch" },
+                                    { label: "ZGC Generacional (Java 21+)", flags: "-XX:+UseZGC -XX:+ZGenerational -XX:+AlwaysPreTouch -XX:+DisableExplicitGC" }
+                                ]
+                                delegate: Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 34
+                                    height: 34
+                                    radius: 8
+                                    readonly property bool matched: root.jvmArgs.indexOf(modelData.flags.substring(0, 14)) >= 0
+                                    color: matched ? (root.theme ? root.theme.rgba(root.theme.accent, 0.18) : "#2210b981") : "#0bffffff"
+                                    border.width: 1
+                                    border.color: matched ? (root.theme ? root.theme.accent : "#10b981") : "#1fffffff"
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: modelData.label
+                                        color: parent.matched ? "#ffffff" : "#d1d5db"
+                                        font.pixelSize: 11
+                                        font.bold: parent.matched
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.jvmArgs = modelData.flags
+                                    }
+                                }
+                            }
+                        }
 
                         TextField {
                             Layout.fillWidth: true
@@ -981,24 +1223,45 @@ Rectangle {
                         Layout.fillWidth: true
                         spacing: 14
 
-                        Text {
-                            text: "Discord Rich Presence"
-                            color: "#f3f4f6"
-                            font.family: root.theme ? root.theme.displayFont : "Sans Serif"
-                            font.pixelSize: 16
-                            font.bold: true
-                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 2
+                                Text {
+                                    text: "Discord Rich Presence Personalizado"
+                                    color: "#f3f4f6"
+                                    font.family: root.theme ? root.theme.displayFont : "Sans Serif"
+                                    font.pixelSize: 16
+                                    font.bold: true
+                                }
+                                Text {
+                                    text: "Muestra tu actividad de GhosttyLauncher en tiempo real dentro de Discord"
+                                    color: "#9ca3af"
+                                    font.pixelSize: 11
+                                }
+                            }
 
-                        CheckBox {
-                            checked: root.discordEnabled
-                            text: "Mostrar actividad de GhosttyLauncher en Discord"
-                            onToggled: root.discordEnabled = checked
-                            contentItem: Text {
-                                leftPadding: 26
-                                text: parent.text
-                                color: "#e5e7eb"
-                                font.pixelSize: 12
-                                verticalAlignment: Text.AlignVCenter
+                            // Custom Animated Toggle Switch (zero white square overlap!)
+                            Rectangle {
+                                Layout.preferredWidth: 42
+                                Layout.preferredHeight: 22
+                                width: 42; height: 22; radius: 11
+                                color: root.discordEnabled ? (root.theme ? root.theme.accent : "#10b981") : "#26ffffff"
+
+                                Rectangle {
+                                    width: 16; height: 16; radius: 8
+                                    y: 3
+                                    x: root.discordEnabled ? 23 : 3
+                                    color: "#ffffff"
+                                    Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.discordEnabled = !root.discordEnabled
+                                }
                             }
                         }
 
@@ -1020,6 +1283,66 @@ Rectangle {
                             font.pixelSize: 12
                             onTextChanged: root.discordState = text
                             background: Rectangle { height: 38; radius: 10; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
+                        }
+
+                        // Live Discord Profile Preview Card
+                        Rectangle {
+                            Layout.preferredWidth: 360
+                            Layout.preferredHeight: 92
+                            width: 360; height: 92; radius: 12
+                            color: "#111214"
+                            border.width: 1
+                            border.color: "#24ffffff"
+
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 12
+                                spacing: 6
+
+                                Text {
+                                    text: "JUGANDO A UN JUEGO"
+                                    color: "#949ba4"
+                                    font.pixelSize: 9
+                                    font.bold: true
+                                    font.letterSpacing: 0.6
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 12
+
+                                    Rectangle {
+                                        Layout.preferredWidth: 48
+                                        Layout.preferredHeight: 48
+                                        width: 48; height: 48; radius: 10
+                                        color: "#1e1f22"
+                                        Image {
+                                            anchors.centerIn: parent
+                                            width: 34; height: 34
+                                            source: "qrc:/qt/qml/com/ghostty/launcher/assets/ghostty-96.png"
+                                            fillMode: Image.PreserveAspectFit
+                                            smooth: true
+                                        }
+                                        Rectangle {
+                                            width: 12; height: 12; radius: 6
+                                            anchors.right: parent.right
+                                            anchors.bottom: parent.bottom
+                                            anchors.margins: -2
+                                            color: "#23a55a"
+                                            border.width: 2
+                                            border.color: "#111214"
+                                        }
+                                    }
+
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 1
+                                        Text { text: "Ghostty Launcher"; color: "#f2f3f5"; font.pixelSize: 12; font.bold: true }
+                                        Text { Layout.fillWidth: true; text: root.discordDetails; color: "#dbdee1"; font.pixelSize: 11; elide: Text.ElideRight }
+                                        Text { Layout.fillWidth: true; text: root.discordState; color: "#23a55a"; font.family: "Monospace"; font.pixelSize: 10; elide: Text.ElideRight }
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -1066,13 +1389,51 @@ Rectangle {
                         RowLayout {
                             Layout.fillWidth: true
                             Text { text: "Descargas simultáneas:"; color: "#d1d5db"; font.pixelSize: 12 }
+                            Item { Layout.fillWidth: true }
                             Text { text: root.concurrentDownloads + " hilos"; color: root.theme ? root.theme.accent : "#10b981"; font.family: "Monospace"; font.pixelSize: 12; font.bold: true }
                         }
-                        Slider {
+
+                        // Custom Smooth Concurrent Downloads Slider
+                        Item {
+                            id: customDlSlider
                             Layout.fillWidth: true
-                            from: 2; to: 32; stepSize: 2
-                            value: root.concurrentDownloads
-                            onMoved: root.concurrentDownloads = Math.round(value)
+                            Layout.preferredHeight: 22
+                            height: 22
+                            readonly property real ratio: Math.max(0, Math.min(1, (root.concurrentDownloads - 2) / 30.0))
+
+                            Rectangle {
+                                width: parent.width
+                                height: 6
+                                radius: 3
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: "#1fffffff"
+                                Rectangle {
+                                    width: parent.width * customDlSlider.ratio
+                                    height: parent.height
+                                    radius: 3
+                                    color: root.theme ? root.theme.accent : "#10b981"
+                                }
+                            }
+
+                            Rectangle {
+                                width: 16; height: 16; radius: 8
+                                x: (parent.width - width) * customDlSlider.ratio
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: root.theme ? root.theme.accent : "#10b981"
+                                border.width: 2
+                                border.color: "#ffffff"
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                function updateVal(mx) {
+                                    var r = Math.max(0, Math.min(1, mx / Math.max(1, width)))
+                                    root.concurrentDownloads = Math.round(2 + r * 30)
+                                }
+                                onPressed: function(mouse) { updateVal(mouse.x) }
+                                onPositionChanged: function(mouse) { if (pressed) updateVal(mouse.x) }
+                            }
                         }
                     }
                 }

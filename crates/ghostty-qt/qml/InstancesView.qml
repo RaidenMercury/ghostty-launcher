@@ -157,21 +157,19 @@ Item {
                     }
 
                     Rectangle {
+                        Layout.preferredWidth: 36
+                        Layout.preferredHeight: 36
                         width: 36
                         height: 36
                         radius: 10
-                        color: root.showImportBar
-                            ? (root.theme ? root.theme.rgba(root.theme.accent, 0.20) : "#2210b981")
-                            : (uploadBtnArea.containsMouse ? "#1affffff" : "#0dffffff")
-                        border.width: 1
-                        border.color: root.showImportBar
-                            ? (root.theme ? root.theme.accent : "#10b981")
-                            : "#1fffffff"
+                        color: uploadBtnArea.containsMouse
+                            ? (root.theme ? root.theme.accentHover : "#34d399")
+                            : (root.theme ? root.theme.accent : "#10b981")
 
                         Icon {
                             anchors.centerIn: parent
                             width: 15; height: 15; name: "upload"
-                            color: root.showImportBar ? (root.theme ? root.theme.accent : "#10b981") : "#d1d5db"
+                            color: "#04120b"
                         }
 
                         MouseArea {
@@ -188,6 +186,7 @@ Item {
                 Rectangle {
                     visible: root.showImportBar
                     Layout.fillWidth: true
+                    Layout.preferredHeight: importCol.implicitHeight + 20
                     height: importCol.implicitHeight + 20
                     radius: 12
                     color: root.theme ? root.theme.bgSurface : "#14171e"
@@ -213,6 +212,7 @@ Item {
 
                             Rectangle {
                                 Layout.fillWidth: true
+                                Layout.preferredHeight: 30
                                 height: 30
                                 radius: 8
                                 color: "#12ffffff"
@@ -240,6 +240,8 @@ Item {
                             }
 
                             Rectangle {
+                                Layout.preferredHeight: 30
+                                Layout.preferredWidth: 78
                                 height: 30
                                 width: 78
                                 radius: 8
@@ -274,6 +276,7 @@ Item {
                 // Group Filter Pills Bar
                 Flickable {
                     Layout.fillWidth: true
+                    Layout.preferredHeight: 30
                     height: 30
                     contentWidth: groupRow.implicitWidth
                     contentHeight: 30
@@ -288,26 +291,28 @@ Item {
                         Repeater {
                             model: root.groupTabs
                             delegate: Rectangle {
-                                height: 26
-                                width: pillInner.implicitWidth + 20
+                                height: 24
+                                width: pillInner.implicitWidth + 16
                                 anchors.verticalCenter: parent.verticalCenter
-                                radius: 8
+                                radius: 12
                                 readonly property bool isActive: root.activeGroup === modelData.id
                                 color: isActive
-                                    ? (root.theme ? root.theme.accent : "#10b981")
+                                    ? (root.theme ? root.theme.rgba(root.theme.accent, 0.16) : "#2210b981")
                                     : (grpArea.containsMouse ? "#1affffff" : "#0bffffff")
-                                border.width: isActive ? 0 : 1
-                                border.color: "#1fffffff"
+                                border.width: 1
+                                border.color: isActive
+                                    ? (root.theme ? root.theme.rgba(root.theme.accent, 0.65) : "#10b981")
+                                    : "#1fffffff"
 
                                 Row {
                                     id: pillInner
                                     anchors.centerIn: parent
                                     spacing: 5
                                     Text {
-                                        text: modelData.label
-                                        color: parent.parent.isActive ? "#ffffff" : "#d1d5db"
-                                        font.pixelSize: 11
-                                        font.bold: parent.parent.isActive
+                                        text: modelData.label.toUpperCase()
+                                        color: parent.parent.isActive ? (root.theme ? root.theme.accent : "#10b981") : "#d1d5db"
+                                        font.pixelSize: 9
+                                        font.bold: true
                                     }
                                 }
 
@@ -627,6 +632,16 @@ Item {
                         iconSource: root.instancesModel ? root.instancesModel.selected_icon : "minecraft"
                     }
 
+                    // Seamless Vertical Fade into bgSurface (replaces hard 1px line)
+                    Rectangle {
+                        anchors.fill: parent
+                        gradient: Gradient {
+                            GradientStop { position: 0.0; color: "transparent" }
+                            GradientStop { position: 0.65; color: root.theme ? root.theme.rgba(root.theme.bgSurface, 0.72) : "#b814171e" }
+                            GradientStop { position: 1.0; color: root.theme ? root.theme.bgSurface : "#14171e" }
+                        }
+                    }
+
                     RowLayout {
                         anchors.left: parent.left
                         anchors.right: parent.right
@@ -635,6 +650,8 @@ Item {
                         spacing: 20
 
                         Rectangle {
+                            Layout.preferredWidth: 80
+                            Layout.preferredHeight: 80
                             width: 80
                             height: 80
                             radius: 18
@@ -649,7 +666,7 @@ Item {
                             }
                         }
 
-                        Column {
+                        ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 6
 
@@ -716,7 +733,7 @@ Item {
                             }
 
                             Text {
-                                width: parent.width
+                                Layout.fillWidth: true
                                 text: root.instancesModel ? root.instancesModel.selected_name : ""
                                 color: "#ffffff"
                                 font.family: root.theme ? root.theme.displayFont : "Sans Serif"
@@ -757,6 +774,8 @@ Item {
 
                         // Primary JUGAR / DETENER Button
                         Rectangle {
+                            Layout.preferredWidth: playBtnRow.implicitWidth + 48
+                            Layout.preferredHeight: 50
                             width: playBtnRow.implicitWidth + 48
                             height: 50
                             radius: 14
@@ -787,7 +806,7 @@ Item {
                                         ? ((root.theme && root.theme.language === "en") ? "STOP" : "DETENER")
                                         : ((root.controller && root.controller.is_launching)
                                             ? ((root.theme && root.theme.language === "en") ? "STARTING..." : "INICIANDO...")
-                                            : ((root.theme && root.theme.language === "en") ? "PLAY" : "JUGAR"))
+                                            : ((root.theme && root.theme.language === "en") ? "PLAY NOW" : "JUGAR AHORA"))
                                     color: "#ffffff"
                                     font.family: root.theme ? root.theme.displayFont : "Sans Serif"
                                     font.pixelSize: 15
@@ -810,13 +829,6 @@ Item {
                                 }
                             }
                         }
-                    }
-
-                    Rectangle {
-                        anchors.bottom: parent.bottom
-                        width: parent.width
-                        height: 1
-                        color: "#1affffff"
                     }
                 }
 
