@@ -124,12 +124,11 @@ Rectangle {
         anchors.fill: parent
         spacing: 0
 
-        // Top Header
-        Rectangle {
+        // Top Header (transparent background so outer rounded corners have zero pointy artifacts)
+        Item {
             Layout.fillWidth: true
             Layout.preferredHeight: 158
             height: 158
-            color: "#09ffffff"
 
             ColumnLayout {
                 anchors.fill: parent
@@ -176,19 +175,19 @@ Rectangle {
                         ColumnLayout {
                             spacing: 1
                             Text { Layout.alignment: Qt.AlignRight; text: "ACTIVOS"; color: "#9ca3af"; font.pixelSize: 9; font.bold: true }
-                            Text { Layout.alignment: Qt.AlignRight; text: "" + root.enabledCount; color: "#10b981"; font.family: "Monospace"; font.pixelSize: 14; font.bold: true }
+                            Text { Layout.alignment: Qt.AlignRight; text: "" + root.enabledCount; color: "#10b981"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 14; font.bold: true }
                         }
                         Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 26; color: "#1affffff" }
                         ColumnLayout {
                             spacing: 1
                             Text { Layout.alignment: Qt.AlignRight; text: "INACTIVOS"; color: "#9ca3af"; font.pixelSize: 9; font.bold: true }
-                            Text { Layout.alignment: Qt.AlignRight; text: "" + (root.modsList.length - root.enabledCount); color: "#d1d5db"; font.family: "Monospace"; font.pixelSize: 14; font.bold: true }
+                            Text { Layout.alignment: Qt.AlignRight; text: "" + (root.modsList.length - root.enabledCount); color: "#d1d5db"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 14; font.bold: true }
                         }
                         Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 26; color: "#1affffff" }
                         ColumnLayout {
                             spacing: 1
                             Text { Layout.alignment: Qt.AlignRight; text: "PESO TOTAL"; color: "#9ca3af"; font.pixelSize: 9; font.bold: true }
-                            Text { Layout.alignment: Qt.AlignRight; text: root.totalMb.toFixed(1) + " MB"; color: "#f3f4f6"; font.family: "Monospace"; font.pixelSize: 14; font.bold: true }
+                            Text { Layout.alignment: Qt.AlignRight; text: root.totalMb.toFixed(1) + " MB"; color: "#f3f4f6"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 14; font.bold: true }
                         }
                     }
                 }
@@ -707,7 +706,7 @@ Rectangle {
                         Text {
                             text: ((modelData.size || 0) / (1024 * 1024)).toFixed(2) + " MB"
                             color: "#9ca3af"
-                            font.family: "Monospace"
+                            font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                             font.pixelSize: 11
                         }
 

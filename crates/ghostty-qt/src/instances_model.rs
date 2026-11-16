@@ -87,6 +87,9 @@ pub mod qobject {
         #[qinvokable]
         fn delete_group_all(self: Pin<&mut InstancesModel>, group_name: &QString);
 
+        #[qinvokable]
+        fn move_instance_to(self: Pin<&mut InstancesModel>, from_id: &QString, to_id: &QString);
+
         #[cxx_override]
         #[rust_name = "row_count"]
         fn rowCount(self: &InstancesModel, parent: &QModelIndex) -> i32;
@@ -336,6 +339,25 @@ impl qobject::InstancesModel {
                 let _ = InstanceManager::update_instance(inst);
             }
         }
+        self.reload();
+    }
+
+    pub fn move_instance_to(self: Pin<&mut Self>, from_id: &QString, to_id: &QString) {
+        let src = from_id.to_string();
+        let dst = to_id.to_string();
+        if src.is_empty() || dst.is_empty() || src == dst {
+            return;
+        }
+        let mut items = LauncherManager::load_instances().unwrap_or_else(|_| self.rust().items.clone());
+        let Some(src_idx) = items.iter().position(|i| i.id == src) else {
+            return;
+        };
+        let Some(dst_idx) = items.iter().position(|i| i.id == dst) else {
+            return;
+        };
+        let moved = items.remove(src_idx);
+        items.insert(dst_idx, moved);
+        let _ = LauncherManager::save_instances(&items);
         self.reload();
     }
 

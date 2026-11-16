@@ -114,16 +114,25 @@ Rectangle {
     Component.onCompleted: syncFromModels()
     onVisibleChanged: if (visible) syncFromModels()
 
+    Connections {
+        target: root.controller
+        function onConfig_jsonChanged() { root.syncFromModels() }
+        function onTheme_settings_jsonChanged() {
+            if (root.theme && root.controller) {
+                root.theme.loadFromJson(root.controller.theme_settings_json)
+            }
+        }
+    }
+
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
 
-        // Top Bar
-        Rectangle {
+        // Top Bar (transparent background so rounded 18px outer corners stay completely clean!)
+        Item {
             Layout.fillWidth: true
             Layout.preferredHeight: 68
             height: 68
-            color: "#09ffffff"
 
             RowLayout {
                 anchors.fill: parent
@@ -136,7 +145,7 @@ Rectangle {
                     spacing: 2
                     Text {
                         Layout.fillWidth: true
-                        text: (root.theme && root.theme.language === "en") ? "GLOBAL & INSTANCE SETTINGS" : "CONFIGURACIÓN GLOBAL Y DE ESTANCIA"
+                        text: root.theme ? root.theme.tr("settings_title") : "CONFIGURACIÓN GLOBAL Y DE ESTANCIA"
                         color: "#f3f4f6"
                         font.family: root.theme ? root.theme.displayFont : "Sans Serif"
                         font.pixelSize: 18
@@ -146,8 +155,8 @@ Rectangle {
                     Text {
                         Layout.fillWidth: true
                         text: root.instancesModel && root.instancesModel.selected_id.length > 0
-                            ? ("Sincronizado con estancia activa: " + root.instancesModel.selected_name)
-                            : "Ajustes de apariencia, Java, memoria RAM y Discord RPC"
+                            ? ((root.theme ? root.theme.tr("settings_synced") : "Sincronizado con estancia activa: ") + root.instancesModel.selected_name)
+                            : (root.theme ? root.theme.tr("settings_global_sub") : "Ajustes de apariencia, Java, memoria RAM y Discord RPC")
                         color: "#9ca3af"
                         font.pixelSize: 11
                         elide: Text.ElideRight
@@ -170,7 +179,7 @@ Rectangle {
                         spacing: 6
                         Icon { width: 14; height: 14; name: "folder"; color: root.theme ? root.theme.accent : "#10b981"; anchors.verticalCenter: parent.verticalCenter }
                         Text {
-                            text: (root.theme && root.theme.language === "en") ? "Root Folder" : "Carpeta Raíz"
+                            text: root.theme ? root.theme.tr("root_folder") : "Carpeta Raíz"
                             color: "#e5e7eb"
                             font.pixelSize: 12
                             font.bold: true
@@ -193,7 +202,7 @@ Rectangle {
                     height: 36
                     width: saveRow.implicitWidth + 26
                     radius: 10
-                    color: root.theme ? root.theme.accent : "#10b981"
+                    color: saveAllArea.containsMouse ? (root.theme ? root.theme.accentHover : "#34d399") : (root.theme ? root.theme.accent : "#10b981")
 
                     Row {
                         id: saveRow
@@ -201,7 +210,7 @@ Rectangle {
                         spacing: 6
                         Icon { width: 14; height: 14; name: "check"; color: "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
                         Text {
-                            text: (root.theme && root.theme.language === "en") ? "Save Changes" : "Guardar Cambios"
+                            text: root.theme ? root.theme.tr("save_changes") : "Guardar Cambios"
                             color: "#ffffff"
                             font.pixelSize: 12
                             font.bold: true
@@ -210,9 +219,14 @@ Rectangle {
                     }
 
                     MouseArea {
+                        id: saveAllArea
                         anchors.fill: parent
+                        hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.saveAll()
+                        onClicked: {
+                            root.saveAll()
+                            root.closeRequested()
+                        }
                     }
                 }
 
@@ -243,11 +257,10 @@ Rectangle {
             Layout.fillHeight: true
             spacing: 0
 
-            // Left Navigation Sidebar
-            Rectangle {
+            // Left Navigation Sidebar (transparent background so bottom-left radius:18 corner stays rounded!)
+            Item {
                 Layout.preferredWidth: 220
                 Layout.fillHeight: true
-                color: "#06ffffff"
 
                 Column {
                     anchors.fill: parent
@@ -256,12 +269,12 @@ Rectangle {
 
                     Repeater {
                         model: [
-                            { id: "general", label: (root.theme && root.theme.language === "en") ? "General" : "General", icon: "sliders" },
-                            { id: "java", label: (root.theme && root.theme.language === "en") ? "Java & Path" : "Java y Ruta", icon: "cpu" },
-                            { id: "memory", label: (root.theme && root.theme.language === "en") ? "RAM Memory" : "Memoria RAM", icon: "memory" },
-                            { id: "discord", label: "Discord RPC", icon: "activity" },
-                            { id: "appearance", label: (root.theme && root.theme.language === "en") ? "Appearance" : "Apariencia", icon: "palette" },
-                            { id: "advanced", label: (root.theme && root.theme.language === "en") ? "Advanced" : "Avanzado", icon: "terminal" }
+                            { id: "general", label: root.theme ? root.theme.tr("sec_general") : "General", icon: "sliders" },
+                            { id: "java", label: root.theme ? root.theme.tr("sec_java") : "Java y Ruta", icon: "cpu" },
+                            { id: "memory", label: root.theme ? root.theme.tr("sec_memory") : "Memoria RAM", icon: "memory" },
+                            { id: "discord", label: root.theme ? root.theme.tr("sec_discord") : "Discord RPC", icon: "activity" },
+                            { id: "appearance", label: root.theme ? root.theme.tr("sec_appearance") : "Apariencia", icon: "palette" },
+                            { id: "advanced", label: root.theme ? root.theme.tr("sec_advanced") : "Avanzado", icon: "terminal" }
                         ]
                         delegate: Rectangle {
                             width: parent.width
@@ -334,14 +347,14 @@ Rectangle {
                             spacing: 8
 
                             Text {
-                                text: "Tema Base del Launcher"
+                                text: root.theme ? root.theme.tr("theme_base_title") : "Tema Base del Launcher"
                                 color: "#f3f4f6"
                                 font.family: root.theme ? root.theme.displayFont : "Sans Serif"
                                 font.pixelSize: 16
                                 font.bold: true
                             }
                             Text {
-                                text: "Selecciona la atmósfera cromática principal de las superficies y paneles."
+                                text: root.theme ? root.theme.tr("theme_base_sub") : "Selecciona la atmósfera cromática principal de las superficies y paneles."
                                 color: "#9ca3af"
                                 font.pixelSize: 12
                             }
@@ -427,7 +440,7 @@ Rectangle {
                             spacing: 8
 
                             Text {
-                                text: "Color de Acento"
+                                text: root.theme ? root.theme.tr("accent_color_title") : "Color de Acento"
                                 color: "#f3f4f6"
                                 font.family: root.theme ? root.theme.displayFont : "Sans Serif"
                                 font.pixelSize: 16
@@ -486,7 +499,7 @@ Rectangle {
                             spacing: 8
 
                             Text {
-                                text: "Tipografía de la Interfaz"
+                                text: root.theme ? root.theme.tr("typography_title") : "Tipografía de la Interfaz"
                                 color: "#f3f4f6"
                                 font.family: root.theme ? root.theme.displayFont : "Sans Serif"
                                 font.pixelSize: 16
@@ -807,7 +820,7 @@ Rectangle {
                                     width: 140
                                     text: "" + root.resWidth
                                     color: "#f3f4f6"
-                                    font.family: "Monospace"
+                                    font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                     font.pixelSize: 12
                                     onTextChanged: if (parseInt(text) > 0) root.resWidth = parseInt(text)
                                     background: Rectangle { height: 36; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
@@ -821,7 +834,7 @@ Rectangle {
                                     width: 140
                                     text: "" + root.resHeight
                                     color: "#f3f4f6"
-                                    font.family: "Monospace"
+                                    font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                     font.pixelSize: 12
                                     onTextChanged: if (parseInt(text) > 0) root.resHeight = parseInt(text)
                                     background: Rectangle { height: 36; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
@@ -904,7 +917,7 @@ Rectangle {
                                     placeholderText: "Ej: play.hypixel.net:25565 (Opcional)"
                                     placeholderTextColor: "#6b7280"
                                     color: "#f3f4f6"
-                                    font.family: "Monospace"
+                                    font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                     font.pixelSize: 12
                                     onTextChanged: root.serverConnect = text
                                     background: Rectangle { height: 36; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
@@ -925,7 +938,7 @@ Rectangle {
                                 anchors.fill: parent
                                 anchors.margins: 14
                                 spacing: 4
-                                Text { text: "AVISO LEGAL Y MARCA REGISTRADA"; color: "#9ca3af"; font.family: "Monospace"; font.pixelSize: 10; font.bold: true }
+                                Text { text: "AVISO LEGAL Y MARCA REGISTRADA"; color: "#9ca3af"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 10; font.bold: true }
                                 Text {
                                     Layout.fillWidth: true
                                     text: "\"Minecraft\" es una marca registrada de Mojang Synergies AB. Ghostty Launcher es un proyecto independiente y no está afiliado con Mojang Studios ni Microsoft."
@@ -983,7 +996,7 @@ Rectangle {
                             placeholderText: "Ruta al binario java (vacío = autodetectar según versión de Minecraft)"
                             placeholderTextColor: "#6b7280"
                             color: "#f3f4f6"
-                            font.family: "Monospace"
+                            font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                             font.pixelSize: 12
                             onTextChanged: root.selectedJavaPath = text
                             background: Rectangle { height: 38; radius: 10; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
@@ -1008,7 +1021,7 @@ Rectangle {
                                         Layout.fillWidth: true
                                         spacing: 2
                                         Text { Layout.fillWidth: true; text: "Java " + modelData.major_version + " (" + modelData.version + ")"; color: "#f3f4f6"; font.pixelSize: 12; font.bold: true; elide: Text.ElideRight }
-                                        Text { Layout.fillWidth: true; text: modelData.path; color: "#9ca3af"; font.family: "Monospace"; font.pixelSize: 10; elide: Text.ElideMiddle }
+                                        Text { Layout.fillWidth: true; text: modelData.path; color: "#9ca3af"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 10; elide: Text.ElideMiddle }
                                     }
                                     Text {
                                         visible: active
@@ -1118,7 +1131,7 @@ Rectangle {
                             Text {
                                 text: root.maxRamMb + " MB (" + (root.maxRamMb / 1024.0).toFixed(1) + " GB)"
                                 color: root.theme ? root.theme.accent : "#10b981"
-                                font.family: "Monospace"
+                                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                 font.pixelSize: 13
                                 font.bold: true
                             }
@@ -1210,7 +1223,7 @@ Rectangle {
                             Layout.fillWidth: true
                             text: root.jvmArgs
                             color: "#f3f4f6"
-                            font.family: "Monospace"
+                            font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                             font.pixelSize: 11
                             onTextChanged: root.jvmArgs = text
                             background: Rectangle { height: 38; radius: 10; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
@@ -1339,7 +1352,7 @@ Rectangle {
                                         spacing: 1
                                         Text { text: "Ghostty Launcher"; color: "#f2f3f5"; font.pixelSize: 12; font.bold: true }
                                         Text { Layout.fillWidth: true; text: root.discordDetails; color: "#dbdee1"; font.pixelSize: 11; elide: Text.ElideRight }
-                                        Text { Layout.fillWidth: true; text: root.discordState; color: "#23a55a"; font.family: "Monospace"; font.pixelSize: 10; elide: Text.ElideRight }
+                                        Text { Layout.fillWidth: true; text: root.discordState; color: "#23a55a"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 10; elide: Text.ElideRight }
                                     }
                                 }
                             }
@@ -1367,7 +1380,7 @@ Rectangle {
                             placeholderText: "ej. gamemoderun, mangohud"
                             placeholderTextColor: "#6b7280"
                             color: "#f3f4f6"
-                            font.family: "Monospace"
+                            font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                             font.pixelSize: 12
                             onTextChanged: root.preLaunch = text
                             background: Rectangle { height: 36; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
@@ -1380,7 +1393,7 @@ Rectangle {
                             placeholderText: "ej. backup-world.sh"
                             placeholderTextColor: "#6b7280"
                             color: "#f3f4f6"
-                            font.family: "Monospace"
+                            font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                             font.pixelSize: 12
                             onTextChanged: root.postExit = text
                             background: Rectangle { height: 36; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
@@ -1390,7 +1403,7 @@ Rectangle {
                             Layout.fillWidth: true
                             Text { text: "Descargas simultáneas:"; color: "#d1d5db"; font.pixelSize: 12 }
                             Item { Layout.fillWidth: true }
-                            Text { text: root.concurrentDownloads + " hilos"; color: root.theme ? root.theme.accent : "#10b981"; font.family: "Monospace"; font.pixelSize: 12; font.bold: true }
+                            Text { text: root.concurrentDownloads + " hilos"; color: root.theme ? root.theme.accent : "#10b981"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 12; font.bold: true }
                         }
 
                         // Custom Smooth Concurrent Downloads Slider

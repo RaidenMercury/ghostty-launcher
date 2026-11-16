@@ -1106,9 +1106,10 @@ impl GameEngine {
 
     pub fn kill_running_game() -> Result<String, String> {
         let mut guard = RUNNING_GAME.lock().map_err(|e| e.to_string())?;
-        if let Some(ref mut child) = *guard {
+        if let Some(mut child) = guard.take() {
+            drop(guard);
             let _ = child.kill();
-            *guard = None;
+            let _ = child.wait();
             crate::discord::DiscordRpcManager::restore_idle();
             return Ok("Proceso de Minecraft detenido.".to_string());
         }

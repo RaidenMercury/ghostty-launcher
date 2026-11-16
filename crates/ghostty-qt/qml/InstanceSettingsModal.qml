@@ -302,7 +302,7 @@ Item {
                         Layout.fillWidth: true
                         Text { text: "Memoria RAM Máxima (-Xmx)"; color: "#d1d5db"; font.pixelSize: 12 }
                         Item { Layout.fillWidth: true }
-                        Text { text: root.editMaxRam + " MB (" + (root.editMaxRam / 1024.0).toFixed(1) + " GB)"; color: root.theme ? root.theme.accent : "#10b981"; font.family: "Monospace"; font.pixelSize: 12; font.bold: true }
+                        Text { text: root.editMaxRam + " MB (" + (root.editMaxRam / 1024.0).toFixed(1) + " GB)"; color: root.theme ? root.theme.accent : "#10b981"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 12; font.bold: true }
                     }
                     Item {
                         id: instSetRamSlider
@@ -352,7 +352,7 @@ Item {
                         text: root.editJavaPath
                         placeholderText: "Autodetectar según versión de Minecraft"
                         placeholderTextColor: "#6b7280"
-                        color: "#f3f4f6"; font.family: "Monospace"; font.pixelSize: 11
+                        color: "#f3f4f6"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 11
                         onTextChanged: root.editJavaPath = text
                         background: Rectangle { height: 34; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
                     }
@@ -363,7 +363,7 @@ Item {
                         text: root.editJvmArgs
                         placeholderText: "-XX:+UseG1GC"
                         placeholderTextColor: "#6b7280"
-                        color: "#f3f4f6"; font.family: "Monospace"; font.pixelSize: 11
+                        color: "#f3f4f6"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 11
                         onTextChanged: root.editJvmArgs = text
                         background: Rectangle { height: 34; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
                     }
@@ -384,7 +384,7 @@ Item {
                             spacing: 4
                             Text { text: "Ancho (px)"; color: "#d1d5db"; font.pixelSize: 11 }
                             TextField {
-                                width: 130; text: "" + root.editResW; color: "#f3f4f6"; font.family: "Monospace"; font.pixelSize: 12
+                                width: 130; text: "" + root.editResW; color: "#f3f4f6"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 12
                                 onTextChanged: if (parseInt(text) > 0) root.editResW = parseInt(text)
                                 background: Rectangle { height: 34; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
                             }
@@ -393,7 +393,7 @@ Item {
                             spacing: 4
                             Text { text: "Alto (px)"; color: "#d1d5db"; font.pixelSize: 11 }
                             TextField {
-                                width: 130; text: "" + root.editResH; color: "#f3f4f6"; font.family: "Monospace"; font.pixelSize: 12
+                                width: 130; text: "" + root.editResH; color: "#f3f4f6"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 12
                                 onTextChanged: if (parseInt(text) > 0) root.editResH = parseInt(text)
                                 background: Rectangle { height: 34; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
                             }
@@ -440,7 +440,7 @@ Item {
                         text: root.editServer
                         placeholderText: "ej. mc.hypixel.net"
                         placeholderTextColor: "#6b7280"
-                        color: "#f3f4f6"; font.family: "Monospace"; font.pixelSize: 12
+                        color: "#f3f4f6"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 12
                         onTextChanged: root.editServer = text
                         background: Rectangle { height: 36; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
                     }

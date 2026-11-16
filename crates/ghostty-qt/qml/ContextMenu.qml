@@ -188,7 +188,7 @@ Item {
                                 visible: (modelData.shortcut || "").length > 0
                                 text: modelData.shortcut || ""
                                 color: "#9ca3af"
-                                font.family: "Monospace"
+                                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                 font.pixelSize: 9
                             }
                         }

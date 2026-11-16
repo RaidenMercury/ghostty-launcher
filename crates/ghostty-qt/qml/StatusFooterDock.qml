@@ -106,7 +106,7 @@ Rectangle {
                 Text {
                     text: root.instancesModel ? ((root.instancesModel.selected_ram_mb / 1024).toFixed(0) + " GB RAM") : ""
                     color: "#9ca3af"
-                    font.family: "Monospace"
+                    font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                     font.pixelSize: 11
                     anchors.verticalCenter: parent.verticalCenter
                 }
@@ -211,7 +211,7 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 text: "Ghostty v0.1.2"
                 color: "#6b7280"
-                font.family: "Monospace"
+                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                 font.pixelSize: 10
             }
         }

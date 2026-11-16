@@ -201,7 +201,7 @@ Item {
                     delegate: Text {
                         width: logsView.width
                         text: modelData
-                        font.family: "Monospace"
+                        font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                         font.pixelSize: 11
                         wrapMode: Text.WrapAnywhere
                         color: {

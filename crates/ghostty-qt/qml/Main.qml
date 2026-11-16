@@ -14,6 +14,7 @@ ApplicationWindow {
     visible: true
     title: "Ghostty Launcher"
     color: theme.bgVoid
+    font.family: theme.bodyFont
 
     Theme {
         id: theme
@@ -153,7 +154,15 @@ ApplicationWindow {
     }
 
     Timer {
-        interval: 50
+        interval: (controller.playing_instance_id.length > 0
+            || controller.is_launching
+            || controller.is_busy_account
+            || controller.is_searching_discover
+            || controller.is_auditing_mods
+            || controller.is_checking_updates
+            || controller.is_downloading_java
+            || controller.is_preparing_horizon
+            || controller.is_analyzing_crash) ? 50 : 350
         running: true
         repeat: true
         onTriggered: controller.poll_events()
@@ -180,14 +189,14 @@ ApplicationWindow {
         anchors.fill: parent
         color: theme.bgVoid
 
-        // LAYER 1 (z: 1): Global Minecraft Particles Canvas behind UI
+        // LAYER 1 (z: 1): Global Minecraft Particles Canvas behind UI (pauses when unfocused or modal open)
         MinecraftParticlesCanvas {
             anchors.fill: parent
             z: 1
             theme: theme
             burstSeq: controller.burst_seq
             burstKind: controller.burst_kind
-            paused: window.isAnyOverlayOpen
+            paused: window.isAnyOverlayOpen || !window.active
         }
 
     // LAYER 2 (z: 40): Top Dynamic Island Header
@@ -233,6 +242,7 @@ ApplicationWindow {
             id: instancesView
             anchors.fill: parent
             enabled: !window.isAnyOverlayOpen
+            heroPaused: window.isAnyOverlayOpen || !window.active
             theme: theme
             controller: controller
             instancesModel: instancesModel
@@ -246,9 +256,10 @@ ApplicationWindow {
 
             layer.enabled: window.isAnyOverlayOpen && hardwareBlurSupported && theme && theme.backdropMode !== "solid"
             layer.effect: MultiEffect {
+                autoPaddingEnabled: false
                 blurEnabled: true
-                blurMax: 32
-                blur: window.isAnyOverlayOpen ? (theme.backdropMode === "balanced" ? 0.48 : 0.76) : 0.0
+                blurMax: 28
+                blur: window.isAnyOverlayOpen ? (theme.backdropMode === "balanced" ? 0.48 : 0.72) : 0.0
                 saturation: window.isAnyOverlayOpen ? -0.08 : 0.0
                 Behavior on blur { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
             }

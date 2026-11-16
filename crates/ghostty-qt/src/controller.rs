@@ -197,6 +197,42 @@ fn clean_file_url(raw: &str) -> PathBuf {
     }
 }
 
+/// Spawns `xdg-open` (falling back to `gio open`) outside the AppImage library env
+/// and reaps the child in a short background thread so no `<defunct>` zombies accumulate.
+fn spawn_host_open(target: &str) {
+    let target_owned = target.to_string();
+    std::thread::spawn(move || {
+        #[cfg(target_os = "windows")]
+        let attempt = Command::new("cmd").args(["/C", "start", "", &target_owned]).spawn();
+        #[cfg(target_os = "macos")]
+        let attempt = Command::new("open").arg(&target_owned).spawn();
+        #[cfg(all(unix, not(target_os = "macos")))]
+        let attempt = {
+            let mut cmd = Command::new("xdg-open");
+            cmd.arg(&target_owned)
+                .env_remove("LD_LIBRARY_PATH")
+                .env_remove("QT_PLUGIN_PATH")
+                .env_remove("QML2_IMPORT_PATH")
+                .env_remove("QML_IMPORT_PATH")
+                .env_remove("QT_QPA_PLATFORM")
+                .env_remove("QT_QPA_PLATFORMTHEME");
+            match cmd.spawn() {
+                Ok(c) => Ok(c),
+                Err(_) => {
+                    let mut gio = Command::new("gio");
+                    gio.args(["open", &target_owned])
+                        .env_remove("LD_LIBRARY_PATH")
+                        .env_remove("QT_PLUGIN_PATH");
+                    gio.spawn()
+                }
+            }
+        };
+        if let Ok(mut child) = attempt {
+            let _ = child.wait();
+        }
+    });
+}
+
 fn theme_settings_path() -> Result<PathBuf, String> {
     Ok(LauncherManager::get_root_dir()?.join("theme_settings.json"))
 }
@@ -489,6 +525,7 @@ pub mod qobject {
         #[qinvokable]
         fn search_discover(
             self: Pin<&mut LauncherController>,
+            provider: &QString,
             query: &QString,
             loader: &QString,
             mc_version: &QString,
@@ -1435,20 +1472,22 @@ impl qobject::LauncherController {
 
     pub fn open_instance_folder(self: Pin<&mut Self>, instance_id: &QString) {
         if let Ok(dir) = InstanceManager::get_instance_dir(&instance_id.to_string()) {
-            let _ = Command::new("xdg-open").arg(dir).spawn();
+            let _ = std::fs::create_dir_all(&dir);
+            spawn_host_open(&dir.to_string_lossy());
         }
     }
 
     pub fn open_launcher_folder(self: Pin<&mut Self>) {
         if let Ok(dir) = LauncherManager::get_root_dir() {
-            let _ = Command::new("xdg-open").arg(dir).spawn();
+            let _ = LauncherManager::ensure_structure();
+            spawn_host_open(&dir.to_string_lossy());
         }
     }
 
     pub fn open_external_url(self: Pin<&mut Self>, url: &QString) {
         let u = url.to_string();
         if u.starts_with("https://") || u.starts_with("http://") {
-            let _ = Command::new("xdg-open").arg(u).spawn();
+            spawn_host_open(&u);
         }
     }
 
@@ -1504,7 +1543,7 @@ impl qobject::LauncherController {
             match AccountManager::iniciar_oauth_dispositivo().await {
                 Ok(dc) => {
                     let json = serde_json::to_string(&dc).unwrap_or_else(|_| "".to_string());
-                    let _ = Command::new("xdg-open").arg(&dc.verification_uri).spawn();
+                    spawn_host_open(&dc.verification_uri);
                     queue.push_ui(AsyncUiUpdate::DeviceCodeReady(json));
                     queue.push_ui(AsyncUiUpdate::AccountBusy(false));
 
@@ -2012,13 +2051,36 @@ impl qobject::LauncherController {
 
     pub fn search_discover(
         mut self: Pin<&mut Self>,
+        provider: &QString,
         query: &QString,
         loader: &QString,
         mc_version: &QString,
         project_type: &QString,
         sort_by: &QString,
     ) {
-        let q = query.to_string();
+        let prov = {
+            let s = provider.to_string().trim().to_lowercase();
+            if s.is_empty() {
+                "modrinth".to_string()
+            } else {
+                s
+            }
+        };
+        let mut q = query.to_string();
+        let pt_raw = project_type.to_string();
+        let pt_str = if pt_raw.is_empty() {
+            "mod".to_string()
+        } else {
+            pt_raw
+        };
+        if prov == "ftb" {
+            let trimmed = q.trim();
+            if trimmed.is_empty() && pt_str == "modpack" {
+                q = "ftb".to_string();
+            } else if !trimmed.is_empty() && !trimmed.to_lowercase().contains("ftb") {
+                q = format!("{trimmed} ftb");
+            }
+        }
         let l = {
             let s = loader.to_string();
             if s.is_empty() || s == "all" {
@@ -2035,17 +2097,12 @@ impl qobject::LauncherController {
                 Some(s)
             }
         };
-        let pt = {
-            let s = project_type.to_string();
-            if s.is_empty() {
-                Some("mod".to_string())
-            } else {
-                Some(s)
-            }
-        };
+        let pt = Some(pt_str);
         let idx = {
             let s = sort_by.to_string();
-            if s.is_empty() {
+            if prov == "ftb" {
+                Some("downloads".to_string())
+            } else if s.is_empty() {
                 Some("downloads".to_string())
             } else {
                 Some(s)
@@ -2080,7 +2137,7 @@ impl qobject::LauncherController {
                         queue.push_ui(AsyncUiUpdate::SearchingDiscover(false));
                         queue.push_ui(AsyncUiUpdate::Toast {
                             kind: "error".to_string(),
-                            title: "Error buscando en Modrinth".to_string(),
+                            title: format!("Error buscando en {}", prov.to_uppercase()),
                             message: e,
                         });
                     }

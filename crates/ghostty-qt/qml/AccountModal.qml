@@ -158,7 +158,7 @@ Item {
                         Text {
                             text: "CUENTAS REGISTRADAS (" + root.accountsList.length + ")"
                             color: "#9ca3af"
-                            font.family: "Monospace"
+                            font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                             font.pixelSize: 11
                             font.bold: true
                             anchors.verticalCenter: parent.verticalCenter
@@ -236,7 +236,7 @@ Item {
                                         Layout.fillWidth: true
                                         text: ((modelData.skin_model || "classic") === "slim" ? "Slim" : "Clásico") + " · " + (modelData.uuid || "").substring(0, 7)
                                         color: "#9ca3af"
-                                        font.family: "Monospace"
+                                        font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                         font.pixelSize: 10
                                         elide: Text.ElideRight
                                     }
@@ -346,7 +346,7 @@ Item {
                             Text {
                                 text: "Autenticación Oficial Microsoft OAuth 2.0"
                                 color: "#9ca3af"
-                                font.family: "Monospace"
+                                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                 font.pixelSize: 10
                             }
 
@@ -390,7 +390,7 @@ Item {
                                         Layout.alignment: Qt.AlignHCenter
                                         text: root.deviceCode ? root.deviceCode.user_code : ""
                                         color: root.theme ? root.theme.accent : "#10b981"
-                                        font.family: "Monospace"
+                                        font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                         font.pixelSize: 18
                                         font.bold: true
                                         font.letterSpacing: 3
@@ -463,7 +463,7 @@ Item {
                                 visible: root.deviceCode === null
                                 text: root.showManualMsa ? "Ocultar vinculación manual" : "¿Vincular por Gamertag o Token directo?"
                                 color: "#9ca3af"
-                                font.family: "Monospace"
+                                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                 font.pixelSize: 10
                                 font.underline: true
                                 MouseArea {
@@ -483,7 +483,7 @@ Item {
                                     placeholderText: "Gamertag / MSA Token..."
                                     placeholderTextColor: "#6b7280"
                                     color: "#f3f4f6"
-                                    font.family: "Monospace"
+                                    font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                     font.pixelSize: 11
                                     onTextChanged: root.msaIdentifier = text
                                     background: Rectangle { height: 30; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
@@ -515,7 +515,7 @@ Item {
                                 placeholderText: "Usuario o Correo de Ely.by..."
                                 placeholderTextColor: "#6b7280"
                                 color: "#f3f4f6"
-                                font.family: "Monospace"
+                                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                 font.pixelSize: 11
                                 onTextChanged: root.elyUser = text
                                 background: Rectangle { height: 32; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
@@ -531,7 +531,7 @@ Item {
                                     placeholderText: "Contraseña..."
                                     placeholderTextColor: "#6b7280"
                                     color: "#f3f4f6"
-                                    font.family: "Monospace"
+                                    font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                     font.pixelSize: 11
                                     onTextChanged: root.elyPass = text
                                     background: Rectangle { height: 32; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
@@ -542,7 +542,7 @@ Item {
                                     placeholderText: "2FA (opc)"
                                     placeholderTextColor: "#6b7280"
                                     color: "#f3f4f6"
-                                    font.family: "Monospace"
+                                    font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                     font.pixelSize: 11
                                     onTextChanged: root.elyTotp = text
                                     background: Rectangle { height: 32; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
@@ -573,7 +573,7 @@ Item {
                             Text {
                                 text: "Perfil Local Offline (UUID v3 Determinista)"
                                 color: "#9ca3af"
-                                font.family: "Monospace"
+                                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                 font.pixelSize: 10
                             }
 
@@ -586,7 +586,7 @@ Item {
                                     placeholderText: "Nombre de jugador..."
                                     placeholderTextColor: "#6b7280"
                                     color: "#f3f4f6"
-                                    font.family: "Monospace"
+                                    font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                     font.pixelSize: 12
                                     onTextChanged: root.offlineName = text
                                     background: Rectangle { height: 36; radius: 8; color: "#0bffffff"; border.width: 1; border.color: "#1fffffff" }
@@ -628,7 +628,7 @@ Item {
                             Text {
                                 text: "ESTUDIO DE SKIN: " + (root.controller ? root.controller.active_account_name : "GhostPlayer")
                                 color: "#f3f4f6"
-                                font.family: "Monospace"
+                                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                 font.pixelSize: 12
                                 font.bold: true
                                 anchors.verticalCenter: parent.verticalCenter
@@ -705,7 +705,7 @@ Item {
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 5
-                                Text { text: "GEOMETRÍA DE BRAZOS"; color: "#9ca3af"; font.family: "Monospace"; font.pixelSize: 10 }
+                                Text { text: "GEOMETRÍA DE BRAZOS"; color: "#9ca3af"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 10 }
                                 RowLayout {
                                     Layout.fillWidth: true
                                     spacing: 8
@@ -754,7 +754,7 @@ Item {
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 5
-                                Text { text: "ARCHIVO LOCAL (.PNG 64×64)"; color: "#9ca3af"; font.family: "Monospace"; font.pixelSize: 10 }
+                                Text { text: "ARCHIVO LOCAL (.PNG 64×64)"; color: "#9ca3af"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 10 }
                                 RowLayout {
                                     Layout.fillWidth: true
                                     spacing: 8
@@ -812,7 +812,7 @@ Item {
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 5
-                                Text { text: "IMPORTAR POR NICK PREMIUM O URL"; color: "#9ca3af"; font.family: "Monospace"; font.pixelSize: 10 }
+                                Text { text: "IMPORTAR POR NICK PREMIUM O URL"; color: "#9ca3af"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 10 }
                                 RowLayout {
                                     Layout.fillWidth: true
                                     spacing: 8
@@ -868,7 +868,7 @@ Item {
                             Text {
                                 text: "CAPAS DE LA CUENTA"
                                 color: "#9ca3af"
-                                font.family: "Monospace"
+                                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                 font.pixelSize: 10
                             }
                             Item { Layout.fillWidth: true }
@@ -987,7 +987,7 @@ Item {
                                 Layout.fillWidth: true
                                 text: "Inyección automática de tokens MSA (`--accessToken`) y propiedades JVM de Ely.by (`-Dminecraft.api.*`)."
                                 color: "#9ca3af"
-                                font.family: "Monospace"
+                                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                 font.pixelSize: 10
                                 elide: Text.ElideRight
                             }

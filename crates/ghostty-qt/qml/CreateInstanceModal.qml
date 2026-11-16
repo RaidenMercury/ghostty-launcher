@@ -16,6 +16,8 @@ Item {
     property string selectedLoader: "fabric"
     property string selectedMcVersion: "1.21.4"
     property string versionFilter: "release" // "release" | "snapshot" | "all"
+    property string versionSearch: ""
+    property bool versionDropdownOpen: false
     property int ramGb: 4
     property string jvmArgs: "-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200"
     property string preLaunch: ""
@@ -35,18 +37,22 @@ Item {
             { id: "1.18.2", type: "release" },
             { id: "1.16.5", type: "release" },
             { id: "1.12.2", type: "release" },
-            { id: "1.8.9", type: "release" }
+            { id: "1.8.9", type: "release" },
+            { id: "1.7.10", type: "release" },
+            { id: "1.0", type: "release" }
         ]
     }
 
     readonly property var filteredVersions: {
         var out = []
+        var q = versionSearch.trim().toLowerCase()
         for (var i = 0; i < mojangVersions.length; i++) {
             var v = mojangVersions[i]
-            if (versionFilter === "release" && v.type !== "release") continue
-            if (versionFilter === "snapshot" && v.type === "release") continue
-            out.push(v)
-            if (out.length >= 40) break
+            var vType = v.type || v.version_type || "release"
+            if (versionFilter === "release" && vType !== "release") continue
+            if (versionFilter === "snapshot" && vType === "release") continue
+            if (q.length > 0 && (v.id || "").toLowerCase().indexOf(q) < 0) continue
+            out.push({ id: v.id, type: vType })
         }
         return out
     }
@@ -120,16 +126,17 @@ Item {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 5
-                Text { text: "NOMBRE DE LA ESTANCIA"; color: "#9ca3af"; font.family: "Monospace"; font.pixelSize: 10; font.bold: true }
+                Text { text: "NOMBRE DE LA ESTANCIA"; color: "#9ca3af"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 10; font.bold: true }
                 TextField {
                     Layout.fillWidth: true
+                    Layout.preferredHeight: 40
                     text: root.instName
                     placeholderText: "ej. Survival Técnico 1.21, Cobblemon, PvP..."
                     placeholderTextColor: "#6b7280"
                     color: "#f3f4f6"
                     font.pixelSize: 13
                     onTextChanged: root.instName = text
-                    background: Rectangle { height: 40; radius: 10; color: "#0bffffff"; border.width: 1; border.color: parent.activeFocus ? (root.theme ? root.theme.accent : "#10b981") : "#1fffffff" }
+                    background: Rectangle { radius: 10; color: "#0bffffff"; border.width: 1; border.color: parent.activeFocus ? (root.theme ? root.theme.accent : "#10b981") : "#1fffffff" }
                 }
             }
 
@@ -137,7 +144,7 @@ Item {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 6
-                Text { text: "MODLOADER / MOTOR"; color: "#9ca3af"; font.family: "Monospace"; font.pixelSize: 10; font.bold: true }
+                Text { text: "MODLOADER / MOTOR"; color: "#9ca3af"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 10; font.bold: true }
 
                 GridLayout {
                     Layout.fillWidth: true
@@ -201,15 +208,21 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
-                // Standard Mojang Versions
+                // Standard Mojang Versions (Dropdown selector + Searchable virtualized ListView with ALL versions)
                 ColumnLayout {
                     visible: root.selectedLoader !== "horizon"
                     anchors.fill: parent
-                    spacing: 6
+                    spacing: 8
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Text { text: "VERSIÓN DE MINECRAFT: " + root.selectedMcVersion; color: "#f3f4f6"; font.family: "Monospace"; font.pixelSize: 11; font.bold: true }
+                        Text {
+                            text: (root.theme && root.theme.language === "en") ? "Minecraft Version" : "Versión de Minecraft"
+                            color: "#f3f4f6"
+                            font.family: root.theme ? root.theme.monoFont : "Monospace"
+                            font.pixelSize: 11
+                            font.bold: true
+                        }
                         Item { Layout.fillWidth: true }
                         Row {
                             spacing: 4
@@ -217,7 +230,7 @@ Item {
                                 model: [
                                     { id: "release", label: "Releases" },
                                     { id: "snapshot", label: "Snapshots" },
-                                    { id: "all", label: "Todas" }
+                                    { id: "all", label: (root.theme && root.theme.language === "en") ? "All" : "Todas" }
                                 ]
                                 delegate: Rectangle {
                                     height: 22; width: 70; radius: 6
@@ -230,46 +243,143 @@ Item {
                         }
                     }
 
-                    Flickable {
+                    // Dropdown Trigger Row
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 40
+                        height: 40
+                        radius: 10
+                        color: "#0bffffff"
+                        border.width: 1
+                        border.color: root.versionDropdownOpen ? (root.theme ? root.theme.accent : "#10b981") : "#1fffffff"
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 12
+                            anchors.rightMargin: 12
+                            spacing: 8
+
+                            Text {
+                                text: root.selectedMcVersion
+                                color: "#f3f4f6"
+                                font.family: root.theme ? root.theme.monoFont : "Monospace"
+                                font.pixelSize: 13
+                                font.bold: true
+                            }
+
+                            Rectangle {
+                                height: 18
+                                width: vTypeBadge.implicitWidth + 12
+                                radius: 5
+                                color: root.theme ? root.theme.rgba(root.theme.accent, 0.18) : "#2210b981"
+                                Text {
+                                    id: vTypeBadge
+                                    anchors.centerIn: parent
+                                    text: root.filteredVersions.length + " disponibles"
+                                    color: root.theme ? root.theme.accent : "#10b981"
+                                    font.family: root.theme ? root.theme.monoFont : "Monospace"
+                                    font.pixelSize: 9
+                                    font.bold: true
+                                }
+                            }
+
+                            Item { Layout.fillWidth: true }
+
+                            Icon {
+                                Layout.preferredWidth: 13
+                                Layout.preferredHeight: 13
+                                width: 13; height: 13
+                                name: root.versionDropdownOpen ? "chevron-up" : "chevron-down"
+                                color: "#9ca3af"
+                            }
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.versionDropdownOpen = !root.versionDropdownOpen
+                        }
+                    }
+
+                    // Expandable Searchable ListView (virtualized for all 800+ Mojang versions!)
+                    Rectangle {
+                        visible: root.versionDropdownOpen
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        contentWidth: width
-                        contentHeight: verFlow.implicitHeight + 8
+                        radius: 10
+                        color: "#090c11"
+                        border.width: 1
+                        border.color: "#24ffffff"
                         clip: true
 
-                        Flow {
-                            id: verFlow
-                            width: parent.width
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 6
                             spacing: 6
 
-                            Repeater {
+                            TextField {
+                                Layout.fillWidth: true
+                                placeholderText: "Filtrar versión (ej. 1.20.1, 1.12.2, 1.8.9)..."
+                                placeholderTextColor: "#6b7280"
+                                color: "#f3f4f6"
+                                font.family: root.theme ? root.theme.monoFont : "Monospace"
+                                font.pixelSize: 11
+                                text: root.versionSearch
+                                onTextChanged: root.versionSearch = text
+                                background: Rectangle { height: 28; radius: 7; color: "#0dffffff"; border.width: 1; border.color: "#1fffffff" }
+                            }
+
+                            ListView {
+                                id: verListView
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                clip: true
+                                spacing: 2
                                 model: root.filteredVersions
+
                                 delegate: Rectangle {
-                                    height: 28
-                                    width: Math.max(76, vTxt.implicitWidth + 18)
+                                    width: verListView.width
+                                    height: 30
                                     radius: 7
                                     readonly property bool active: root.selectedMcVersion === modelData.id
-                                    color: active ? (root.theme ? root.theme.accent : "#10b981") : "#0bffffff"
-                                    border.width: 1
-                                    border.color: active ? "transparent" : "#1fffffff"
-                                    Text {
-                                        id: vTxt
-                                        anchors.centerIn: parent
-                                        text: modelData.id
-                                        color: "#f3f4f6"
-                                        font.family: "Monospace"
-                                        font.pixelSize: 11
-                                        font.bold: active
-                                    }
-                                    MouseArea {
+                                    color: active ? (root.theme ? root.theme.rgba(root.theme.accent, 0.22) : "#2210b981") : (verRowArea.containsMouse ? "#12ffffff" : "transparent")
+
+                                    RowLayout {
                                         anchors.fill: parent
+                                        anchors.leftMargin: 10
+                                        anchors.rightMargin: 10
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: modelData.id
+                                            color: active ? (root.theme ? root.theme.accent : "#10b981") : "#f3f4f6"
+                                            font.family: root.theme ? root.theme.monoFont : "Monospace"
+                                            font.pixelSize: 12
+                                            font.bold: active
+                                        }
+                                        Text {
+                                            text: (modelData.type || "release").toUpperCase()
+                                            color: modelData.type === "release" ? "#10b981" : "#9ca3af"
+                                            font.family: root.theme ? root.theme.monoFont : "Monospace"
+                                            font.pixelSize: 9
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        id: verRowArea
+                                        anchors.fill: parent
+                                        hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: root.selectedMcVersion = modelData.id
+                                        onClicked: {
+                                            root.selectedMcVersion = modelData.id
+                                            root.versionDropdownOpen = false
+                                        }
                                     }
                                 }
                             }
                         }
                     }
+
+                    Item { visible: !root.versionDropdownOpen; Layout.fillHeight: true }
                 }
 
                 // Horizon Engine Panel
@@ -317,7 +427,7 @@ Item {
                                 ? ("Estado: " + root.horizonStatus.ready_state.toUpperCase() + " · Target MC: " + root.horizonStatus.target_mc_version + " · Requiere Java " + root.horizonStatus.required_java_major)
                                 : "Descarga y verifica automáticamente los binarios nativos de Horizon y Java 25."
                             color: "#9ca3af"
-                            font.family: "Monospace"
+                            font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                             font.pixelSize: 11
                             wrapMode: Text.WordWrap
                         }
@@ -331,9 +441,9 @@ Item {
                 spacing: 6
                 RowLayout {
                     Layout.fillWidth: true
-                    Text { text: "MEMORIA RAM ASIGNADA"; color: "#9ca3af"; font.family: "Monospace"; font.pixelSize: 10; font.bold: true }
+                    Text { text: "MEMORIA RAM ASIGNADA"; color: "#9ca3af"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 10; font.bold: true }
                     Item { Layout.fillWidth: true }
-                    Text { text: root.ramGb + " GB (" + (root.ramGb * 1024) + " MB)"; color: root.theme ? root.theme.accent : "#10b981"; font.family: "Monospace"; font.pixelSize: 12; font.bold: true }
+                    Text { text: root.ramGb + " GB (" + (root.ramGb * 1024) + " MB)"; color: root.theme ? root.theme.accent : "#10b981"; font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace"); font.pixelSize: 12; font.bold: true }
                 }
                 Item {
                     id: createRamSlider

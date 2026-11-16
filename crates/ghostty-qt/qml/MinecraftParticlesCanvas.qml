@@ -110,11 +110,11 @@ Canvas {
     }
 
     Timer {
-        interval: 33
+        interval: 55
         running: root.visible && !root.paused && root.theme && root.theme.particlesEnabled && root.theme.motionMode !== "reduced"
         repeat: true
         onTriggered: {
-            var dt = 0.033
+            var dt = 0.055
             var idleTarget = root.targetIdleCount()
             var list = root.particles
             var idleCount = 0

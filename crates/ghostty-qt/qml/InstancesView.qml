@@ -19,6 +19,8 @@ Item {
 
     property string searchQuery: ""
     property string activeGroup: "all"
+    property bool heroPaused: false
+    property string draggingId: ""
     property bool showImportBar: false
     property string selectedMrpackUrl: ""
     property string customMrpackName: ""
@@ -409,6 +411,13 @@ Item {
                     spacing: 8
                     model: root.filteredInstances
 
+                    move: Transition {
+                        NumberAnimation { properties: "y"; duration: 150; easing.type: Easing.OutCubic }
+                    }
+                    displaced: Transition {
+                        NumberAnimation { properties: "y"; duration: 150; easing.type: Easing.OutCubic }
+                    }
+
                     MouseArea {
                         anchors.fill: parent
                         z: -1
@@ -420,19 +429,29 @@ Item {
                     }
 
                     delegate: Rectangle {
+                        id: instCardItem
                         width: instListView.width
                         height: 68
                         radius: 14
                         readonly property bool isSelected: root.instancesModel && root.instancesModel.selected_id === modelData.id
                         readonly property bool isRunningThis: root.controller && root.controller.playing_instance_id === modelData.id
+                        readonly property bool isDraggingThis: root.draggingId === modelData.id
 
-                        color: isSelected
-                            ? (root.theme ? root.theme.rgba(root.theme.accent, 0.14) : "#2210b981")
-                            : (cardArea.containsMouse ? (root.theme ? root.theme.bgElevated : "#1b1f28") : (root.theme ? root.theme.bgSurface : "#14171e"))
-                        border.width: 1
-                        border.color: isSelected
-                            ? (root.theme ? root.theme.rgba(root.theme.accent, 0.52) : "#10b981")
-                            : (cardArea.containsMouse ? "#26ffffff" : "#14ffffff")
+                        z: isDraggingThis ? 20 : 1
+                        scale: isDraggingThis ? 1.03 : 1.0
+                        Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+
+                        color: isDraggingThis
+                            ? (root.theme ? root.theme.rgba(root.theme.accent, 0.22) : "#3310b981")
+                            : (isSelected
+                                ? (root.theme ? root.theme.rgba(root.theme.accent, 0.14) : "#2210b981")
+                                : (cardArea.containsMouse ? (root.theme ? root.theme.bgElevated : "#1b1f28") : (root.theme ? root.theme.bgSurface : "#14171e")))
+                        border.width: isDraggingThis ? 1.5 : 1
+                        border.color: isDraggingThis
+                            ? (root.theme ? root.theme.accent : "#10b981")
+                            : (isSelected
+                                ? (root.theme ? root.theme.rgba(root.theme.accent, 0.52) : "#10b981")
+                                : (cardArea.containsMouse ? "#26ffffff" : "#14ffffff"))
 
                         RowLayout {
                             anchors.fill: parent
@@ -440,11 +459,54 @@ Item {
                             anchors.rightMargin: 12
                             spacing: 10
 
-                            Icon {
-                                width: 13
-                                height: 13
-                                name: "grip"
-                                color: cardArea.containsMouse ? "#9ca3af" : "#4b5563"
+                            // Dedicated Individual Drag-to-Reorder Handle
+                            Item {
+                                Layout.preferredWidth: 20
+                                Layout.preferredHeight: 40
+                                width: 20; height: 40
+
+                                Icon {
+                                    anchors.centerIn: parent
+                                    width: 13
+                                    height: 13
+                                    name: "grip"
+                                    color: isDraggingThis
+                                        ? (root.theme ? root.theme.accent : "#10b981")
+                                        : (gripMouse.containsMouse || cardArea.containsMouse ? "#9ca3af" : "#4b5563")
+                                }
+
+                                MouseArea {
+                                    id: gripMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                                    property real pressStartY: 0
+                                    onPressed: function(mouse) {
+                                        root.draggingId = modelData.id
+                                        pressStartY = mapToItem(instListView, 0, mouse.y).y
+                                    }
+                                    onPositionChanged: function(mouse) {
+                                        if (!pressed || root.draggingId !== modelData.id) return
+                                        var curY = mapToItem(instListView, 0, mouse.y).y
+                                        var delta = curY - pressStartY
+                                        if (Math.abs(delta) >= 42) {
+                                            var arr = root.filteredInstances
+                                            var curIdx = -1
+                                            for (var i = 0; i < arr.length; i++) {
+                                                if (arr[i].id === modelData.id) { curIdx = i; break }
+                                            }
+                                            if (curIdx >= 0) {
+                                                var targetIdx = delta > 0 ? Math.min(arr.length - 1, curIdx + 1) : Math.max(0, curIdx - 1)
+                                                if (targetIdx !== curIdx && arr[targetIdx] && root.instancesModel) {
+                                                    pressStartY = curY
+                                                    root.instancesModel.move_instance_to(modelData.id, arr[targetIdx].id)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    onReleased: root.draggingId = ""
+                                    onCanceled: root.draggingId = ""
+                                }
                             }
 
                             Rectangle {
@@ -496,14 +558,14 @@ Item {
                                     Text {
                                         text: modelData.mc_version || ""
                                         color: "#9ca3af"
-                                        font.family: "Monospace"
+                                        font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                         font.pixelSize: 10
                                     }
                                     Text { text: "·"; color: "#6b7280"; font.pixelSize: 10 }
                                     Text {
                                         text: (((modelData.memory_max_mb || 4096) / 1024).toFixed(0)) + " GB"
                                         color: "#9ca3af"
-                                        font.family: "Monospace"
+                                        font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                         font.pixelSize: 10
                                     }
                                 }
@@ -535,6 +597,7 @@ Item {
                         MouseArea {
                             id: cardArea
                             anchors.fill: parent
+                            anchors.leftMargin: 34
                             anchors.rightMargin: 38
                             hoverEnabled: true
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -630,6 +693,7 @@ Item {
                         anchors.fill: parent
                         theme: root.theme
                         iconSource: root.instancesModel ? root.instancesModel.selected_icon : "minecraft"
+                        active: !root.heroPaused && !(root.controller && root.controller.playing_instance_id.length > 0)
                     }
 
                     // Seamless Vertical Fade into bgSurface (replaces hard 1px line)
@@ -726,7 +790,7 @@ Item {
                                             ? ((root.instancesModel.selected_playtime / 60.0).toFixed(1) + ((root.theme && root.theme.language === "en") ? " h played" : " h jugadas"))
                                             : "0.0 h"
                                         color: "#d1d5db"
-                                        font.family: "Monospace"
+                                        font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                         font.pixelSize: 10
                                     }
                                 }
@@ -766,7 +830,7 @@ Item {
                                            root.instancesModel.selected_res_width + "×" + root.instancesModel.selected_res_height)
                                         : ""
                                     color: "#9ca3af"
-                                    font.family: "Monospace"
+                                    font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                     font.pixelSize: 12
                                 }
                             }
@@ -1073,7 +1137,7 @@ Item {
                                             anchors.centerIn: parent
                                             text: root.instancesModel ? ((root.instancesModel.selected_ram_mb / 1024.0).toFixed(1) + " GB") : "4.0 GB"
                                             color: root.theme ? root.theme.accent : "#10b981"
-                                            font.family: "Monospace"
+                                            font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                             font.pixelSize: 11
                                             font.bold: true
                                         }
@@ -1144,7 +1208,7 @@ Item {
                                                 width: parent.width
                                                 text: modelData.val
                                                 color: "#e5e7eb"
-                                                font.family: "Monospace"
+                                                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                                 font.pixelSize: 11
                                                 elide: Text.ElideRight
                                             }
@@ -1243,7 +1307,7 @@ Item {
                                                 width: parent.width
                                                 text: modelData.val
                                                 color: "#e5e7eb"
-                                                font.family: "Monospace"
+                                                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                                 font.pixelSize: 11
                                                 elide: Text.ElideRight
                                             }

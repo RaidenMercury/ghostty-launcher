@@ -7,9 +7,10 @@ Item {
     property string size: "sm"   // "sm" | "md" | "lg"
     property string caption: ""
     property bool interactive: true
+    property bool showFrame: true
 
     readonly property int boxSize: size === "sm" ? 44 : (size === "md" ? 72 : 96)
-    readonly property int imgSize: size === "sm" ? 36 : (size === "md" ? 56 : 76)
+    readonly property int imgSize: showFrame ? (size === "sm" ? 36 : (size === "md" ? 56 : 76)) : boxSize
     property int clickSeq: 0
     property string reactionText: ""
 
@@ -23,16 +24,17 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         radius: root.size === "sm" ? 14 : 18
-        color: root.theme ? root.theme.rgba(root.theme.bgSurface, 0.92) : "#14171e"
-        border.width: 1
+        color: root.showFrame ? (root.theme ? root.theme.rgba(root.theme.bgSurface, 0.92) : "#14171e") : "transparent"
+        border.width: root.showFrame ? 1 : 0
         border.color: mouseArea.containsMouse && root.interactive
             ? (root.theme ? root.theme.rgba(root.theme.accent, 0.45) : "#10b981")
             : "#1affffff"
 
-        scale: mouseArea.pressed ? 0.92 : (mouseArea.containsMouse && root.interactive ? 1.05 : 1.0)
+        scale: mouseArea.pressed ? 0.92 : (mouseArea.containsMouse && root.interactive ? 1.06 : 1.0)
         Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
 
         Rectangle {
+            visible: root.showFrame
             anchors.fill: parent
             anchors.margins: 4
             radius: parent.radius - 2
@@ -54,15 +56,17 @@ Item {
                     : "qrc:/qt/qml/com/ghostty/launcher/assets/ghostty-256.png")
             fillMode: Image.PreserveAspectFit
             smooth: true
+            mipmap: true
 
             property real floatOffset: 0
             transform: Translate { y: mascotImg.floatOffset }
 
+            // Only animate while loading or actively hovered — ZERO idle Wayland wakeup at rest!
             SequentialAnimation on floatOffset {
-                running: root.visible && (!root.theme || root.theme.motionMode !== "reduced")
+                running: root.visible && (root.mood === "loading" || mouseArea.containsMouse) && (!root.theme || root.theme.motionMode !== "reduced")
                 loops: Animation.Infinite
-                NumberAnimation { to: -2.5; duration: root.mood === "loading" ? 550 : 1400; easing.type: Easing.InOutSine }
-                NumberAnimation { to: 1.5; duration: root.mood === "loading" ? 550 : 1400; easing.type: Easing.InOutSine }
+                NumberAnimation { to: -2.5; duration: 550; easing.type: Easing.InOutSine }
+                NumberAnimation { to: 1.5; duration: 550; easing.type: Easing.InOutSine }
             }
         }
 

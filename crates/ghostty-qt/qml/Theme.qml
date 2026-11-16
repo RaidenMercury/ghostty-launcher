@@ -108,21 +108,149 @@ QtObject {
 
     readonly property string displayFont: {
         if (uiFont === "minecraft" || uiFont === "pixel") {
-            return mcFontRegular.name ? mcFontRegular.name : "Sans Serif"
+            return mcFontRegular.status === FontLoader.Ready ? mcFontRegular.name : "Sans Serif"
         }
-        if (uiFont === "mono") return "Monospace"
+        if (uiFont === "mono") return "JetBrains Mono, Liberation Mono, Monospace"
         if (uiFont === "custom" && customFontFamily.length > 0) return customFontFamily
-        return "Sans Serif"
+        return "Inter, Noto Sans, Liberation Sans, Sans Serif"
     }
     readonly property string bodyFont: {
         if (uiFont === "minecraft") {
-            return mcFontRegular.name ? mcFontRegular.name : "Sans Serif"
+            return mcFontRegular.status === FontLoader.Ready ? mcFontRegular.name : "Sans Serif"
         }
-        if (uiFont === "mono") return "Monospace"
+        if (uiFont === "mono") return "JetBrains Mono, Liberation Mono, Monospace"
         if (uiFont === "custom" && customFontFamily.length > 0) return customFontFamily
-        return "Sans Serif"
+        return "Inter, Noto Sans, Liberation Sans, Sans Serif"
     }
-    readonly property string monoFont: "Monospace"
+    readonly property string monoFont: {
+        if (uiFont === "minecraft") {
+            return mcFontRegular.status === FontLoader.Ready ? mcFontRegular.name : "Monospace"
+        }
+        return "JetBrains Mono, Liberation Mono, DejaVu Sans Mono, Monospace"
+    }
+
+    function tr(key) {
+        var es = {
+            nav_instances: "Estancias",
+            nav_discover: "Explorar",
+            nav_mods: "Contenido",
+            nav_settings: "Ajustes",
+            new_instance: "Nueva Estancia",
+            search_instances: "Buscar estancia...",
+            all: "Todos",
+            favorites: "Favoritos",
+            modpacks: "Modpacks",
+            vanilla: "Vanilla",
+            group: "Grupo",
+            hours_played: " h jugadas",
+            session_running: "Sesión en ejecución",
+            ready_to_play: "Listo para jugar",
+            stop_game: "DETENER",
+            starting_game: "INICIANDO...",
+            play_now: "JUGAR AHORA",
+            mods_manager: "Gestor de Mods",
+            instance_settings: "Ajustes de Estancia",
+            open_folder: "Abrir Carpeta",
+            console: "Consola",
+            export_label: "Exportar",
+            delete_label: "Eliminar",
+            mem_java_title: "Asignación de Memoria y Java",
+            mem_java_sub: "Parámetros de la máquina virtual activos para esta estancia",
+            java_exec: "EJECUTABLE JAVA",
+            jvm_args: "ARGUMENTOS JVM",
+            resolution: "RESOLUCIÓN",
+            hooks_env_title: "Hooks de Ejecución y Entorno",
+            hooks_env_sub: "Comandos previos al inicio y posteriores al cierre",
+            settings_title: "CONFIGURACIÓN GLOBAL Y DE ESTANCIA",
+            settings_synced: "Sincronizado con estancia activa: ",
+            settings_global_sub: "Ajustes de apariencia, Java, memoria RAM y Discord RPC",
+            root_folder: "Carpeta Raíz",
+            save_changes: "Guardar Cambios",
+            sec_general: "General",
+            sec_java: "Java y Ruta",
+            sec_memory: "Memoria RAM",
+            sec_discord: "Discord RPC",
+            sec_appearance: "Apariencia",
+            sec_advanced: "Avanzado",
+            theme_base_title: "Tema Base del Launcher",
+            theme_base_sub: "Selecciona la atmósfera cromática principal de las superficies y paneles.",
+            accent_color_title: "Color de Acento",
+            typography_title: "Tipografía de la Interfaz",
+            particles_title: "Partículas Oficiales de Minecraft",
+            particles_sub: "Sprites pixel-art originales que emergen desde el borde inferior en reposo y al iniciar.",
+            test_wave: "Probar ola",
+            disc_featured: "DESTACADOS EN",
+            disc_search_ph: "Buscar en ",
+            disc_install: "Instalar",
+            disc_versions: "Versiones",
+            create_title: "CREAR NUEVA ESTANCIA",
+            create_sub: "Configura el motor, versión de Minecraft y memoria RAM dedicada",
+            create_btn: "+ Crear Instancia",
+            cancel: "Cancelar",
+            drag_to_reorder: "Arrastra para reordenar"
+        }
+        var en = {
+            nav_instances: "Instances",
+            nav_discover: "Discover",
+            nav_mods: "Content",
+            nav_settings: "Settings",
+            new_instance: "New Instance",
+            search_instances: "Search instances...",
+            all: "All",
+            favorites: "Favorites",
+            modpacks: "Modpacks",
+            vanilla: "Vanilla",
+            group: "Group",
+            hours_played: " h played",
+            session_running: "Session running",
+            ready_to_play: "Ready to play",
+            stop_game: "STOP",
+            starting_game: "STARTING...",
+            play_now: "PLAY NOW",
+            mods_manager: "Mods Manager",
+            instance_settings: "Instance Settings",
+            open_folder: "Open Folder",
+            console: "Console",
+            export_label: "Export",
+            delete_label: "Delete",
+            mem_java_title: "Memory & Java Allocation",
+            mem_java_sub: "Active virtual machine parameters for this instance",
+            java_exec: "JAVA EXECUTABLE",
+            jvm_args: "JVM ARGUMENTS",
+            resolution: "RESOLUTION",
+            hooks_env_title: "Execution Hooks & Environment",
+            hooks_env_sub: "Pre-launch and post-exit commands",
+            settings_title: "GLOBAL & INSTANCE SETTINGS",
+            settings_synced: "Synced with active instance: ",
+            settings_global_sub: "Appearance, Java runtime, RAM memory and Discord RPC",
+            root_folder: "Root Folder",
+            save_changes: "Save Changes",
+            sec_general: "General",
+            sec_java: "Java & Path",
+            sec_memory: "RAM Memory",
+            sec_discord: "Discord RPC",
+            sec_appearance: "Appearance",
+            sec_advanced: "Advanced",
+            theme_base_title: "Launcher Base Theme",
+            theme_base_sub: "Choose the main color atmosphere for surfaces and panels.",
+            accent_color_title: "Accent Color",
+            typography_title: "Interface Typography",
+            particles_title: "Official Minecraft Particles",
+            particles_sub: "Original pixel-art sprites rising from the bottom edge on idle and launch.",
+            test_wave: "Test Wave",
+            disc_featured: "FEATURED IN",
+            disc_search_ph: "Search in ",
+            disc_install: "Install",
+            disc_versions: "Versions",
+            create_title: "CREATE NEW INSTANCE",
+            create_sub: "Configure loader engine, Minecraft version and dedicated RAM",
+            create_btn: "+ Create Instance",
+            cancel: "Cancel",
+            drag_to_reorder: "Drag to reorder"
+        }
+        var dict = language === "en" ? en : es
+        return dict[key] !== undefined ? dict[key] : key
+    }
 
     readonly property int durationFast: motionMode === "reduced" ? 40 : 140
     readonly property int durationNormal: motionMode === "reduced" ? 60 : 220

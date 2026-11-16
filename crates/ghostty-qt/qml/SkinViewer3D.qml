@@ -39,13 +39,13 @@ Item {
     onSlimChanged: viewerCanvas.requestPaint()
 
     Timer {
-        interval: 33
+        interval: 60
         running: root.visible && (!root.theme || root.theme.motionMode !== "reduced")
         repeat: true
         onTriggered: {
-            root.walkPhase += 0.055
+            root.walkPhase += 0.085
             if (!dragArea.pressed) {
-                root.rotY += 0.008
+                root.rotY += 0.012
             }
             viewerCanvas.requestPaint()
         }
@@ -54,6 +54,8 @@ Item {
     Canvas {
         id: viewerCanvas
         anchors.fill: parent
+        smooth: false
+        antialiasing: false
         onImageLoaded: requestPaint()
 
         function rotatePoint(x, y, z, ry, rx) {
@@ -184,6 +186,7 @@ Item {
                 if (fc.tex.length > 0 && fc.uv) {
                     var sx = fc.uv[0], sy = fc.uv[1], sw = fc.uv[2], sh = fc.uv[3]
                     ctx.save()
+                    ctx.imageSmoothingEnabled = false
                     ctx.beginPath()
                     ctx.moveTo(q0.x, q0.y)
                     ctx.lineTo(q1.x, q1.y)
@@ -196,8 +199,9 @@ Item {
                     var dy1 = (q1.y - q0.y) / sw
                     var dx2 = (q3.x - q0.x) / sh
                     var dy2 = (q3.y - q0.y) / sh
-                    ctx.setTransform(dx1, dy1, dx2, dy2, q0.x - sx * dx1 - sy * dx2, q0.y - sx * dy1 - sy * dy2)
-                    ctx.drawImage(fc.tex, 0, 0)
+                    ctx.setTransform(dx1, dy1, dx2, dy2, q0.x, q0.y)
+                    ctx.imageSmoothingEnabled = false
+                    ctx.drawImage(fc.tex, sx, sy, sw, sh, 0, 0, sw, sh)
                     ctx.restore()
 
                     if (fc.shade < 0.99) {

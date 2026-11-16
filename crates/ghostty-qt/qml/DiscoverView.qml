@@ -14,6 +14,7 @@ Rectangle {
     border.color: root.theme ? root.theme.borderSubtle : "#1affffff"
     clip: true
 
+    property string provider: "modrinth" // "modrinth" | "curseforge" | "ftb"
     property string projectType: "mod"
     property string query: ""
     property string loaderFilter: instancesModel && instancesModel.selected_loader.length > 0 ? instancesModel.selected_loader : "all"
@@ -29,6 +30,8 @@ Rectangle {
         }
     }
 
+    readonly property var featuredHits: root.query.trim() === "" && root.hits.length >= 3 ? root.hits.slice(0, 3) : []
+
     readonly property var versionsList: {
         try {
             return JSON.parse(controller ? controller.discover_versions_json : "[]")
@@ -40,6 +43,7 @@ Rectangle {
     function runSearch() {
         if (!root.controller) return
         root.controller.search_discover(
+            root.provider,
             root.query,
             root.loaderFilter,
             root.versionFilter,
@@ -55,11 +59,11 @@ Rectangle {
         anchors.fill: parent
         spacing: 0
 
-        // Top Filter & Search Header
-        Rectangle {
+        // Top Filter & Search Header (transparent background so radius:18 outer corners stay razor crisp!)
+        Item {
             Layout.fillWidth: true
+            Layout.preferredHeight: 112
             height: 112
-            color: "#09ffffff"
 
             ColumnLayout {
                 anchors.fill: parent
@@ -68,13 +72,72 @@ Rectangle {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 10
+                    spacing: 8
+
+                    // Provider Tabs [Modrinth | CurseForge | FTB]
+                    Rectangle {
+                        height: 34
+                        width: provRow.implicitWidth + 8
+                        radius: 9
+                        color: "#0dffffff"
+                        border.width: 1
+                        border.color: "#1fffffff"
+
+                        Row {
+                            id: provRow
+                            anchors.centerIn: parent
+                            spacing: 3
+
+                            Repeater {
+                                model: [
+                                    { id: "modrinth", label: "Modrinth", dot: "#10b981" },
+                                    { id: "curseforge", label: "CurseForge", dot: "#f59e0b" },
+                                    { id: "ftb", label: "FTB", dot: "#38bdf8" }
+                                ]
+                                delegate: Rectangle {
+                                    height: 26
+                                    width: pInner.implicitWidth + 14
+                                    radius: 7
+                                    readonly property bool active: root.provider === modelData.id
+                                    color: active ? (root.theme ? root.theme.accent : "#10b981") : "transparent"
+
+                                    Row {
+                                        id: pInner
+                                        anchors.centerIn: parent
+                                        spacing: 5
+                                        Rectangle {
+                                            width: 6; height: 6; radius: 3
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            color: parent.parent.active ? "#ffffff" : modelData.dot
+                                        }
+                                        Text {
+                                            text: modelData.label
+                                            color: parent.parent.active ? "#ffffff" : "#d1d5db"
+                                            font.pixelSize: 10
+                                            font.bold: parent.parent.active
+                                            anchors.verticalCenter: parent.verticalCenter
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            root.provider = modelData.id
+                                            if (modelData.id === "ftb") root.projectType = "modpack"
+                                            root.runSearch()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
 
                     // Project Type Tabs
                     Rectangle {
-                        height: 36
+                        height: 34
                         width: catRow.implicitWidth + 8
-                        radius: 10
+                        radius: 9
                         color: "#0dffffff"
                         border.width: 1
                         border.color: "#1fffffff"
@@ -82,35 +145,35 @@ Rectangle {
                         Row {
                             id: catRow
                             anchors.centerIn: parent
-                            spacing: 4
+                            spacing: 3
 
                             Repeater {
                                 model: [
                                     { id: "mod", label: "Mods", icon: "box" },
                                     { id: "modpack", label: "Modpacks", icon: "package" },
-                                    { id: "resourcepack", label: "Resource Packs", icon: "palette" },
+                                    { id: "resourcepack", label: "Textures", icon: "palette" },
                                     { id: "shader", label: "Shaders", icon: "activity" }
                                 ]
                                 delegate: Rectangle {
-                                    height: 28
-                                    width: cInner.implicitWidth + 20
-                                    radius: 8
+                                    height: 26
+                                    width: cInner.implicitWidth + 14
+                                    radius: 7
                                     readonly property bool active: root.projectType === modelData.id
                                     color: active ? (root.theme ? root.theme.accent : "#10b981") : "transparent"
 
                                     Row {
                                         id: cInner
                                         anchors.centerIn: parent
-                                        spacing: 6
+                                        spacing: 5
                                         Icon {
-                                            width: 13; height: 13; name: modelData.icon
+                                            width: 12; height: 12; name: modelData.icon
                                             color: parent.parent.active ? "#ffffff" : "#d1d5db"
                                             anchors.verticalCenter: parent.verticalCenter
                                         }
                                         Text {
                                             text: modelData.label
                                             color: parent.parent.active ? "#ffffff" : "#d1d5db"
-                                            font.pixelSize: 11
+                                            font.pixelSize: 10
                                             font.bold: parent.parent.active
                                             anchors.verticalCenter: parent.verticalCenter
                                         }
@@ -129,30 +192,28 @@ Rectangle {
                         }
                     }
 
-                    Item { Layout.fillWidth: true }
-
                     // Search Bar
                     Rectangle {
-                        Layout.preferredWidth: 300
-                        height: 36
-                        radius: 10
+                        Layout.fillWidth: true
+                        height: 34
+                        radius: 9
                         color: "#0dffffff"
                         border.width: 1
                         border.color: discSearch.activeFocus ? (root.theme ? root.theme.accent : "#10b981") : "#1fffffff"
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 10
-                            spacing: 8
-                            Icon { width: 14; height: 14; name: "search"; color: "#9ca3af" }
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 8
+                            spacing: 6
+                            Icon { width: 13; height: 13; name: "search"; color: "#9ca3af" }
                             TextField {
                                 id: discSearch
                                 Layout.fillWidth: true
-                                placeholderText: "Buscar en MODRINTH..."
+                                placeholderText: (root.theme ? root.theme.tr("disc_search_ph") : "Buscar en ") + root.provider.toUpperCase() + "..."
                                 placeholderTextColor: "#6b7280"
                                 color: "#f3f4f6"
-                                font.pixelSize: 12
+                                font.pixelSize: 11
                                 background: Item {}
                                 onTextChanged: {
                                     root.query = text
@@ -279,7 +340,7 @@ Rectangle {
                 theme: root.theme
                 size: "md"
                 mood: "loading"
-                caption: "Consultando catálogo de Modrinth..."
+                caption: "Consultando catálogo de " + root.provider.toUpperCase() + "..."
             }
 
             ListView {
@@ -290,6 +351,108 @@ Rectangle {
                 spacing: 8
                 clip: true
                 model: root.hits
+                onModelChanged: Qt.callLater(function() { resultsList.positionViewAtBeginning() })
+
+                header: Item {
+                    width: resultsList.width
+                    height: root.featuredHits.length === 3 ? (featHeaderCol.implicitHeight + 8) : 0
+                    visible: root.featuredHits.length === 3
+                    onHeightChanged: Qt.callLater(function() { resultsList.positionViewAtBeginning() })
+
+                    ColumnLayout {
+                        id: featHeaderCol
+                        width: parent.width
+                        spacing: 8
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        Icon { Layout.preferredWidth: 12; Layout.preferredHeight: 12; width: 12; height: 12; name: "star"; filled: true; color: root.theme ? root.theme.accent : "#10b981" }
+                        Text {
+                            text: (root.theme ? root.theme.tr("disc_featured") : "DESTACADOS EN") + " " + root.provider.toUpperCase()
+                            color: "#9ca3af"
+                            font.family: root.theme ? root.theme.monoFont : "Monospace"
+                            font.pixelSize: 10
+                            font.bold: true
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.bottomMargin: 8
+                        spacing: 10
+
+                        Repeater {
+                            model: root.featuredHits
+                            delegate: Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                                Layout.preferredHeight: 106
+                                height: 106
+                                radius: 12
+                                color: featArea.containsMouse ? "#14ffffff" : "#0bffffff"
+                                border.width: 1
+                                border.color: featArea.containsMouse ? (root.theme ? root.theme.rgba(root.theme.accent, 0.55) : "#10b981") : "#1fffffff"
+
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    anchors.margins: 12
+                                    spacing: 6
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 10
+                                        Rectangle {
+                                            Layout.preferredWidth: 34; Layout.preferredHeight: 34
+                                            width: 34; height: 34; radius: 8; color: "#14ffffff"; clip: true
+                                            Image {
+                                                anchors.fill: parent
+                                                source: modelData.icon_url || ""
+                                                fillMode: Image.PreserveAspectCrop
+                                                asynchronous: true
+                                            }
+                                        }
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 1
+                                            Text { Layout.fillWidth: true; text: modelData.title || ""; color: "#f3f4f6"; font.pixelSize: 12; font.bold: true; elide: Text.ElideRight }
+                                            Text { Layout.fillWidth: true; text: (modelData.author || "Autor") + " · " + Math.round((modelData.downloads || 0) / 1000) + "k"; color: "#9ca3af"; font.pixelSize: 10; elide: Text.ElideRight }
+                                        }
+                                    }
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+                                        text: modelData.description || ""
+                                        color: "#9ca3af"
+                                        font.pixelSize: 10
+                                        wrapMode: Text.WordWrap
+                                        maximumLineCount: 2
+                                        elide: Text.ElideRight
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: featArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        root.selectedHitForVersions = modelData
+                                        if (root.controller) {
+                                            root.controller.load_project_versions(
+                                                modelData.project_id,
+                                                root.loaderFilter,
+                                                root.versionFilter
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    }
+                }
 
                 delegate: Rectangle {
                     width: resultsList.width
@@ -351,7 +514,7 @@ Rectangle {
                             Text {
                                 text: ((modelData.downloads || 0) / 1000).toFixed(0) + "k descargas · " + (modelData.categories || []).slice(0, 4).join(", ")
                                 color: "#9ca3af"
-                                font.family: "Monospace"
+                                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                 font.pixelSize: 10
                             }
                         }
@@ -524,7 +687,7 @@ Rectangle {
                                 Text {
                                     text: (modelData.loaders || []).join(", ").toUpperCase() + " · MC " + (modelData.game_versions || []).slice(0, 3).join(", ")
                                     color: "#9ca3af"
-                                    font.family: "Monospace"
+                                    font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                     font.pixelSize: 10
                                 }
                             }

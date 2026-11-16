@@ -61,6 +61,7 @@ Item {
         GhosttyMascot {
             theme: root.theme
             size: "sm"
+            showFrame: false
             mood: (root.controller && root.controller.is_launching) ? "loading" :
                   ((root.controller && root.controller.playing_instance_id.length > 0) ? "happy" : "idle")
         }
@@ -220,7 +221,7 @@ Item {
                             Text {
                                 text: (root.controller ? root.controller.launch_progress : 0) + "%"
                                 color: root.theme ? root.theme.accent : "#10b981"
-                                font.family: "Monospace"
+                                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                 font.pixelSize: 10
                                 font.bold: true
                             }
@@ -274,7 +275,7 @@ Item {
                             Text {
                                 text: ((root.theme && root.theme.language === "en") ? "In game · " : "En partida · ") + root.formatElapsed(root.sessionSeconds)
                                 color: root.theme ? root.theme.accent : "#10b981"
-                                font.family: "Monospace"
+                                font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
                                 font.pixelSize: 10
                             }
                         }
