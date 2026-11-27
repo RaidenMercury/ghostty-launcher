@@ -7,10 +7,21 @@ Canvas {
     property real strokeWidth: 2.0
     property bool filled: false
     property real size: 16
+    property bool spinning: name === "loader"
     implicitWidth: size
     implicitHeight: size
     width: size
     height: size
+
+    onSpinningChanged: if (!spinning) rotation = 0
+
+    RotationAnimation on rotation {
+        from: 0
+        to: 360
+        duration: 850
+        loops: Animation.Infinite
+        running: root.visible && root.spinning
+    }
 
     onNameChanged: requestPaint()
     onColorChanged: requestPaint()
@@ -307,6 +318,10 @@ Canvas {
             ctx.stroke()
             ctx.beginPath(); ctx.arc(12, 16.5, 0.8, 0, Math.PI * 2); ctx.fill()
             ctx.beginPath(); ctx.moveTo(9.8, 9.2); ctx.bezierCurveTo(9.8, 7.2, 14.5, 7.2, 14.2, 10.2); ctx.lineTo(12, 12); ctx.lineTo(12, 13.5); ctx.stroke()
+        } else if (n === "more" || n === "more-horizontal") {
+            ctx.beginPath(); ctx.arc(5.5, 12, 1.55, 0, Math.PI * 2); ctx.fill()
+            ctx.beginPath(); ctx.arc(12, 12, 1.55, 0, Math.PI * 2); ctx.fill()
+            ctx.beginPath(); ctx.arc(18.5, 12, 1.55, 0, Math.PI * 2); ctx.fill()
         } else {
             ctx.beginPath()
             ctx.arc(12, 12, 7, 0, Math.PI * 2)

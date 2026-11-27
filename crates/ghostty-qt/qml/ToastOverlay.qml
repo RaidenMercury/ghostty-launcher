@@ -61,7 +61,7 @@ Item {
                     spacing: 10
 
                     Rectangle {
-                        width: 4
+                        Layout.preferredWidth: 4
                         Layout.fillHeight: true
                         radius: 2
                         color: model.kind === "error" ? "#ef4444" :
@@ -92,8 +92,8 @@ Item {
                     }
 
                     MouseArea {
-                        width: 20
-                        height: 20
+                        Layout.preferredWidth: 20
+                        Layout.preferredHeight: 20
                         cursorShape: Qt.PointingHandCursor
                         onClicked: root.toastsModel.remove(index)
                         Icon {

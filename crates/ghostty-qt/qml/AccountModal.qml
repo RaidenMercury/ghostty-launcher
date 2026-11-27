@@ -1,15 +1,16 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtQuick.Dialogs
 import "atoms"
 
 ModalShell {
     id: root
     property var controller
+    signal requestSkinPicker()
 
-    modalWidth: 840
-    modalHeight: 610
+    modalWidth: 860
+    modalMaxHeight: 640
+    modalHeight: Math.min(root.height > 80 ? (root.height - 44) : 620, 620)
     title: root.theme ? root.theme.tr("acc_title") : "ADMINISTRACIÓN DE CUENTAS"
     subtitle: root.theme ? root.theme.tr("acc_subtitle") : "Gestiona tus cuentas, skins y capas desde un solo lugar"
     headerIcon: "user"
@@ -47,15 +48,6 @@ ModalShell {
         if (isOpen && controller && controller.active_account_id.length > 0) {
             skinInput = controller.active_account_name
             controller.load_account_skin_and_capes(controller.active_account_id)
-        }
-    }
-
-    FileDialog {
-        id: localSkinDialog
-        title: "Seleccionar skin (.png 64x64)"
-        nameFilters: ["Imagen PNG (*.png)"]
-        onAccepted: if (root.controller && root.controller.active_account_id.length > 0) {
-            root.controller.upload_local_skin_file(root.controller.active_account_id, selectedFile.toString(), root.controller.active_account_model)
         }
     }
 
@@ -112,12 +104,25 @@ ModalShell {
                         }
                         ColumnLayout {
                             Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 1
-                            Text { Layout.fillWidth: true; text: modelData.username || ""; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                            RowLayout {
+                                Layout.fillWidth: true; spacing: 6
+                                Text { Layout.fillWidth: true; text: modelData.username || ""; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                                Rectangle {
+                                    visible: accItemCard.act
+                                    Layout.preferredHeight: 16
+                                    Layout.preferredWidth: activeAccTxt.implicitWidth + 10
+                                    radius: 4
+                                    color: root.theme ? root.theme.accentSoft : "#2210b981"
+                                    border.width: 1; border.color: root.theme ? root.theme.accentBorder : "#5510b981"
+                                    Text { id: activeAccTxt; anchors.centerIn: parent; text: root.theme ? root.theme.tr("acc_active_badge") : ""; color: root.theme ? root.theme.accentHover : "#6ee7b7"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 8; font.weight: Font.Bold }
+                                }
+                            }
                             Text { Layout.fillWidth: true; text: (modelData.account_type || "Offline"); color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; elide: Text.ElideRight }
                         }
                         GhostButton {
                             visible: modelData.account_type !== "Offline"
                             theme: root.theme; compact: true; buttonHeight: 26; cornerRadius: 7; iconName: "refresh"; pixelSize: 11
+                            tooltipText: root.theme ? root.theme.tr("reload_session") : ""
                             onClicked: if (root.controller) root.controller.refresh_account_session(modelData.id)
                         }
                         GhostButton {
@@ -163,84 +168,94 @@ ModalShell {
                 }
             }
 
-            // Panel Microsoft OAuth (sin overflow en botón esperando autorización)
-            ColumnLayout {
-                visible: root.authTab === "microsoft"
-                Layout.fillWidth: true; spacing: 8
-                Text { Layout.fillWidth: true; text: "Autenticación Oficial Microsoft OAuth 2.0"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; wrapMode: Text.WordWrap }
+            // Contenedor de altura fija (priorizando Ely.by) para evitar saltos al cambiar método de login
+            Item {
+                Layout.fillWidth: true
+                Layout.preferredHeight: (root.authTab === "microsoft" && (root.showManualMsa || root.deviceCode !== null))
+                    ? Math.max(elyAuthPanel.implicitHeight, msaAuthPanel.implicitHeight)
+                    : elyAuthPanel.implicitHeight
 
-                Rectangle {
-                    visible: root.deviceCode !== null
-                    Layout.fillWidth: true; Layout.preferredHeight: dcCol.implicitHeight + 16; radius: 10
-                    color: root.theme ? root.theme.accentSoft : "#2210b981"; border.width: 1; border.color: root.theme ? root.theme.accentBorder : "#5510b981"
-                    ColumnLayout {
-                        id: dcCol; anchors.fill: parent; anchors.margins: 10; spacing: 6
-                        Text { Layout.fillWidth: true; text: "Código: " + (root.deviceCode ? root.deviceCode.user_code : ""); color: "#f4f6f9"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 14; font.weight: Font.Bold }
-                        RowLayout {
-                            Layout.fillWidth: true; spacing: 6
-                            GhostButton { theme: root.theme; variant: "primary"; buttonHeight: 28; fillWidth: true; text: "Abrir enlace"; onClicked: if (root.controller && root.deviceCode) root.controller.open_external_url(root.deviceCode.verification_uri) }
-                            GhostButton { theme: root.theme; buttonHeight: 28; text: "Cancelar"; onClicked: if (root.controller) root.controller.cancel_microsoft_oauth() }
+                // Panel Microsoft OAuth
+                ColumnLayout {
+                    id: msaAuthPanel
+                    visible: root.authTab === "microsoft"
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    spacing: 8
+                    Text { Layout.fillWidth: true; text: root.theme ? root.theme.tr("acc_msa_official") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; wrapMode: Text.WordWrap }
+
+                    Rectangle {
+                        visible: root.deviceCode !== null
+                        Layout.fillWidth: true; Layout.preferredHeight: dcCol.implicitHeight + 16; radius: 10
+                        color: root.theme ? root.theme.accentSoft : "#2210b981"; border.width: 1; border.color: root.theme ? root.theme.accentBorder : "#5510b981"
+                        ColumnLayout {
+                            id: dcCol; anchors.fill: parent; anchors.margins: 10; spacing: 6
+                            Text { Layout.fillWidth: true; text: root.theme ? root.theme.trFmt("acc_msa_code_fmt", root.deviceCode ? root.deviceCode.user_code : "") : ""; color: "#f4f6f9"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 14; font.weight: Font.Bold }
+                            RowLayout {
+                                Layout.fillWidth: true; spacing: 6
+                                GhostButton { theme: root.theme; variant: "accent_subtle"; buttonHeight: 28; fillWidth: true; text: root.theme ? root.theme.tr("acc_msa_open_link") : ""; onClicked: if (root.controller && root.deviceCode) root.controller.open_external_url(root.deviceCode.verification_uri) }
+                                GhostButton { theme: root.theme; buttonHeight: 28; text: root.theme ? root.theme.tr("cancel") : ""; onClicked: if (root.controller) root.controller.cancel_microsoft_oauth() }
+                            }
                         }
                     }
-                }
 
-                Rectangle {
-                    visible: root.deviceCode === null
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: Math.max(40, msaRow.implicitHeight + 16)
-                    radius: 10
-                    color: msaArea.containsMouse ? (root.theme ? root.theme.bgElevated : "#1d222c") : (root.theme ? root.theme.bgCard : "#171b23")
-                    border.width: 1
-                    border.color: msaArea.containsMouse ? (root.theme ? root.theme.rgba(root.theme.accent, 0.42) : "#5510b981") : (root.theme ? root.theme.borderStrong : "#1fffffff")
-                    scale: msaArea.pressed ? 0.97 : 1.0
-                    Behavior on scale { NumberAnimation { duration: root.theme ? root.theme.durPress : 110; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] } }
-                    Behavior on color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
-                    Behavior on border.color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
-                    PointerGlow {
-                        theme: root.theme; cornerRadius: 10; glowRadius: 96; maxOpacity: 0.24
-                        activeOverride: msaArea.containsMouse; manualX: msaArea.containsMouse ? msaArea.mouseX : -1; manualY: msaArea.containsMouse ? msaArea.mouseY : -1
+                    GhostButton {
+                        visible: root.deviceCode === null
+                        theme: root.theme
+                        variant: "accent_subtle"
+                        fillWidth: true
+                        buttonHeight: 38
+                        cornerRadius: 10
+                        iconName: (root.controller && root.controller.is_busy_account) ? "loader" : "shield"
+                        spinning: !!(root.controller && root.controller.is_busy_account)
+                        enabledButton: !(root.controller && root.controller.is_busy_account)
+                        text: (root.controller && root.controller.is_busy_account) ? (root.theme ? root.theme.tr("acc_msa_waiting") : "") : (root.theme ? root.theme.tr("acc_msa_btn") : "")
+                        onClicked: if (root.controller) root.controller.start_microsoft_oauth()
+                    }
+
+                    Text {
+                        visible: root.deviceCode === null
+                        text: root.theme ? root.theme.tr("acc_manual_show") : ""
+                        color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.underline: true
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.showManualMsa = !root.showManualMsa }
                     }
                     RowLayout {
-                        id: msaRow; anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                        anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 8
-                        Icon { Layout.preferredWidth: 15; Layout.preferredHeight: 15; name: "shield"; color: root.theme ? root.theme.accent : "#10b981" }
-                        Text {
-                            Layout.fillWidth: true; Layout.minimumWidth: 0
-                            text: (root.controller && root.controller.is_busy_account) ? "Esperando autorización en el navegador..." : "Iniciar Sesión con Microsoft"
-                            color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.DemiBold
-                            wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
-                        }
+                        visible: root.showManualMsa && root.deviceCode === null
+                        Layout.fillWidth: true; spacing: 6
+                        GlassInput { Layout.fillWidth: true; boxHeight: 32; theme: root.theme; placeholderText: root.theme ? root.theme.tr("acc_manual_ph") : ""; text: root.msaIdentifier; onEdited: function(v) { root.msaIdentifier = v } }
+                        GhostButton { theme: root.theme; variant: "accent_subtle"; buttonHeight: 32; text: root.theme ? root.theme.tr("acc_link_btn") : ""; onClicked: if (root.controller) root.controller.login_microsoft_direct(root.msaIdentifier) }
                     }
-                    MouseArea { id: msaArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (root.controller) root.controller.start_microsoft_oauth() }
                 }
 
-                Text {
-                    visible: root.deviceCode === null
-                    text: "¿Vincular por Gamertag o Token directo?"
-                    color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.underline: true
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.showManualMsa = !root.showManualMsa }
+                // Panel Ely.by (define el tamaño fijo de referencia)
+                ColumnLayout {
+                    id: elyAuthPanel
+                    visible: root.authTab === "elyby"
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    spacing: 6
+                    GlassInput { Layout.fillWidth: true; boxHeight: 34; theme: root.theme; placeholderText: root.theme ? root.theme.tr("acc_ely_user_ph") : ""; text: root.elyUser; onEdited: function(v) { root.elyUser = v } }
+                    GlassInput { Layout.fillWidth: true; boxHeight: 34; theme: root.theme; echoMode: TextInput.Password; placeholderText: root.theme ? root.theme.tr("acc_ely_pass_ph") : ""; text: root.elyPass; onEdited: function(v) { root.elyPass = v } }
+                    GlassInput { Layout.fillWidth: true; boxHeight: 34; theme: root.theme; placeholderText: root.theme ? root.theme.tr("acc_ely_2fa_ph") : ""; text: root.elyTotp; onEdited: function(v) { root.elyTotp = v } }
+                    GhostButton { theme: root.theme; variant: "accent_subtle"; fillWidth: true; buttonHeight: 34; text: root.theme ? root.theme.tr("acc_ely_connect") : ""; onClicked: if (root.controller) root.controller.login_elyby(root.elyUser, root.elyPass, root.elyTotp) }
                 }
-                RowLayout {
-                    visible: root.showManualMsa && root.deviceCode === null
-                    Layout.fillWidth: true; spacing: 6
-                    GlassInput { Layout.fillWidth: true; boxHeight: 32; theme: root.theme; placeholderText: "Token o Gamertag"; text: root.msaIdentifier; onEdited: function(v) { root.msaIdentifier = v } }
-                    GhostButton { theme: root.theme; variant: "primary"; buttonHeight: 32; text: "Vincular"; onClicked: if (root.controller) root.controller.login_microsoft_direct(root.msaIdentifier) }
+
+                // Panel Offline
+                ColumnLayout {
+                    visible: root.authTab === "offline"
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    spacing: 8
+                    Text { Layout.fillWidth: true; text: root.theme ? root.theme.tr("acc_offline_note") : "Perfil Local Offline"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; wrapMode: Text.WordWrap }
+                    RowLayout {
+                        Layout.fillWidth: true; spacing: 6
+                        GlassInput { Layout.fillWidth: true; boxHeight: 36; theme: root.theme; placeholderText: root.theme ? root.theme.tr("acc_offline_ph") : ""; text: root.offlineName; onEdited: function(v) { root.offlineName = v } }
+                        GhostButton { theme: root.theme; variant: "accent_subtle"; buttonHeight: 36; text: root.theme ? root.theme.tr("acc_add_btn") : ""; onClicked: if (root.controller && root.offlineName.trim().length > 0) { root.controller.add_offline_account(root.offlineName.trim()); root.offlineName = "" } }
+                    }
                 }
-            }
-
-            // Panel Ely.by
-            ColumnLayout {
-                visible: root.authTab === "elyby"; Layout.fillWidth: true; spacing: 6
-                GlassInput { Layout.fillWidth: true; boxHeight: 34; theme: root.theme; placeholderText: "Usuario o correo Ely.by"; text: root.elyUser; onEdited: function(v) { root.elyUser = v } }
-                GlassInput { Layout.fillWidth: true; boxHeight: 34; theme: root.theme; echoMode: TextInput.Password; placeholderText: "Contraseña"; text: root.elyPass; onEdited: function(v) { root.elyPass = v } }
-                GhostButton { theme: root.theme; variant: "primary"; fillWidth: true; buttonHeight: 34; text: "Entrar con Ely.by"; onClicked: if (root.controller) root.controller.login_elyby(root.elyUser, root.elyPass, root.elyTotp) }
-            }
-
-            // Panel Offline
-            RowLayout {
-                visible: root.authTab === "offline"; Layout.fillWidth: true; spacing: 6
-                GlassInput { Layout.fillWidth: true; boxHeight: 36; theme: root.theme; placeholderText: "Nick Offline (ej. Steve)"; text: root.offlineName; onEdited: function(v) { root.offlineName = v } }
-                GhostButton { theme: root.theme; variant: "primary"; buttonHeight: 36; text: "Añadir"; onClicked: if (root.controller && root.offlineName.trim().length > 0) { root.controller.add_offline_account(root.offlineName.trim()); root.offlineName = "" } }
             }
         }
 
@@ -256,18 +271,14 @@ ModalShell {
 
             RowLayout {
                 Layout.fillWidth: true
-                Row {
-                    Layout.fillWidth: true; spacing: 8
-                    Icon { width: 14; height: 14; name: "shirt"; color: root.theme ? root.theme.accent : "#10b981"; anchors.verticalCenter: parent.verticalCenter }
-                    Text {
-                        text: "ESTUDIO DE SKIN: " + (root.controller ? root.controller.active_account_name : "GhostPlayer")
-                        color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.Bold; anchors.verticalCenter: parent.verticalCenter
-                    }
-                }
-                GhostButton {
-                    visible: root.controller && root.controller.active_account_type !== "Offline"
-                    theme: root.theme; buttonHeight: 28; cornerRadius: 8; iconName: "refresh"; pixelSize: 11; text: "Recargar Sesión"
-                    onClicked: if (root.controller) root.controller.refresh_account_session(root.controller.active_account_id)
+                spacing: 8
+                Icon { Layout.preferredWidth: 14; Layout.preferredHeight: 14; name: "shirt"; color: root.theme ? root.theme.accent : "#10b981" }
+                Text {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    elide: Text.ElideRight
+                    text: root.theme ? root.theme.trFmt("acc_skin_studio_fmt", root.controller ? root.controller.active_account_name : "GhostPlayer") : ""
+                    color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.Bold
                 }
             }
 
@@ -296,36 +307,41 @@ ModalShell {
                 ColumnLayout {
                     Layout.fillWidth: true; Layout.alignment: Qt.AlignTop; spacing: 10
 
-                    Text { text: "GEOMETRÍA DE BRAZOS"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: Font.Bold }
-                    RowLayout {
-                        Layout.fillWidth: true; spacing: 8
-                        Repeater {
-                            model: [{ id: "classic", label: "Clásico" }, { id: "slim", label: "Slim" }]
-                            delegate: PillFilter {
-                                required property var modelData
-                                theme: root.theme; label: modelData.label; pillHeight: 32
-                                active: root.controller && root.controller.active_account_model === modelData.id
-                                onClicked: if (root.controller && root.controller.active_account_id.length > 0) root.controller.update_account_skin(root.controller.active_account_id, root.controller.active_account_skin, modelData.id)
+                    Text { text: root.theme ? root.theme.tr("acc_arm_geometry") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: Font.Bold }
+                    SegmentedControl {
+                        Layout.fillWidth: true
+                        fillWidth: true
+                        controlHeight: 34
+                        theme: root.theme
+                        currentValue: root.controller ? root.controller.active_account_model : "classic"
+                        options: [
+                            { id: "classic", label: root.theme ? root.theme.tr("acc_classic_4px") : "" },
+                            { id: "slim",    label: root.theme ? root.theme.tr("acc_slim_3px") : "" }
+                        ]
+                        onSelected: function(val) {
+                            if (root.controller && root.controller.active_account_id.length > 0) {
+                                root.controller.update_account_skin(root.controller.active_account_id, root.controller.active_account_skin, val)
                             }
                         }
                     }
 
-                    Text { text: "ARCHIVO LOCAL (.PNG 64×64)"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: Font.Bold }
+                    Text { text: root.theme ? root.theme.tr("acc_local_file") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: Font.Bold }
                     RowLayout {
                         Layout.fillWidth: true; spacing: 6
-                        GhostButton { theme: root.theme; fillWidth: true; buttonHeight: 34; iconName: "upload"; text: "Subir Skin (.png)"; onClicked: localSkinDialog.open() }
+                        GhostButton { theme: root.theme; fillWidth: true; buttonHeight: 34; iconName: "upload"; text: root.theme ? root.theme.tr("acc_upload_skin") : ""; onClicked: root.requestSkinPicker() }
                         GhostButton {
                             theme: root.theme; compact: true; buttonHeight: 34; iconName: "refresh"
+                            tooltipText: root.theme ? root.theme.tr("acc_restore_skin_tip") : ""
                             onClicked: if (root.controller && root.controller.active_account_id.length > 0) root.controller.update_account_skin(root.controller.active_account_id, root.controller.active_account_name, root.controller.active_account_model)
                         }
                     }
 
-                    Text { text: "IMPORTAR POR NICK PREMIUM O URL"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: Font.Bold }
+                    Text { text: root.theme ? root.theme.tr("acc_import_nick") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: Font.Bold }
                     RowLayout {
                         Layout.fillWidth: true; spacing: 6
-                        GlassInput { Layout.fillWidth: true; boxHeight: 36; theme: root.theme; placeholderText: "Nick o https://..."; text: root.skinInput; onEdited: function(v) { root.skinInput = v } }
+                        GlassInput { Layout.fillWidth: true; boxHeight: 36; theme: root.theme; placeholderText: root.theme ? root.theme.tr("acc_import_ph") : ""; text: root.skinInput; onEdited: function(v) { root.skinInput = v } }
                         GhostButton {
-                            theme: root.theme; variant: "primary"; buttonHeight: 36; text: "Aplicar"
+                            theme: root.theme; variant: "accent_subtle"; buttonHeight: 36; text: root.theme ? root.theme.tr("acc_apply") : ""
                             onClicked: if (root.controller && root.controller.active_account_id.length > 0) root.controller.update_account_skin(root.controller.active_account_id, root.skinInput, root.controller.active_account_model)
                         }
                     }
@@ -336,10 +352,10 @@ ModalShell {
 
             RowLayout {
                 Layout.fillWidth: true
-                Text { Layout.fillWidth: true; text: "CAPAS DE LA CUENTA"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: Font.Bold }
+                Text { Layout.fillWidth: true; text: root.theme ? root.theme.tr("acc_capes") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: Font.Bold }
                 GhostButton {
                     visible: root.activeCapeUrl.length > 0
-                    theme: root.theme; buttonHeight: 26; pixelSize: 10; text: "Quitar capa"
+                    theme: root.theme; variant: "ghost"; buttonHeight: 26; cornerRadius: 7; iconName: "close"; pixelSize: 10; horizontalPadding: 10; text: root.theme ? root.theme.tr("acc_remove_cape") : ""
                     onClicked: if (root.controller) root.controller.set_account_cape(root.controller.active_account_id, "")
                 }
             }
@@ -348,16 +364,17 @@ ModalShell {
                 visible: root.capesList.length === 0
                 Layout.fillWidth: true
                 text: (root.controller && root.controller.active_account_type !== "Microsoft")
-                    ? "Solo disponible para cuentas Microsoft. Ely.by gestiona sus capas en su web."
-                    : "Esta cuenta no tiene capas activas."
+                    ? (root.theme ? root.theme.tr("acc_capes_non_msa") : "")
+                    : (root.theme ? root.theme.tr("acc_capes_empty") : "")
                 color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; wrapMode: Text.WordWrap
             }
 
             GridView {
                 visible: root.capesList.length > 0
                 Layout.fillWidth: true; Layout.fillHeight: true
-                cellWidth: Math.floor(width / 3); cellHeight: 96
+                cellWidth: Math.floor((width - 8) / 3); cellHeight: 92
                 clip: true
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                 model: root.capesList
                 delegate: Item {
                     required property var modelData

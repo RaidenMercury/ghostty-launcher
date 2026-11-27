@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import ".."
 
 Rectangle {
@@ -9,14 +10,22 @@ Rectangle {
     property string iconName: ""
     property bool active: false
     property bool filledAccent: false
-    property int pillHeight: 26
+    property int pillHeight: 28
+    property int horizontalPadding: 11
+    property int cornerRadius: 8
+    property bool pillShape: false
+    property bool fillWidth: false
 
     signal clicked()
     signal rightClicked(real gx, real gy)
 
-    height: pillHeight
-    width: innerRow.implicitWidth + 20
-    radius: pillHeight / 2
+    implicitHeight: pillHeight
+    implicitWidth: innerRow.implicitWidth + horizontalPadding * 2
+    Layout.preferredHeight: pillHeight
+    Layout.preferredWidth: fillWidth ? -1 : implicitWidth
+    Layout.fillWidth: fillWidth
+
+    radius: pillShape ? (pillHeight / 2) : cornerRadius
 
     color: active
         ? (filledAccent
@@ -58,7 +67,7 @@ Rectangle {
 
         Icon {
             visible: root.iconName.length > 0
-            width: 11; height: 11
+            width: 11; height: 11; size: 11
             anchors.verticalCenter: parent.verticalCenter
             name: root.iconName
             color: (root.active && root.filledAccent)
@@ -68,18 +77,22 @@ Rectangle {
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
             text: root.label
             color: (root.active && root.filledAccent)
                 ? (root.theme ? root.theme.accentFg : "#ffffff")
                 : (root.active ? (root.theme ? root.theme.accent : "#10b981") : "#e2e7ef")
             font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
             font.pixelSize: 11
-            font.weight: root.active ? Font.Bold : Font.Medium
+            // Peso constante: evita que el texto crezca/salte al activar y se solape con botones vecinos
+            font.weight: Font.DemiBold
         }
 
         Text {
             visible: root.count >= 0
             anchors.verticalCenter: parent.verticalCenter
+            verticalAlignment: Text.AlignVCenter
             text: "(" + root.count + ")"
             color: (root.active && root.filledAccent)
                 ? (root.theme ? root.theme.accentFg : "#ffffff")

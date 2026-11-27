@@ -92,7 +92,7 @@ impl GameEngine {
     }
 
     pub(crate) async fn download_if_needed(
-        client: &reqwest::Client,
+        _client: &reqwest::Client,
         url: &str,
         dest: &Path,
         expected_sha1: Option<&str>,
@@ -109,22 +109,12 @@ impl GameEngine {
             }
         }
 
-        if let Some(parent) = dest.parent() {
-            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-        }
-
-        let resp = client
-            .get(url)
-            .send()
-            .await
-            .map_err(|e| format!("Fallo de red descargando {}: {}", url, e))?;
-
-        if !resp.status().is_success() {
-            return Err(format!("HTTP {} al descargar {}", resp.status(), url));
-        }
-
-        let bytes = resp.bytes().await.map_err(|e| e.to_string())?;
-        fs::write(dest, &bytes).map_err(|e| e.to_string())?;
+        let policy = crate::security::DownloadPolicy::public_https(512 * 1024 * 1024);
+        let expected = expected_sha1
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|s| crate::security::ExpectedHash::Sha1(s.to_string()));
+        crate::security::download_verified_to_file(&policy, url, expected.as_ref(), dest).await?;
         Ok(())
     }
 
@@ -173,22 +163,37 @@ impl GameEngine {
     }
 
     fn extract_native_jar(jar_path: &Path, natives_dir: &Path) {
+        const MAX_NATIVE_FILE_BYTES: u64 = 64 * 1024 * 1024;
         if let Ok(file) = File::open(jar_path) {
             if let Ok(mut archive) = ZipArchive::new(file) {
                 for i in 0..archive.len() {
                     if let Ok(mut entry) = archive.by_index(i) {
                         let name = entry.name().to_string();
-                        if name.starts_with("META-INF") || entry.is_dir() {
+                        if name.starts_with("META-INF")
+                            || entry.is_dir()
+                            || name.contains('\\')
+                            || name.contains("..")
+                        {
                             continue;
                         }
                         if name.ends_with(".so")
                             || name.ends_with(".dll")
                             || name.ends_with(".dylib")
                         {
-                            if let Some(fname) = Path::new(&name).file_name() {
+                            if let Some(fname) = Path::new(&name)
+                                .file_name()
+                                .and_then(|s| s.to_str())
+                                .and_then(|s| crate::security::validate_single_segment(s).ok())
+                            {
                                 let out_path = natives_dir.join(fname);
-                                if let Ok(mut out_file) = File::create(out_path) {
-                                    let _ = std::io::copy(&mut entry, &mut out_file);
+                                if let Ok(mut out_file) = File::create(&out_path) {
+                                    let mut limited = std::io::Read::take(&mut entry, MAX_NATIVE_FILE_BYTES + 1);
+                                    match std::io::copy(&mut limited, &mut out_file) {
+                                        Ok(n) if n <= MAX_NATIVE_FILE_BYTES => {}
+                                        _ => {
+                                            let _ = fs::remove_file(&out_path);
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -231,7 +236,7 @@ impl GameEngine {
                 let sha1 = artifact.get("sha1").and_then(|s| s.as_str());
 
                 if !path_str.is_empty() {
-                    let dest = libraries_dir.join(path_str);
+                    let dest = crate::security::safe_join(libraries_dir, path_str)?;
 
                     if !url.is_empty() {
                         Self::download_if_needed(client, url, &dest, sha1).await?;
@@ -260,8 +265,8 @@ impl GameEngine {
                     .get("url")
                     .and_then(|u| u.as_str())
                     .unwrap_or("https://libraries.minecraft.net/");
-                let full_url = format!("{}{}", base_url.trim_end_matches('/'), format!("/{}", rel_path));
-                let dest = libraries_dir.join(&rel_path);
+                let full_url = format!("{}/{}", base_url.trim_end_matches('/'), rel_path);
+                let dest = crate::security::safe_join(libraries_dir, &rel_path)?;
                 Self::download_if_needed(client, &full_url, &dest, None).await?;
                 classpath_entries.push(dest);
             }
@@ -283,7 +288,7 @@ impl GameEngine {
                         .unwrap_or("");
                     let sha1 = classifier_obj.get("sha1").and_then(|s| s.as_str());
                     if !path_str.is_empty() && !url.is_empty() {
-                        let dest = libraries_dir.join(path_str);
+                        let dest = crate::security::safe_join(libraries_dir, path_str)?;
                         Self::download_if_needed(client, url, &dest, sha1).await?;
                         Self::extract_native_jar(&dest, nat_dir);
                         classpath_entries.push(dest);
@@ -313,9 +318,10 @@ impl GameEngine {
             let idx_sha1 = asset_idx.get("sha1").and_then(|s| s.as_str());
 
             if !idx_url.is_empty() {
+                let safe_idx_id = crate::security::validate_single_segment(&asset_index_id)?;
                 let idx_dest = assets_dir
                     .join("indexes")
-                    .join(format!("{}.json", asset_index_id));
+                    .join(format!("{}.json", safe_idx_id));
                 Self::download_if_needed(client, idx_url, &idx_dest, idx_sha1).await?;
 
                 if let Ok(idx_content) = fs::read_to_string(&idx_dest) {
@@ -325,6 +331,12 @@ impl GameEngine {
                             .objects
                             .into_iter()
                             .filter(|(_, obj)| {
+                                if obj.hash.len() < 2
+                                    || !obj.hash.is_ascii()
+                                    || !obj.hash.bytes().all(|b| b.is_ascii_hexdigit())
+                                {
+                                    return false;
+                                }
                                 let prefix = &obj.hash[0..2];
                                 !objects_dir.join(prefix).join(&obj.hash).exists()
                             })
@@ -363,7 +375,7 @@ impl GameEngine {
                                     let dest = objects_dir.join(&prefix).join(&hash);
                                     let c = client.clone();
                                     tasks.push(tokio::spawn(async move {
-                                        let _ = Self::download_if_needed(&c, &url, &dest, None).await;
+                                        let _ = Self::download_if_needed(&c, &url, &dest, Some(&hash)).await;
                                     }));
                                 }
                                 for t in tasks {
@@ -397,11 +409,7 @@ impl GameEngine {
         let natives_dir = versions_dir.join(&instance.mc_version).join("natives");
         fs::create_dir_all(&natives_dir).map_err(|e| e.to_string())?;
 
-        let client = reqwest::Client::builder()
-            .user_agent("GhosttyLauncher/0.1.0 (https://github.com/ghostty-launcher)")
-            .timeout(std::time::Duration::from_secs(60))
-            .build()
-            .map_err(|e| e.to_string())?;
+        let client = crate::shared_http_client()?;
 
         Self::emit_log(
             sink.as_ref(),
@@ -959,9 +967,10 @@ impl GameEngine {
             Command::new(&java_bin)
         };
 
+        let safe_env = crate::security::filter_safe_launch_env(&instance.env_vars);
         cmd.args(&jvm_args)
             .args(&game_args)
-            .envs(&instance.env_vars)
+            .envs(safe_env)
             .current_dir(&instance_dir)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -1050,6 +1059,10 @@ impl GameEngine {
             let mut guard = RUNNING_GAME.lock().map_err(|e| e.to_string())?;
             *guard = Some(child);
         }
+
+        sink.emit(CoreEvent::GameStarted {
+            instance_id: instance.id.clone(),
+        });
 
         // Espera a ambos lectores de stdout/stderr antes de cosechar el hijo y emitir GameExited (evita logs tardíos y zombies).
         let post_exit = instance.post_exit_command.clone();

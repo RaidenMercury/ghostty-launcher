@@ -27,14 +27,11 @@ pub async fn install(major: u32) -> Result<SystemJavaInfo, String> {
     let api = format!(
         "https://api.azul.com/metadata/v1/zulu/packages/?os={os}&arch={arch}&archive_type={ext}&java_version={major}&page_size=1"
     );
-    let client = reqwest::Client::builder()
-        .user_agent("GhosttyLauncher/0.1.0 (zulu-download)")
-        .timeout(std::time::Duration::from_secs(600))
-        .build()
-        .map_err(|e| e.to_string())?;
+    let client = crate::shared_http_client()?;
 
     let packages: serde_json::Value = client
         .get(&api)
+        .timeout(std::time::Duration::from_secs(30))
         .send()
         .await
         .map_err(|e| format!("No se pudo consultar la API de Azul Zulu: {e}"))?

@@ -185,6 +185,8 @@ pub struct SystemJavaInfo {
     pub version: String,
     pub major_version: u32,
     pub is_valid: bool,
+    #[serde(default)]
+    pub has_javac: bool,
 }
 
 #[cfg(test)]

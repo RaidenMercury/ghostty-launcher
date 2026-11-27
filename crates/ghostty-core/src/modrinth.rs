@@ -294,7 +294,10 @@ fn validate_version_compatibility(
             let parts: Vec<&str> = mc_version.split('.').collect();
             if parts.len() >= 2 {
                 let prefix = format!("{}.{}", parts[0], parts[1]);
-                ver.game_versions.iter().any(|v| v.starts_with(&prefix) || v == &prefix)
+                let prefix_dot = format!("{prefix}.");
+                ver.game_versions
+                    .iter()
+                    .any(|v| v == &prefix || v.starts_with(&prefix_dot))
             } else {
                 false
             }
@@ -416,22 +419,29 @@ fn collect_installed_identifiers(
 
 impl ModrinthClient {
     fn get_http_client() -> Result<reqwest::Client, String> {
-        reqwest::Client::builder()
-            .user_agent("GhosttyLauncher/0.1.0 (github.com/ghostty-launcher)")
-            .redirect(reqwest::redirect::Policy::custom(|attempt| {
-                if attempt.previous().len() >= 3 {
-                    attempt.error("Demasiadas redirecciones")
-                } else {
-                    let next_url = attempt.url().as_str();
-                    if validate_modrinth_url(next_url).is_ok() {
-                        attempt.follow()
-                    } else {
-                        attempt.error("Redirección a host no confiable rechazada")
-                    }
-                }
-            }))
-            .build()
-            .map_err(|e| e.to_string())
+        static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+        Ok(CLIENT
+            .get_or_init(|| {
+                reqwest::Client::builder()
+                    .user_agent("GhosttyLauncher/0.1.0 (github.com/ghostty-launcher)")
+                    .connect_timeout(std::time::Duration::from_secs(15))
+                    .pool_max_idle_per_host(6)
+                    .redirect(reqwest::redirect::Policy::custom(|attempt| {
+                        if attempt.previous().len() >= 3 {
+                            attempt.error("Demasiadas redirecciones")
+                        } else {
+                            let next_url = attempt.url().as_str();
+                            if validate_modrinth_url(next_url).is_ok() {
+                                attempt.follow()
+                            } else {
+                                attempt.error("Redirección a host no confiable rechazada")
+                            }
+                        }
+                    }))
+                    .build()
+                    .unwrap_or_else(|_| reqwest::Client::new())
+            })
+            .clone())
     }
 
     pub async fn search_mods(
@@ -918,11 +928,15 @@ impl ModrinthClient {
                     } else {
                         mc_version.clone()
                     };
+                    let prefix_dot = format!("{prefix}.");
 
                     vers = all_vers
                         .into_iter()
                         .filter(|v| {
-                            let mc_ok = v.game_versions.iter().any(|gv| gv == &mc_version || gv.starts_with(&prefix));
+                            let mc_ok = v
+                                .game_versions
+                                .iter()
+                                .any(|gv| gv == &mc_version || gv == &prefix || gv.starts_with(&prefix_dot));
                             let loader_ok = v.loaders.iter().any(|l| {
                                 l.eq_ignore_ascii_case(&loader)
                                     || l.eq_ignore_ascii_case("minecraft")
@@ -1784,15 +1798,151 @@ impl ModrinthClient {
                 }
             }
             if changed {
-                if let Ok(json) = serde_json::to_string_pretty(&manifest) {
-                    let _ = fs::write(&manifest_path, json);
-                }
+                let _ = crate::security::atomic_write_json(&manifest_path, &manifest, None);
             }
         }
 
         let mut list: Vec<String> = pins.into_iter().collect();
         list.sort();
         Ok(list)
+    }
+
+    /// Resuelve un mod ID / slug de dependencia faltante (ej. `fabric-api`, `cloth-config`)
+    /// en Modrinth y lo instala en la instancia usando `install_mod_file`.
+    pub async fn resolve_and_install_dependency(
+        instance_id: &str,
+        dep_mod_id: &str,
+    ) -> Result<ModFileInfo, String> {
+        let clean_dep = dep_mod_id.trim();
+        if clean_dep.is_empty() {
+            return Err("Identificador de dependencia vacío".to_string());
+        }
+
+        let instances = LauncherManager::load_instances()?;
+        let instance = instances
+            .iter()
+            .find(|i| i.id == instance_id)
+            .ok_or_else(|| format!("Estancia con ID {} no encontrada", instance_id))?;
+
+        let loader = instance.loader.to_lowercase();
+        let mc_version = instance.mc_version.clone();
+        let lower_dep = clean_dep.to_ascii_lowercase();
+
+        // Mapeos conocidos entre modId interno y project ID/slug de Modrinth
+        let direct_candidate = match lower_dep.as_str() {
+            "fabric" | "fabric-api" | "fabric_api" => Some("P7dR8mSH".to_string()),
+            "quilted_fabric_api" | "qsl" => Some("qvIfYCYJ".to_string()),
+            "forge" | "neoforge" | "minecraft" | "java" | "fabricloader" => {
+                return Err(format!(
+                    "'{}' es un componente base del cargador/juego, no una dependencia descargable.",
+                    clean_dep
+                ));
+            }
+            _ => None,
+        };
+
+        let mut candidate_project_ids: Vec<String> = Vec::new();
+        if let Some(known_id) = direct_candidate {
+            candidate_project_ids.push(known_id);
+        } else {
+            // Intentar slug directo (normalizando underscores a guiones)
+            if Self::get_project(clean_dep).await.is_ok() {
+                candidate_project_ids.push(clean_dep.to_string());
+            }
+            let hyphenated = clean_dep.replace('_', "-");
+            if hyphenated != clean_dep && Self::get_project(&hyphenated).await.is_ok() {
+                candidate_project_ids.push(hyphenated);
+            }
+
+            if candidate_project_ids.is_empty() {
+                let search_res = Self::search_mods(
+                    &clean_dep.replace(['_', '-'], " "),
+                    Some(&loader),
+                    Some(&mc_version),
+                    Some("mod"),
+                    8,
+                    0,
+                    Some("relevance"),
+                )
+                .await?;
+                let norm_target = lower_dep.replace(['-', '_'], "");
+                let mut sorted_hits = search_res.hits;
+                sorted_hits.sort_by_key(|h| {
+                    let norm_slug = h.slug.to_ascii_lowercase().replace(['-', '_'], "");
+                    if norm_slug == norm_target {
+                        0
+                    } else if norm_slug.contains(&norm_target) {
+                        1
+                    } else {
+                        2
+                    }
+                });
+                for hit in sorted_hits.into_iter().take(3) {
+                    if !candidate_project_ids.contains(&hit.project_id) {
+                        candidate_project_ids.push(hit.project_id);
+                    }
+                }
+            }
+        }
+
+        if candidate_project_ids.is_empty() {
+            return Err(format!(
+                "No se encontró '{}' en Modrinth para {} {}",
+                clean_dep, loader, mc_version
+            ));
+        }
+
+        let parts: Vec<&str> = mc_version.split('.').collect();
+        let series_prefix = if parts.len() >= 2 {
+            format!("{}.{}", parts[0], parts[1])
+        } else {
+            mc_version.clone()
+        };
+
+        for pid in &candidate_project_ids {
+            let mut vers = Self::get_project_versions(pid, Some(&loader), Some(&mc_version))
+                .await
+                .unwrap_or_default();
+            sort_versions_by_stability_and_date(&mut vers);
+
+            if vers.is_empty() {
+                let all_vers = Self::get_project_versions(pid, Some(&loader), None)
+                    .await
+                    .unwrap_or_default();
+                let series_dot = format!("{series_prefix}.");
+                vers = all_vers
+                    .into_iter()
+                    .filter(|v| {
+                        v.game_versions
+                            .iter()
+                            .any(|gv| gv == &mc_version || gv == &series_prefix || gv.starts_with(&series_dot))
+                    })
+                    .collect();
+                sort_versions_by_stability_and_date(&mut vers);
+            }
+
+            if let Some(ver) = vers.into_iter().next() {
+                if let Some(primary) = ver
+                    .files
+                    .iter()
+                    .find(|f| f.primary)
+                    .or_else(|| ver.files.first())
+                {
+                    return Self::install_mod_file(
+                        instance_id,
+                        &primary.url,
+                        &primary.filename,
+                        Some(&ver.id),
+                    )
+                    .await;
+                }
+            }
+        }
+
+        Err(format!(
+            "No hay versión compatible de '{}' para {} en Minecraft {}",
+            clean_dep, loader, mc_version
+        ))
     }
 }
 

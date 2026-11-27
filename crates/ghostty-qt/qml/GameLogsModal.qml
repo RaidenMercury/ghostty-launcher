@@ -8,47 +8,66 @@ ModalShell {
     property var controller
     property var instancesModel
 
+    property string targetInstanceId: ""
     property string levelFilter: "all" // "all" | "errors" | "warnings"
     property string searchQuery: ""
     property bool autoScroll: true
     property bool diagDismissed: false
     property bool diagRequested: false
 
+    readonly property string effectiveInstanceId: (root.targetInstanceId && root.targetInstanceId.length > 0)
+        ? root.targetInstanceId
+        : (root.instancesModel ? root.instancesModel.selected_id : "")
+    readonly property string effectiveInstanceName: {
+        var tid = root.effectiveInstanceId
+        if (tid && root.instancesModel && root.instancesModel.all_instances_json) {
+            try {
+                var arr = JSON.parse(root.instancesModel.all_instances_json)
+                for (var i = 0; i < arr.length; i++) {
+                    if (arr[i] && arr[i].id === tid) return arr[i].name
+                }
+            } catch (e) {}
+        }
+        return root.instancesModel ? root.instancesModel.selected_name : "Minecraft"
+    }
+
     modalWidth: 860
     modalMaxHeight: 630
     modalHeight: Math.min(root.height > 80 ? (root.height - 56) : 610, 610)
-    title: (root.theme ? root.theme.tr("logs_title") : "Consola de Salida JVM") + " · " + (root.instancesModel ? root.instancesModel.selected_name : "Minecraft")
+    title: (root.theme ? root.theme.tr("logs_title") : "Consola") + " · " + root.effectiveInstanceName
     subtitle: {
         var playing = root.controller && root.controller.playing_instance_id.length > 0
-        var base = playing ? (root.theme ? root.theme.tr("logs_running") : "Proceso en ejecución") : (root.theme ? root.theme.tr("logs_finished") : "Proceso finalizado")
-        return base + " · " + root.logLines.length + " líneas"
+            && root.effectiveInstanceId === root.controller.playing_instance_id
+        var base = playing ? (root.theme ? root.theme.tr("logs_running") : "") : (root.theme ? root.theme.tr("logs_finished") : "")
+        return root.theme ? root.theme.trFmt("logs_lines_fmt", base, root.logLines.length) : base
     }
     headerIcon: "terminal"
     onCloseRequested: root.isOpen = false
 
     headerExtra: [
         GhostButton {
-            theme: root.theme; buttonHeight: 32; cornerRadius: 9; iconName: "sparkles"; pixelSize: 11
-            text: (root.controller && root.controller.is_analyzing_crash) ? "Analizando..." : "Diagnosticar"
-            tooltipText: "Analiza crash-reports y logs para detectar causas y ofrecer soluciones"
+            theme: root.theme; compact: true; buttonHeight: 32; cornerRadius: 9
+            iconName: (root.controller && root.controller.is_analyzing_crash) ? "loader" : "sparkles"
+            spinning: root.controller && root.controller.is_analyzing_crash
+            tooltipText: (root.controller && root.controller.is_analyzing_crash)
+                ? (root.theme ? root.theme.tr("logs_diagnosing") : "")
+                : (root.theme ? root.theme.tr("logs_diagnose_tip") : "")
             onClicked: {
                 root.diagDismissed = false
                 root.diagRequested = true
-                if (root.controller && root.instancesModel) {
-                    root.controller.analyze_instance_crash(root.instancesModel.selected_id)
+                if (root.controller && root.effectiveInstanceId.length > 0) {
+                    root.controller.analyze_instance_crash(root.effectiveInstanceId)
                 }
             }
         },
         GhostButton {
-            theme: root.theme; buttonHeight: 32; cornerRadius: 9; iconName: "copy"; pixelSize: 11
-            text: "Copiar"
-            tooltipText: "Copiar todo el registro al portapapeles"
+            theme: root.theme; compact: true; buttonHeight: 32; cornerRadius: 9; iconName: "copy"
+            tooltipText: root.theme ? root.theme.tr("logs_copy_tip") : ""
             onClicked: { logCopyHelper.selectAll(); logCopyHelper.copy() }
         },
         GhostButton {
-            theme: root.theme; buttonHeight: 32; cornerRadius: 9; iconName: "trash"; pixelSize: 11
-            text: "Limpiar"
-            tooltipText: "Limpiar la vista actual"
+            theme: root.theme; compact: true; buttonHeight: 32; cornerRadius: 9; iconName: "trash"
+            tooltipText: root.theme ? root.theme.tr("logs_clear_tip") : ""
             onClicked: {
                 root.diagRequested = false
                 root.diagDismissed = true
@@ -60,7 +79,7 @@ ModalShell {
         GhostButton {
             visible: root.controller && root.controller.playing_instance_id.length > 0
             theme: root.theme; variant: "danger"; buttonHeight: 32; cornerRadius: 9; iconName: "square"; iconFilled: true; pixelSize: 11
-            text: "Detener"
+            text: root.theme ? root.theme.tr("stop_short") : ""
             onClicked: if (root.controller) root.controller.stop_instance()
         }
     ]
@@ -117,12 +136,18 @@ ModalShell {
     }
 
     onIsOpenChanged: {
-        if (isOpen && controller && instancesModel && instancesModel.selected_id.length > 0) {
+        if (controller) {
+            controller.set_logs_modal_open_flush(isOpen)
+        }
+        if (isOpen && controller && effectiveInstanceId.length > 0) {
             diagRequested = false
             diagDismissed = false
             levelFilter = "all"
-            controller.load_instance_logs(instancesModel.selected_id)
+            searchQuery = ""
+            controller.load_instance_logs(effectiveInstanceId)
             scrollEndTimer.restart()
+        } else if (!isOpen) {
+            targetInstanceId = ""
         }
     }
 
@@ -141,19 +166,19 @@ ModalShell {
 
         PillFilter {
             theme: root.theme; pillHeight: 30; filledAccent: true
-            label: "Todas"; count: root.logLines.length
+            label: root.theme ? root.theme.tr("logs_filter_all") : ""; count: root.logLines.length
             active: root.levelFilter === "all"
             onClicked: root.levelFilter = "all"
         }
         PillFilter {
             theme: root.theme; pillHeight: 30
-            label: "Errores"; count: root.liveErrorCount
+            label: root.theme ? root.theme.tr("logs_filter_errors") : ""; count: root.liveErrorCount
             active: root.levelFilter === "errors"
             onClicked: root.levelFilter = (root.levelFilter === "errors" ? "all" : "errors")
         }
         PillFilter {
             theme: root.theme; pillHeight: 30
-            label: "Avisos"; count: root.liveWarnCount
+            label: root.theme ? root.theme.tr("logs_filter_warns") : ""; count: root.liveWarnCount
             active: root.levelFilter === "warnings"
             onClicked: root.levelFilter = (root.levelFilter === "warnings" ? "all" : "warnings")
         }
@@ -164,15 +189,15 @@ ModalShell {
             boxHeight: 30
             cornerRadius: 9
             leftIcon: "search"
-            placeholderText: "Filtrar líneas de log..."
+            placeholderText: root.theme ? root.theme.tr("logs_filter_ph") : ""
             text: root.searchQuery
             onEdited: function(v) { root.searchQuery = v }
         }
 
-        PillFilter {
-            theme: root.theme; pillHeight: 30
-            label: "Auto-scroll"
-            active: root.autoScroll
+        GhostButton {
+            theme: root.theme; compact: true; buttonHeight: 30; cornerRadius: 9; iconName: "pin"
+            variant: root.autoScroll ? "accent_subtle" : "ghost"
+            tooltipText: root.theme ? root.theme.tr("logs_autoscroll_tip") : ""
             onClicked: {
                 root.autoScroll = !root.autoScroll
                 if (root.autoScroll) logsList.positionViewAtEnd()
@@ -180,9 +205,8 @@ ModalShell {
         }
 
         GhostButton {
-            theme: root.theme; buttonHeight: 30; cornerRadius: 9; iconName: "chevron_down"; pixelSize: 11
-            text: "Ir al final"
-            tooltipText: "Ir directamente al final del registro"
+            theme: root.theme; compact: true; buttonHeight: 30; cornerRadius: 9; iconName: "chevron_down"
+            tooltipText: root.theme ? root.theme.tr("logs_to_bottom_tip") : ""
             onClicked: logsList.positionViewAtEnd()
         }
     }
@@ -218,16 +242,16 @@ ModalShell {
                     wrapMode: Text.WordWrap
                     text: {
                         if (root.crashAnalysis && root.crashAnalysis.supported === false) {
-                            return root.crashAnalysis.reason_if_unsupported || "Análisis JVM no disponible para este perfil."
+                            return root.crashAnalysis.reason_if_unsupported || (root.theme ? root.theme.tr("logs_diag_unsupported") : "")
                         }
                         if (diagPanel.hasDiagnoses) {
-                            return "Diagnóstico completado · " + root.crashAnalysis.diagnoses.length + " causa(s) detectada(s) (" + (root.crashAnalysis.source_file || "logs") + "):"
+                            return root.theme ? root.theme.trFmt("logs_diag_found_fmt", root.crashAnalysis.diagnoses.length, root.crashAnalysis.source_file || "logs") : ""
                         }
                         if (root.liveErrorCount > 0) {
-                            return "Sin firma de crash conocida, pero hay " + root.liveErrorCount + " línea(s) ERROR/Exception en la consola."
+                            return root.theme ? root.theme.trFmt("logs_diag_unknown_fmt", root.liveErrorCount) : ""
                         }
-                        var src = (root.crashAnalysis && root.crashAnalysis.source_file) ? root.crashAnalysis.source_file : "consola actual"
-                        return "Estado saludable · Sin fallos críticos detectados (" + src + ")."
+                        var src = (root.crashAnalysis && root.crashAnalysis.source_file) ? root.crashAnalysis.source_file : (root.theme ? root.theme.tr("logs_diag_console_src") : "logs")
+                        return root.theme ? root.theme.trFmt("logs_diag_healthy_fmt", src) : ""
                     }
                 }
                 GhostButton {
@@ -254,8 +278,8 @@ ModalShell {
                         }
                         GhostButton {
                             visible: (modelData.action_label || "").length > 0
-                            theme: root.theme; variant: "primary"; buttonHeight: 28; cornerRadius: 8; pixelSize: 11; text: modelData.action_label || ""
-                            onClicked: if (root.controller && root.instancesModel) root.controller.apply_crash_fix(root.instancesModel.selected_id, modelData.action_kind || "", modelData.action_payload || "")
+                            theme: root.theme; variant: "accent_subtle"; buttonHeight: 28; cornerRadius: 8; pixelSize: 11; text: modelData.action_label || ""
+                            onClicked: if (root.controller && root.effectiveInstanceId.length > 0) root.controller.apply_crash_fix(root.effectiveInstanceId, modelData.action_kind || "", modelData.action_payload || "")
                         }
                     }
                 }
@@ -342,8 +366,8 @@ ModalShell {
             Text {
                 Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
                 text: root.logLines.length === 0
-                    ? "No hay registros disponibles todavía para esta estancia."
-                    : "Ninguna línea coincide con el filtro aplicado."
+                    ? (root.theme ? root.theme.tr("logs_empty_none") : "")
+                    : (root.theme ? root.theme.tr("logs_empty_filter") : "")
                 color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12
             }
         }
@@ -356,12 +380,12 @@ ModalShell {
             anchors.rightMargin: 16
             anchors.bottomMargin: 12
             theme: root.theme
-            variant: "primary"
-            buttonHeight: 28
-            cornerRadius: 14
+            variant: "accent_subtle"
+            compact: true
+            buttonHeight: 30
+            cornerRadius: 15
             iconName: "chevron_down"
-            pixelSize: 11
-            text: "Ir al final"
+            tooltipText: root.theme ? root.theme.tr("logs_to_bottom_tip") : ""
             onClicked: logsList.positionViewAtEnd()
         }
     }

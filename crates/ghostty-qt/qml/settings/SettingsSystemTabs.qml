@@ -18,6 +18,7 @@ ColumnLayout {
     property string discordDetails: ""
     property string discordState: ""
     property int concurrentDownloads: 10
+    property int quickJavaMajor: 21
 
     signal updateJavaPath(string p)
     signal updateVendor(string v)
@@ -28,34 +29,54 @@ ColumnLayout {
     signal updateDiscordDetails(string d)
     signal updateDiscordState(string s)
     signal updateConcurrent(int n)
+    signal openJavaManager()
+    signal browseJava()
+
+    readonly property var availableJavaReleases: {
+        try {
+            var arr = JSON.parse(controller ? controller.java_releases_json : "[8,11,17,21,24,25,26,27]")
+            return Array.isArray(arr) && arr.length > 0 ? arr : [8, 11, 17, 21, 24, 25, 26, 27]
+        } catch (e) {
+            return [8, 11, 17, 21, 24, 25, 26, 27]
+        }
+    }
 
     spacing: 16
 
     // JAVA RUNTIME
     ColumnLayout {
         visible: root.section === "java"
-        Layout.fillWidth: true; spacing: 12
+        Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 12
         RowLayout {
-            Layout.fillWidth: true
+            Layout.fillWidth: true; spacing: 10
             ColumnLayout {
-                Layout.fillWidth: true; spacing: 2
-                Text { text: "ENTORNOS JAVA RUNTIME DETECTADOS"; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
-                Text { text: "Selecciona un ejecutable local o descarga un JDK gestionado."; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+                Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 2
+                Text { Layout.fillWidth: true; elide: Text.ElideRight; text: root.theme ? root.theme.tr("java_detected_title") : ""; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
+                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: root.theme ? root.theme.tr("java_detected_sub") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
             }
             GhostButton {
                 theme: root.theme; buttonHeight: 34; iconName: "refresh"
-                text: (root.controller && root.controller.is_scanning_java) ? "Buscando..." : "Autodetectar"
+                text: (root.controller && root.controller.is_scanning_java) ? (root.theme ? root.theme.tr("scanning") : "") : (root.theme ? root.theme.tr("java_autodetect_btn") : "")
                 onClicked: if (root.controller) root.controller.detect_java()
             }
         }
-        GlassInput { Layout.fillWidth: true; theme: root.theme; monospace: true; placeholderText: "/usr/bin/java"; text: root.selectedJavaPath; onEdited: function(v) { root.updateJavaPath(v) } }
+        RowLayout {
+            Layout.fillWidth: true; spacing: 8
+            GlassInput { Layout.fillWidth: true; Layout.minimumWidth: 0; theme: root.theme; monospace: true; placeholderText: "/usr/lib/jvm/java-25-temurin/bin/java"; text: root.selectedJavaPath; onEdited: function(v) { root.updateJavaPath(v) } }
+            GhostButton {
+                theme: root.theme; buttonHeight: 38; cornerRadius: 10; iconName: "folder"
+                text: root.theme ? root.theme.tr("java_browse") : ""
+                onClicked: root.browseJava()
+            }
+        }
         Repeater {
             model: root.javaRuntimes
             delegate: Rectangle {
                 id: rtItem
                 required property var modelData
-                Layout.fillWidth: true; Layout.preferredHeight: 46; radius: 10
+                Layout.fillWidth: true; Layout.preferredHeight: 48; radius: 10; clip: true
                 readonly property bool act: root.selectedJavaPath === modelData.path
+                readonly property bool isJdk: !!modelData.has_javac
                 color: act ? (root.theme ? root.theme.accentSoft : "#2210b981") : (rtArea.containsMouse ? (root.theme ? root.theme.bgElevated : "#1d222c") : (root.theme ? root.theme.bgCard : "#171b23"))
                 border.width: 1
                 border.color: act ? (root.theme ? root.theme.accent : "#10b981") : (rtArea.containsMouse ? (root.theme ? root.theme.rgba(root.theme.accent, 0.38) : "#44ffffff") : "#12ffffff")
@@ -70,32 +91,84 @@ ColumnLayout {
                     anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 10
                     Icon { Layout.preferredWidth: 15; Layout.preferredHeight: 15; name: "cpu"; color: rtItem.act ? (root.theme ? root.theme.accent : "#10b981") : "#9ca3af" }
                     ColumnLayout {
-                        Layout.fillWidth: true; spacing: 1
-                        Text { text: "Java " + (modelData.major_version || "?") + " · " + (modelData.vendor || ""); color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.DemiBold }
-                        Text { Layout.fillWidth: true; text: modelData.path || ""; color: "#9ca3af"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 10; elide: Text.ElideMiddle }
+                        Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 1
+                        Text { Layout.fillWidth: true; elide: Text.ElideRight; text: "Java " + (modelData.major_version || "?") + ((modelData.version || modelData.vendor) ? (" · " + (modelData.version || modelData.vendor)) : ""); color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.DemiBold }
+                        Text { Layout.fillWidth: true; elide: Text.ElideMiddle; text: modelData.path || ""; color: "#9ca3af"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 10 }
+                    }
+                    Rectangle {
+                        Layout.preferredHeight: 20
+                        Layout.preferredWidth: kindLbl.implicitWidth + 12
+                        radius: 6
+                        color: rtItem.isJdk ? "#2210b981" : "#18ffffff"
+                        border.width: 1
+                        border.color: rtItem.isJdk ? "#5510b981" : "#22ffffff"
+                        Text {
+                            id: kindLbl
+                            anchors.centerIn: parent
+                            text: rtItem.isJdk ? "JDK" : "JRE"
+                            color: rtItem.isJdk ? "#6ee7b7" : "#9ca3af"
+                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                            font.pixelSize: 9
+                            font.weight: Font.Bold
+                        }
                     }
                 }
                 MouseArea { id: rtArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.updateJavaPath(modelData.path) }
             }
         }
         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.theme ? root.theme.borderHairline : "#0fffffff" }
-        Text { text: "DESCARGAR JAVA AUTOMÁTICO"; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.Bold }
-        Row {
-            spacing: 8
-            Repeater {
-                model: ["temurin", "zulu"]
-                delegate: PillFilter { required property string modelData; theme: root.theme; label: modelData.toUpperCase(); active: root.selectedJavaVendor === modelData; onClicked: root.updateVendor(modelData) }
-            }
-        }
-        Row {
-            spacing: 8
-            Repeater {
-                model: [8, 17, 21]
-                delegate: GhostButton {
-                    required property int modelData
-                    theme: root.theme; variant: "primary"; buttonHeight: 34; iconName: "download"
-                    text: (root.controller && root.controller.is_downloading_java) ? "Descargando..." : ("Instalar Java " + modelData)
-                    onClicked: if (root.controller) root.controller.download_java_runtime(root.selectedJavaVendor, modelData)
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: javaBoxCol.implicitHeight + 24
+            radius: 12
+            color: root.theme ? root.theme.bgCard : "#171b23"
+            border.width: 1
+            border.color: root.theme ? root.theme.borderHairline : "#14ffffff"
+
+            ColumnLayout {
+                id: javaBoxCol
+                anchors.fill: parent
+                anchors.margins: 12
+                spacing: 10
+
+                RowLayout {
+                    Layout.fillWidth: true; spacing: 10
+                    ColumnLayout {
+                        Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 2
+                        Text { Layout.fillWidth: true; elide: Text.ElideRight; text: root.theme ? root.theme.tr("java_manager_card_title") : ""; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.Bold }
+                        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: root.theme ? root.theme.tr("java_manager_card_sub") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+                    }
+                    GhostButton {
+                        theme: root.theme
+                        variant: "accent_subtle"
+                        buttonHeight: 34
+                        cornerRadius: 9
+                        iconName: "layers"
+                        text: root.theme ? root.theme.tr("java_manager_open_btn") : ""
+                        onClicked: root.openJavaManager()
+                    }
+                }
+
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Repeater {
+                        model: [
+                            { major: 8,  text: "JDK 8 LTS",    useKey: "" },
+                            { major: 17, text: "JDK 17 LTS",   useKey: "" },
+                            { major: 21, text: "JDK 21 LTS",   useKey: "" },
+                            { major: 25, text: "",             useKey: "java_quick_horizon" }
+                        ]
+                        delegate: GhostButton {
+                            required property var modelData
+                            theme: root.theme; buttonHeight: 32; pixelSize: 11
+                            iconName: (root.controller && root.controller.is_downloading_java) ? "loader" : "download"
+                            spinning: !!(root.controller && root.controller.is_downloading_java)
+                            enabledButton: !(root.controller && root.controller.is_downloading_java)
+                            text: modelData.useKey.length > 0 ? (root.theme ? root.theme.tr(modelData.useKey) : "") : modelData.text
+                            onClicked: if (root.controller) root.controller.download_java_runtime(root.selectedJavaVendor, modelData.major)
+                        }
+                    }
                 }
             }
         }
@@ -105,14 +178,14 @@ ColumnLayout {
     ColumnLayout {
         visible: root.section === "memory"
         Layout.fillWidth: true; spacing: 14
-        Text { text: "ASIGNACIÓN DE MEMORIA RAM Y FLAGS JVM"; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
+        Text { text: root.theme ? root.theme.tr("ram_section_title") : ""; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
         RowLayout {
             Layout.fillWidth: true; spacing: 14
             ColumnLayout {
                 Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 6
                 RowLayout {
                     Layout.fillWidth: true
-                    Text { Layout.fillWidth: true; text: "Memoria Mínima (-Xms MB)"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+                    Text { Layout.fillWidth: true; text: root.theme ? root.theme.tr("ram_min_mb") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
                     Text { text: (root.minRamMb / 1024).toFixed(1) + " GB"; color: root.theme ? root.theme.accent : "#10b981"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.features: root.theme ? root.theme.tnumFeatures : ({}); font.pixelSize: 11; font.weight: Font.Bold }
                 }
                 GlassInput {
@@ -133,7 +206,7 @@ ColumnLayout {
                 Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 6
                 RowLayout {
                     Layout.fillWidth: true
-                    Text { Layout.fillWidth: true; text: "Memoria Máxima (-Xmx MB)"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+                    Text { Layout.fillWidth: true; text: root.theme ? root.theme.tr("ram_max_mb") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
                     Text { text: (root.maxRamMb / 1024).toFixed(1) + " GB"; color: root.theme ? root.theme.accent : "#10b981"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.features: root.theme ? root.theme.tnumFeatures : ({}); font.pixelSize: 11; font.weight: Font.Bold }
                 }
                 GlassInput {
@@ -152,37 +225,37 @@ ColumnLayout {
             }
         }
         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.theme ? root.theme.borderHairline : "#0fffffff" }
-        Text { text: "PERFILES RECOLECTOR DE BASURA (GC)"; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.Bold }
+        Text { text: root.theme ? root.theme.tr("gc_profiles_caps") : ""; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.Bold }
         Row {
             spacing: 8
-            PillFilter { theme: root.theme; label: "G1GC (Aikar)"; active: root.jvmArgs.indexOf("UseG1GC") >= 0; onClicked: root.updateJvmArgs("-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200") }
-            PillFilter { theme: root.theme; label: "ZGC Generacional (Java 21+)"; active: root.jvmArgs.indexOf("UseZGC") >= 0; onClicked: root.updateJvmArgs("-XX:+UseZGC -XX:+ZGenerational -XX:+AlwaysPreTouch") }
-            PillFilter { theme: root.theme; label: "Shenandoah"; active: root.jvmArgs.indexOf("UseShenandoahGC") >= 0; onClicked: root.updateJvmArgs("-XX:+UseShenandoahGC") }
+            PillFilter { theme: root.theme; label: root.theme ? root.theme.tr("gc_g1") : ""; active: root.jvmArgs.indexOf("UseG1GC") >= 0; onClicked: root.updateJvmArgs("-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200") }
+            PillFilter { theme: root.theme; label: root.theme ? root.theme.tr("gc_zgc") : ""; active: root.jvmArgs.indexOf("UseZGC") >= 0; onClicked: root.updateJvmArgs("-XX:+UseZGC -XX:+ZGenerational -XX:+AlwaysPreTouch") }
+            PillFilter { theme: root.theme; label: root.theme ? root.theme.tr("gc_shenandoah") : ""; active: root.jvmArgs.indexOf("UseShenandoahGC") >= 0; onClicked: root.updateJvmArgs("-XX:+UseShenandoahGC") }
         }
         GlassInput { Layout.fillWidth: true; theme: root.theme; monospace: true; text: root.jvmArgs; onEdited: function(v) { root.updateJvmArgs(v) } }
     }
 
-    // DISCORD RPC + VISTA PREVIA EN VIVO (igual a SettingsView.tsx:671)
+    // DISCORD RPC + VISTA PREVIA EN VIVO
     ColumnLayout {
         visible: root.section === "discord"
         Layout.fillWidth: true; spacing: 14
         RowLayout {
             Layout.fillWidth: true
-            Text { Layout.fillWidth: true; text: root.theme ? root.theme.tr("discord_title") : "DISCORD RICH PRESENCE"; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
-            PillFilter { theme: root.theme; filledAccent: true; label: root.discordEnabled ? "Activado" : "Desactivado"; active: root.discordEnabled; onClicked: root.toggleDiscord() }
+            Text { Layout.fillWidth: true; text: root.theme ? root.theme.tr("discord_title") : ""; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
+            PillFilter { theme: root.theme; filledAccent: true; label: root.discordEnabled ? (root.theme ? root.theme.tr("discord_enabled") : "") : (root.theme ? root.theme.tr("discord_disabled") : ""); active: root.discordEnabled; onClicked: root.toggleDiscord() }
         }
-        Text { text: root.theme ? root.theme.tr("discord_sub") : "Muestra tu actividad de GhosttyLauncher en tiempo real dentro de Discord"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+        Text { text: root.theme ? root.theme.tr("discord_sub") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
 
         RowLayout {
             Layout.fillWidth: true; spacing: 14
             ColumnLayout {
                 Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 6
-                Text { text: "Detalles (Línea 1)"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+                Text { text: root.theme ? root.theme.tr("discord_details_label") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
                 GlassInput { Layout.fillWidth: true; theme: root.theme; boxHeight: 38; text: root.discordDetails; onEdited: function(v) { root.updateDiscordDetails(v) } }
             }
             ColumnLayout {
                 Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 6
-                Text { text: "Estado (Línea 2)"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+                Text { text: root.theme ? root.theme.tr("discord_state_label") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
                 GlassInput { Layout.fillWidth: true; theme: root.theme; boxHeight: 38; text: root.discordState; onEdited: function(v) { root.updateDiscordState(v) } }
             }
         }
@@ -232,7 +305,7 @@ ColumnLayout {
                     }
                     Text {
                         Layout.fillWidth: true
-                        text: root.discordState.length > 0 ? root.discordState : "Explorando estancias"
+                        text: root.discordState.length > 0 ? root.discordState : (root.theme ? root.theme.tr("discord_state_default") : "")
                         color: "#e2e7ef"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; elide: Text.ElideRight
                     }
                     Text {
@@ -247,16 +320,108 @@ ColumnLayout {
         }
     }
 
-    // AVANZADO
+    // AVANZADO (Descargas concurrentes + Almacenamiento/Caché + Motor Horizon)
     ColumnLayout {
         visible: root.section === "advanced"
-        Layout.fillWidth: true; spacing: 12
-        Text { text: "DESCARGAS CONCURRENTES"; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
-        Row {
-            spacing: 8
-            Repeater {
-                model: [4, 8, 12, 16, 24]
-                delegate: PillFilter { required property int modelData; theme: root.theme; label: modelData + " hilos"; active: root.concurrentDownloads === modelData; onClicked: root.updateConcurrent(modelData) }
+        Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 14
+
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: dlCardCol.implicitHeight + 28
+            radius: 12
+            color: root.theme ? root.theme.bgCard : "#171b23"
+            border.width: 1
+            border.color: root.theme ? root.theme.borderHairline : "#12ffffff"
+
+            ColumnLayout {
+                id: dlCardCol
+                anchors.fill: parent
+                anchors.margins: 14
+                spacing: 10
+
+                ColumnLayout {
+                    Layout.fillWidth: true; spacing: 2
+                    Text { text: root.theme ? root.theme.tr("concurrent_dl_caps") : ""; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
+                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: root.theme ? root.theme.tr("concurrent_dl_sub") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+                }
+
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Repeater {
+                        model: [4, 8, 10, 12, 16, 24]
+                        delegate: PillFilter { required property int modelData; theme: root.theme; label: modelData + (root.theme ? root.theme.tr("threads_unit") : ""); active: root.concurrentDownloads === modelData; onClicked: root.updateConcurrent(modelData) }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: storeCardCol.implicitHeight + 28
+            radius: 12
+            color: root.theme ? root.theme.bgCard : "#171b23"
+            border.width: 1
+            border.color: root.theme ? root.theme.borderHairline : "#12ffffff"
+
+            ColumnLayout {
+                id: storeCardCol
+                anchors.fill: parent
+                anchors.margins: 14
+                spacing: 10
+
+                ColumnLayout {
+                    Layout.fillWidth: true; spacing: 2
+                    Text { text: root.theme ? root.theme.tr("adv_storage_title") : ""; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
+                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: root.theme ? root.theme.tr("adv_storage_sub") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+                }
+
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    GhostButton {
+                        theme: root.theme; variant: "ghost"; buttonHeight: 32; cornerRadius: 8; iconName: "folder"; pixelSize: 11
+                        text: root.theme ? root.theme.tr("adv_open_runtimes") : ""
+                        onClicked: if (root.controller) root.controller.open_runtimes_folder()
+                    }
+                    GhostButton {
+                        theme: root.theme; variant: "ghost"; buttonHeight: 32; cornerRadius: 8; iconName: "trash"; pixelSize: 11
+                        text: root.theme ? root.theme.tr("adv_clear_cache") : ""
+                        onClicked: if (root.controller) root.controller.clear_launcher_cache()
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: hznCardCol.implicitHeight + 28
+            radius: 12
+            color: root.theme ? root.theme.bgCard : "#171b23"
+            border.width: 1
+            border.color: root.theme ? root.theme.borderHairline : "#12ffffff"
+
+            RowLayout {
+                id: hznCardCol
+                anchors.fill: parent
+                anchors.margins: 14
+                spacing: 12
+
+                ColumnLayout {
+                    Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 2
+                    Text { text: root.theme ? root.theme.tr("adv_horizon_tools") : ""; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
+                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: root.theme ? root.theme.tr("adv_horizon_sub") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+                }
+
+                GhostButton {
+                    theme: root.theme; variant: "accent_subtle"; buttonHeight: 32; cornerRadius: 8
+                    iconName: (root.controller && root.controller.is_preparing_horizon) ? "loader" : "refresh"
+                    spinning: !!(root.controller && root.controller.is_preparing_horizon)
+                    enabledButton: !(root.controller && root.controller.is_preparing_horizon)
+                    pixelSize: 11
+                    text: root.theme ? root.theme.tr("adv_horizon_reinstall") : ""
+                    onClicked: if (root.controller) root.controller.prepare_horizon_runtime(true, true)
+                }
             }
         }
     }

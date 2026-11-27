@@ -182,6 +182,7 @@ struct ModpackScan {
     loader_version: Option<String>,
     embedded_icon: Option<String>,
     files_to_download: Vec<ModpackFile>,
+    curseforge_file_ids: Vec<u64>,
     overrides_dir: String,
 }
 
@@ -251,6 +252,7 @@ fn scan_archive(path: &Path, custom_name: Option<String>) -> Result<ModpackScan,
     let mut loader = "fabric".to_string();
     let mut loader_version: Option<String> = None;
     let mut files_to_download: Vec<ModpackFile> = Vec::new();
+    let mut curseforge_file_ids: Vec<u64> = Vec::new();
     let mut overrides_dir = "overrides".to_string();
 
     if let Some(ref idx) = modrinth_index {
@@ -335,6 +337,16 @@ fn scan_archive(path: &Path, custom_name: Option<String>) -> Result<ModpackScan,
                 }
             }
         }
+        if let Some(cf_files) = cf.get("files").and_then(|v| v.as_array()) {
+            for f in cf_files {
+                let required = f.get("required").and_then(|r| r.as_bool()).unwrap_or(true);
+                if required {
+                    if let Some(fid) = f.get("fileID").and_then(|v| v.as_u64()) {
+                        curseforge_file_ids.push(fid);
+                    }
+                }
+            }
+        }
     }
 
     Ok(ModpackScan {
@@ -344,6 +356,7 @@ fn scan_archive(path: &Path, custom_name: Option<String>) -> Result<ModpackScan,
         loader_version,
         embedded_icon,
         files_to_download,
+        curseforge_file_ids,
         overrides_dir,
     })
 }
@@ -524,13 +537,14 @@ impl ModpackEngine {
         let mut resolved_icon: Option<String> = None;
 
         if let Some(sha1_hex) = compute_file_sha1(&path_buf) {
-            if let Ok(client) = reqwest::Client::builder()
-                .user_agent("GhosttyLauncher/0.1.0")
-                .timeout(Duration::from_secs(5))
-                .build()
-            {
+            if let Ok(client) = crate::shared_http_client() {
                 let ver_url = format!("https://api.modrinth.com/v2/version_file/{}", sha1_hex);
-                if let Ok(resp) = client.get(&ver_url).send().await {
+                if let Ok(resp) = client
+                    .get(&ver_url)
+                    .timeout(Duration::from_secs(5))
+                    .send()
+                    .await
+                {
                     if resp.status().is_success() {
                         if let Ok(ver_json) = resp.json::<Value>().await {
                             if let Some(proj_id) =
@@ -538,7 +552,12 @@ impl ModpackEngine {
                             {
                                 let proj_url =
                                     format!("https://api.modrinth.com/v2/project/{}", proj_id);
-                                if let Ok(p_resp) = client.get(&proj_url).send().await {
+                                if let Ok(p_resp) = client
+                                    .get(&proj_url)
+                                    .timeout(Duration::from_secs(5))
+                                    .send()
+                                    .await
+                                {
                                     if let Ok(p_json) = p_resp.json::<Value>().await {
                                         if let Some(ic) =
                                             p_json.get("icon_url").and_then(|u| u.as_str())
@@ -575,24 +594,16 @@ impl ModpackEngine {
             filename: "Descargando archivo .mrpack...".to_string(),
         }));
 
-        let client = reqwest::Client::builder()
-            .user_agent("GhosttyLauncher/0.1.0 (contact@ghostty.dev)")
-            .build()
-            .map_err(|e| e.to_string())?;
-
-        let mut res = client
-            .get(download_url)
-            .send()
-            .await
-            .map_err(|e| format!("Error descargando .mrpack: {}", e))?;
-
         let temp_file = cache_dir.join(format!("online_{}.mrpack", Uuid::new_v4()));
-        {
-            let mut out = File::create(&temp_file).map_err(|e| e.to_string())?;
-            while let Some(chunk) = res.chunk().await.map_err(|e| e.to_string())? {
-                out.write_all(&chunk).map_err(|e| e.to_string())?;
-            }
-        }
+        let policy = crate::security::DownloadPolicy::public_https(1024 * 1024 * 1024);
+        crate::security::download_verified_to_file(
+            &policy,
+            download_url,
+            None::<&crate::security::ExpectedHash>,
+            &temp_file,
+        )
+        .await
+        .map_err(|e| format!("Error descargando .mrpack: {}", e))?;
 
         let result = Self::import_mrpack(app, &temp_file, custom_name, custom_icon).await;
         let _ = fs::remove_file(&temp_file);
@@ -622,11 +633,25 @@ impl ModpackEngine {
         let path_owned = mrpack_path.to_path_buf();
         let custom_name_clone = custom_name.clone();
 
-        let scan = tokio::task::spawn_blocking(move || {
+        let mut scan = tokio::task::spawn_blocking(move || {
             scan_archive(&path_owned, custom_name_clone)
         })
         .await
         .map_err(|e| e.to_string())??;
+
+        if !scan.curseforge_file_ids.is_empty() {
+            app.emit(CoreEvent::ModpackProgress(ModpackProgress {
+                current: 1,
+                total: 100,
+                filename: "Resolviendo mods desde CurseForge...".to_string(),
+            }));
+            if let Ok(resolved) =
+                crate::curseforge::CurseForgeClient::resolve_modpack_files(&scan.curseforge_file_ids)
+                    .await
+            {
+                scan.files_to_download.extend(resolved);
+            }
+        }
 
         let mut loader_version = scan.loader_version;
         let loader_lower = scan.loader.to_ascii_lowercase();
@@ -707,11 +732,7 @@ impl ModpackEngine {
         }
 
         if !scan.files_to_download.is_empty() {
-            let client = reqwest::Client::builder()
-                .user_agent("GhosttyLauncher/0.1.0 (contact@ghostty.dev)")
-                .timeout(Duration::from_secs(45))
-                .build()
-                .map_err(|e| e.to_string())?;
+            let client = crate::shared_http_client()?;
 
             let total = scan.files_to_download.len();
             let chunk_size = 6;
@@ -803,7 +824,11 @@ impl ModpackEngine {
                                 }
                             }
 
-                            let mut res = c.get(&url).send().await.map_err(|e| e.to_string())?;
+                            let dl_policy = crate::security::DownloadPolicy::public_https(512 * 1024 * 1024);
+                            crate::security::validate_download_url(&url, &dl_policy.allowed_hosts)?;
+                            let dl_client = crate::security::build_policy_http_client(&dl_policy)?;
+                            let _ = &c;
+                            let mut res = dl_client.get(&url).send().await.map_err(|e| e.to_string())?;
                             if !res.status().is_success() {
                                 return Err(format!("HTTP {} al descargar {}", res.status(), url));
                             }

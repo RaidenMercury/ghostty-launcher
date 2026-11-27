@@ -11,11 +11,27 @@ Item {
     property string placeholder: ""
     property int controlHeight: 34
     property bool compact: false
+    property bool searchable: false
+    property string filterText: ""
 
     signal valueSelected(string value)
 
+    readonly property var filteredOptions: {
+        var q = filterText.trim().toLowerCase()
+        if (!searchable || q.length === 0) return options
+        var out = []
+        for (var i = 0; i < options.length; i++) {
+            var opt = options[i]
+            if ((opt.label || "").toLowerCase().indexOf(q) >= 0 || (opt.value || "").toLowerCase().indexOf(q) >= 0) {
+                out.push(opt)
+            }
+        }
+        return out
+    }
+
     implicitHeight: controlHeight
-    implicitWidth: compact ? Math.max(115, btnRow.implicitWidth + 28) : 220
+    implicitWidth: compact ? Math.max(115, btnRow.implicitWidth + 28) : 200
+    Layout.minimumWidth: 0
     Layout.preferredHeight: controlHeight
 
     readonly property var selectedOption: {
@@ -141,54 +157,74 @@ Item {
             }
         }
 
-        contentItem: ListView {
-            implicitHeight: Math.min(260, contentHeight)
-            clip: true
-            spacing: 2
-            model: root.options
-            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+        onOpened: if (root.searchable) { root.filterText = ""; filterInput.forceActiveFocus() }
 
-            delegate: Rectangle {
-                width: ListView.view.width
-                height: 30
-                radius: 7
-                readonly property bool isSel: modelData.value === root.currentValue
-                color: isSel
-                    ? (root.theme ? root.theme.accentSoft : "#2210b981")
-                    : (optArea.containsMouse ? "#12ffffff" : "transparent")
+        contentItem: ColumnLayout {
+            spacing: root.searchable ? 6 : 0
 
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 10
-                    spacing: 6
-                    Text {
-                        Layout.fillWidth: true
-                        text: modelData.label
-                        color: isSel ? (root.theme ? root.theme.accent : "#10b981") : "#e2e7ef"
-                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                        font.pixelSize: 12
-                        font.weight: isSel ? Font.DemiBold : Font.Normal
-                        elide: Text.ElideRight
+            GlassInput {
+                id: filterInput
+                visible: root.searchable
+                Layout.fillWidth: true
+                theme: root.theme
+                boxHeight: 30
+                cornerRadius: 7
+                leftIcon: "search"
+                placeholderText: root.theme ? root.theme.tr("select_search_ph") : ""
+                text: root.filterText
+                onEdited: function(v) { root.filterText = v }
+            }
+
+            ListView {
+                Layout.fillWidth: true
+                implicitHeight: Math.min(260, contentHeight)
+                clip: true
+                spacing: 2
+                model: root.filteredOptions
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                delegate: Rectangle {
+                    width: ListView.view.width
+                    height: 30
+                    radius: 7
+                    readonly property bool isSel: modelData.value === root.currentValue
+                    color: isSel
+                        ? (root.theme ? root.theme.accentSoft : "#2210b981")
+                        : (optArea.containsMouse ? "#12ffffff" : "transparent")
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 10
+                        spacing: 6
+                        Text {
+                            Layout.fillWidth: true
+                            text: modelData.label
+                            color: isSel ? (root.theme ? root.theme.accent : "#10b981") : "#e2e7ef"
+                            font.family: (modelData.previewFont && modelData.previewFont.length > 0) ? modelData.previewFont : (root.theme ? root.theme.bodyFont : "Sans Serif")
+                            font.pixelSize: 12
+                            font.weight: isSel ? Font.DemiBold : Font.Normal
+                            elide: Text.ElideRight
+                        }
+                        Text {
+                            visible: (modelData.badge || "").length > 0
+                            text: modelData.badge || ""
+                            color: isSel ? (root.theme ? root.theme.accent : "#10b981") : "#6b7280"
+                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                            font.pixelSize: 10
+                            font.weight: Font.Bold
+                        }
                     }
-                    Text {
-                        visible: (modelData.badge || "").length > 0
-                        text: modelData.badge || ""
-                        color: isSel ? (root.theme ? root.theme.accent : "#10b981") : "#6b7280"
-                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                        font.pixelSize: 10
-                        font.weight: Font.Bold
-                    }
-                }
 
-                MouseArea {
-                    id: optArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        menuPopup.close()
-                        root.valueSelected(modelData.value)
+                    MouseArea {
+                        id: optArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            menuPopup.close()
+                            root.valueSelected(modelData.value)
+                        }
                     }
                 }
             }

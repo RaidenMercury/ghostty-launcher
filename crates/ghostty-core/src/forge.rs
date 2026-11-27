@@ -21,6 +21,7 @@ impl ForgeInstaller {
         loader: &str,
         requested: Option<&str>,
     ) -> Result<String, String> {
+        let mc_version = crate::security::validate_single_segment(mc_version)?;
         let loader = loader.to_ascii_lowercase();
         if loader != "forge" && loader != "neoforge" {
             return Err(format!("Loader '{loader}' no es Forge ni NeoForge"));
@@ -34,8 +35,8 @@ impl ForgeInstaller {
         ensure_vanilla(&root, mc_version).await?;
 
         let version = match requested.map(str::trim).filter(|v| !v.is_empty()) {
-            Some(v) => v.to_string(),
-            None => latest_version(mc_version, &loader).await?,
+            Some(v) => crate::security::validate_single_segment(v)?.to_string(),
+            None => crate::security::validate_single_segment(&latest_version(mc_version, &loader).await?)?.to_string(),
         };
 
         let (url, file_name) = installer_url(mc_version, &loader, &version)?;
@@ -116,14 +117,11 @@ async fn ensure_vanilla(root: &Path, mc_version: &str) -> Result<(), String> {
         return Ok(());
     }
 
-    let client = reqwest::Client::builder()
-        .user_agent("GhosttyLauncher/0.1.0 (forge-install)")
-        .timeout(std::time::Duration::from_secs(120))
-        .build()
-        .map_err(|e| e.to_string())?;
+    let client = crate::shared_http_client()?;
 
     let manifest: Value = client
         .get("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")
+        .timeout(std::time::Duration::from_secs(120))
         .send()
         .await
         .map_err(|e| format!("No se pudo leer el manifiesto de Mojang: {e}"))?
@@ -159,15 +157,12 @@ async fn ensure_vanilla(root: &Path, mc_version: &str) -> Result<(), String> {
 }
 
 async fn latest_version(mc_version: &str, loader: &str) -> Result<String, String> {
-    let client = reqwest::Client::builder()
-        .user_agent("GhosttyLauncher/0.1.0 (loader-meta)")
-        .timeout(std::time::Duration::from_secs(30))
-        .build()
-        .map_err(|e| e.to_string())?;
+    let client = crate::shared_http_client()?;
 
     if loader == "forge" {
         let promos: Value = client
             .get("https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json")
+            .timeout(std::time::Duration::from_secs(30))
             .send()
             .await
             .map_err(|e| format!("No se pudo consultar Forge: {e}"))?
@@ -252,6 +247,7 @@ fn required_java_major(mc_version: &str) -> u32 {
     match parts.as_slice() {
         [major, ..] if *major >= 24 => 25,
         [1, minor, ..] if *minor >= 21 => 21,
+        [1, 20, patch, ..] if *patch >= 5 => 21,
         [1, minor, ..] if *minor >= 17 => 17,
         [1, 16, ..] => 16,
         _ => {
@@ -276,36 +272,23 @@ fn find_java(min_major: u32) -> Result<std::path::PathBuf, String> {
     runtimes
         .iter()
         .find(|r| r.major_version >= min_major)
-        .or_else(|| runtimes.last())
         .map(|r| std::path::PathBuf::from(&r.path))
         .ok_or_else(|| {
             format!(
-                "No hay Java instalado. Instala un JRE {min_major}+ desde Ajustes → Java Runtime."
+                "No hay Java {min_major}+ instalado. Instala un JRE {min_major}+ desde Ajustes → Java Runtime."
             )
         })
 }
 
 async fn download(url: &str, dest: &Path) -> Result<(), String> {
-    let client = reqwest::Client::builder()
-        .user_agent("GhosttyLauncher/0.1.0")
-        .timeout(std::time::Duration::from_secs(600))
-        .build()
-        .map_err(|e| e.to_string())?;
-
-    let response = client
-        .get(url)
-        .send()
-        .await
-        .map_err(|e| format!("Fallo de red: {e}"))?;
-    if !response.status().is_success() {
-        return Err(format!("HTTP {} descargando {url}", response.status()));
-    }
-
-    if let Some(parent) = dest.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
-    let bytes = response.bytes().await.map_err(|e| e.to_string())?;
-    std::fs::write(dest, &bytes).map_err(|e| e.to_string())?;
+    let policy = crate::security::DownloadPolicy::public_https(512 * 1024 * 1024);
+    crate::security::download_verified_to_file(
+        &policy,
+        url,
+        None::<&crate::security::ExpectedHash>,
+        dest,
+    )
+    .await?;
     Ok(())
 }
 

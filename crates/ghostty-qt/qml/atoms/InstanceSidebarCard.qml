@@ -5,7 +5,14 @@ import ".."
 Item {
     id: root
     property var theme
-    property var itemData
+    property var itemData: null
+    property string instId: itemData ? (itemData.id || "") : ""
+    property string instName: itemData ? (itemData.name || "") : ""
+    property string instLoader: itemData ? (itemData.loader || "") : ""
+    property string instVersion: itemData ? (itemData.mc_version || "") : ""
+    property string instIcon: itemData ? (itemData.icon || "minecraft") : "minecraft"
+    property bool instFavorite: itemData ? !!itemData.favorite : false
+    property int instRamMb: itemData ? (itemData.memory_max_mb || 4096) : 4096
     property Item dragScopeItem: null
     property bool isSelected: false
     property bool isRunning: false
@@ -27,8 +34,8 @@ Item {
         id: cardFrame
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.leftMargin: 8
-        anchors.rightMargin: 8
+        anchors.leftMargin: 26
+        anchors.rightMargin: 26
         y: 0
         height: parent.height
         scale: root.isDragging ? 1.028 : ((cardArea.pressed || dragArea.pressed) ? 0.985 : 1.0)
@@ -93,7 +100,7 @@ Item {
 
         SoftGlow {
             visible: root.isDragging
-            anchors.fill: parent; z: -1; radius: 11; shadowOnly: true; shadowColor: "#d9000000"; shadowBlur: 0.85; shadowOffsetY: 10
+            anchors.fill: parent; z: -1; radius: 11; shadowOnly: true; shadowColor: "#99000000"; shadowBlur: 0.68; shadowOffsetY: 6
         }
 
         RowLayout {
@@ -156,7 +163,7 @@ Item {
                 InstanceIcon {
                     anchors.centerIn: parent
                     width: 32; height: 32
-                    iconSource: root.itemData ? (root.itemData.icon || "minecraft") : "minecraft"
+                    iconSource: root.instIcon
                 }
             }
 
@@ -167,7 +174,7 @@ Item {
                 spacing: 3
                 Text {
                     Layout.fillWidth: true
-                    text: root.itemData ? (root.itemData.name || "") : ""
+                    text: root.instName
                     color: (root.isSelected || fullHover.containsMouse) ? "#f4f6f9" : "#d1d5db"
                     font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                     font.pixelSize: 13
@@ -176,9 +183,7 @@ Item {
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: root.itemData
-                        ? ((root.itemData.loader || "").toUpperCase() + " · " + (root.itemData.mc_version || "") + " · " + Math.round((root.itemData.memory_max_mb || 4096) / 1024) + "G")
-                        : ""
+                    text: root.instLoader.toUpperCase() + " · " + root.instVersion + " · " + Math.round(root.instRamMb / 1024) + "G"
                     color: "#9ca3af"
                     font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                     font.features: root.theme ? root.theme.tnumFeatures : ({})
@@ -191,13 +196,24 @@ Item {
             ColumnLayout {
                 Layout.alignment: Qt.AlignVCenter
                 spacing: 6
-                Rectangle {
+                Item {
                     Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredWidth: 7
-                    Layout.preferredHeight: 7
-                    radius: 3.5
-                    color: root.isRunning ? "#34d399" : (root.theme ? root.theme.accent : "#10b981")
-                    opacity: (root.isSelected || root.isRunning) ? 1.0 : 0.0
+                    Layout.preferredWidth: 11
+                    Layout.preferredHeight: 11
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 7; height: 7; radius: 3.5
+                        color: root.theme ? root.theme.accent : "#10b981"
+                        visible: root.isSelected && !root.isRunning
+                    }
+                    Icon {
+                        anchors.centerIn: parent
+                        width: 11; height: 11; size: 11
+                        name: "loader"
+                        spinning: root.isRunning && root.visible
+                        visible: root.isRunning
+                        color: "#34d399"
+                    }
                 }
                 Item {
                     Layout.preferredWidth: 22
@@ -206,8 +222,8 @@ Item {
                         anchors.centerIn: parent
                         width: 14; height: 14
                         name: "star"
-                        filled: root.itemData && !!root.itemData.favorite
-                        color: (root.itemData && root.itemData.favorite)
+                        filled: root.instFavorite
+                        color: root.instFavorite
                             ? "#f43f5e"
                             : (favArea.containsMouse ? "#e2e7ef" : "#6b7280")
                     }

@@ -30,9 +30,13 @@ Item {
         targetMeta = meta || ""
         isFavorite = !!fav
         isPlaying = !!playing
-        menuX = Math.max(12, Math.min(mx, width - 252))
-        menuY = Math.max(12, Math.min(my, height - 420))
         isOpen = true
+        Qt.callLater(function() {
+            var mw = Math.max(256, Math.min(340, menuCol.implicitWidth + 24))
+            var mh = Math.min(height - 56, menuCol.implicitHeight + 16)
+            menuX = Math.max(12, Math.min(mx, width - mw - 12))
+            menuY = Math.max(12, Math.min(my, height - mh - 46))
+        })
     }
 
     MouseArea {
@@ -43,10 +47,10 @@ Item {
 
     Item {
         id: menuBoxFrame
-        x: root.menuX
-        y: root.menuY
-        width: 240
-        height: menuCol.implicitHeight + 16
+        x: Math.max(12, Math.min(root.menuX, root.width - width - 12))
+        y: Math.max(12, Math.min(root.menuY, root.height - height - 46))
+        width: Math.max(256, Math.min(340, menuCol.implicitWidth + 24))
+        height: Math.min(root.height > 80 ? (root.height - 58) : 480, menuCol.implicitHeight + 16)
         scale: root.isOpen ? 1.0 : 0.965
         Behavior on scale { NumberAnimation { duration: 130; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.16, 1.0, 0.3, 1.0] } }
 
@@ -132,7 +136,7 @@ Item {
                         if (root.updateVersion.length > 0) {
                             items.push({ id: "mod_update", label: T ? T.tr("ctx_mod_update") : "Actualizar archivo", icon: "upload", accent: true, shortcut: root.updateVersion })
                         }
-                        items.push({ id: "mod_pin", label: root.isPinnedMod ? (T ? T.tr("ctx_mod_unpin") : "Desfijar versión") : (T ? T.tr("ctx_mod_pin") : "Fijar versión (Pin Lock)"), icon: "pin", shortcut: "" })
+                        items.push({ id: "mod_pin", label: root.isPinnedMod ? (T ? T.tr("ctx_mod_unpin") : "Desfijar versión") : (T ? T.tr("ctx_mod_pin") : "Fijar versión"), icon: "pin", shortcut: "" })
                         items.push({ id: "mod_toggle", label: root.isEnabledMod ? (T ? T.tr("ctx_mod_disable") : "Desactivar en esta estancia") : (T ? T.tr("ctx_mod_enable") : "Activar en esta estancia"), icon: "check", shortcut: "" })
                         items.push({ id: "open_folder", label: T ? T.tr("ctx_open_parent_folder") : "Abrir carpeta contenedora", icon: "folder", shortcut: "" })
                         items.push({ id: "divider", divider: true })
@@ -141,24 +145,19 @@ Item {
                     }
                     return [
                         { id: root.isPlaying ? "stop" : "launch", label: root.isPlaying ? (T ? T.tr("ctx_stop_running") : "Detener Estancia en Juego") : ((T ? T.tr("ctx_play_prefix") : "Jugar ") + root.targetName), icon: root.isPlaying ? "square" : "play", accent: !root.isPlaying, danger: root.isPlaying, shortcut: "Enter" },
-                        { id: "new_instance", label: T ? T.tr("ctx_new_instance") : "Nueva Estancia", icon: "plus", shortcut: "Alt+N" },
-                        { id: "import_modpack", label: T ? T.tr("ctx_import_modpack") : "Importar Modpack (.mrpack)", icon: "upload", shortcut: "Alt+I" },
                         { id: "divider1", divider: true },
                         { id: "toggle_favorite", label: root.isFavorite ? (T ? T.tr("ctx_fav_remove") : "Quitar de Favoritos") : (T ? T.tr("ctx_fav_add") : "Añadir a Favoritos"), icon: "star", shortcut: "" },
                         { id: "assign_group", label: T ? T.tr("ctx_assign_group") : "Añadir a grupo...", icon: "folder", shortcut: "" },
                         { id: "change_icon", label: T ? T.tr("ctx_change_icon") : "Cambiar Icono...", icon: "palette", shortcut: "" },
                         { id: "duplicate", label: T ? T.tr("ctx_duplicate") : "Duplicar Estancia", icon: "copy", shortcut: "" },
-                        { id: "delete_instance", label: T ? T.tr("ctx_delete_inst") : "Eliminar Estancia", icon: "trash", danger: true, shortcut: "" },
                         { id: "divider2", divider: true },
                         { id: "open_mods", label: T ? T.tr("ctx_open_mods") : "Gestor de Mods", icon: "package", shortcut: "Alt+3" },
                         { id: "open_discover", label: T ? T.tr("ctx_open_discover") : "Explorar Catálogo", icon: "compass", shortcut: "Alt+2" },
                         { id: "instance_settings", label: T ? T.tr("ctx_inst_settings") : "Ajustes de la Estancia", icon: "sliders", shortcut: "" },
                         { id: "open_folder", label: T ? T.tr("ctx_open_folder") : "Abrir Carpeta de Archivos", icon: "folder", shortcut: "" },
-                        { id: "divider3", divider: true },
-                        { id: "open_accounts", label: T ? T.tr("ctx_accounts_skins") : "Cuentas y Estudio de Skin...", icon: "user", shortcut: "" },
                         { id: "open_logs", label: T ? T.tr("ctx_logs_console") : "Consola de Logs JVM", icon: "terminal", shortcut: "" },
-                        { id: "cycle_theme", label: T ? T.tr("ctx_cycle_theme") : "Cambiar Tema", icon: "palette", shortcut: root.theme ? root.theme.currentPreset.label : "" },
-                        { id: "open_settings", label: T ? T.tr("ctx_global_settings") : "Configuración Global...", icon: "settings", shortcut: "Alt+4" }
+                        { id: "divider3", divider: true },
+                        { id: "delete_instance", label: T ? T.tr("ctx_delete_inst") : "Eliminar Estancia", icon: "trash", danger: true, shortcut: "" }
                     ]
                 }
 
@@ -192,8 +191,9 @@ Item {
                             spacing: 8
 
                             Icon {
-                                width: 13
-                                height: 13
+                                Layout.preferredWidth: 13
+                                Layout.preferredHeight: 13
+                                size: 13
                                 name: modelData.icon || "box"
                                 filled: modelData.icon === "play" || modelData.icon === "square"
                                 color: modelData.danger ? "#f87171" :

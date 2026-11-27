@@ -1,82 +1,403 @@
-name: Multi-Platform Release (Linux, Windows, macOS)
+name: CI & Release (Qt 6 Linux / Windows / macOS)
 
 on:
   push:
-    tags:
-      - 'v*'
+    tags: ['v*']
+    branches: ['main', 'master', 'feat/native-ui']
+  pull_request:
+    branches: ['main', 'master']
   workflow_dispatch:
 
-jobs:
-  build-and-release:
-    permissions:
-      contents: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: 'ubuntu-22.04'
-            args: '--bundles appimage,deb,rpm'
-          - platform: 'windows-latest'
-            args: '--bundles nsis'
-          - platform: 'macos-latest'
-            args: '--bundles dmg'
+permissions:
+  contents: read
 
-    runs-on: ${{ matrix.platform }}
+env:
+  APP_VERSION: '0.1.2'
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: 'npm'
+          persist-credentials: false
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Install Linux Qt6 & packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libgl1-mesa-dev \
+            libegl1-mesa-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-0 \
+            libxcb-cursor0 \
+            libwayland-dev \
+            patchelf \
+            flatpak \
+            flatpak-builder
+
+      - name: Install Qt 6.8
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.*'
+          modules: 'qtdeclarative qtwayland qtimageformats'
+
+      - name: Check i18n & QML lint
+        run: |
+          python3 scripts/check-qml-i18n.py
+          QML_LINT="$(qmake6 -query QT_INSTALL_BINS)/qmllint"
+          "$QML_LINT" crates/ghostty-qt/qml/*.qml crates/ghostty-qt/qml/atoms/*.qml crates/ghostty-qt/qml/settings/*.qml
+
+      - name: Formatting, Clippy & Tests
+        run: |
+          cargo fmt -p ghostty-qt -- --check
+          cargo clippy --no-deps -p ghostty-qt -- -D warnings
+          cargo test -p ghostty-core && cargo test -p ghostty-qt
+
+      - name: Build release binary
+        env:
+          CURSEFORGE_PROXY_URL: ${{ vars.CURSEFORGE_PROXY_URL }}
+        run: cargo build -p ghostty-qt --release
+
+      - name: Cache linuxdeploy tools
+        id: cache-linuxdeploy
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/tauri
+          key: linuxdeploy-qt6-x86_64-v1
+
+      - name: Download linuxdeploy tools
+        if: steps.cache-linuxdeploy.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$HOME/.cache/tauri"
+          curl -fsSL -o "$HOME/.cache/tauri/linuxdeploy-07333c6-x86_64.AppImage" \
+            https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          curl -fsSL -o "$HOME/.cache/tauri/linuxdeploy-plugin-appimage.AppImage" \
+            https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/continuous/linuxdeploy-plugin-appimage-x86_64.AppImage
+          chmod +x "$HOME/.cache/tauri/"*.AppImage
+
+      - name: Package AppImage
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: bash scripts/package-qt-appimage.sh
+
+      - name: Headless visual regression capture
+        run: |
+          mkdir -p /tmp/ghostty_ci_captures
+          APPIMAGE_EXTRACT_AND_RUN=1 QT_QPA_PLATFORM=offscreen GHOSTTY_CAPTURE_DIR=/tmp/ghostty_ci_captures \
+            timeout 45 target/release/bundle/appimage/GhosttyLauncher-Qt_${{ env.APP_VERSION }}_amd64.AppImage
+
+      - name: Package .deb and .rpm via nFPM
+        run: |
+          mkdir -p target/release/bundle/linux
+          cp target/release/bundle/appimage/GhosttyLauncher-Qt_${{ env.APP_VERSION }}_amd64.AppImage target/release/bundle/linux/
+
+          curl -fsSL -o /tmp/nfpm.tar.gz \
+            https://github.com/goreleaser/nfpm/releases/download/v2.41.1/nfpm_2.41.1_Linux_x86_64.tar.gz
+          tar -xzf /tmp/nfpm.tar.gz -C /tmp nfpm
+          chmod +x /tmp/nfpm
+
+          cat > /tmp/ghostty-launcher-wrapper <<'EOF'
+          #!/usr/bin/env sh
+          set -eu
+          HERE="/opt/ghostty-launcher"
+          export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          export QT_PLUGIN_PATH="$HERE/usr/plugins"
+          export QML2_IMPORT_PATH="$HERE/usr/qml"
+          export QML_IMPORT_PATH="$HERE/usr/qml"
+          export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-wayland;xcb}"
+          exec "$HERE/usr/bin/ghostty-qt" "$@"
+          EOF
+          chmod +x /tmp/ghostty-launcher-wrapper
+
+          cat > /tmp/ghostty-launcher.desktop <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=Ghostty Launcher
+          Comment=Native Qt6 QML Minecraft & Horizon Launcher
+          Exec=ghostty-launcher
+          Icon=ghostty-launcher
+          Categories=Game;
+          Terminal=false
+          EOF
+
+          cat > /tmp/nfpm.yaml <<EOF
+          name: ghostty-launcher
+          arch: amd64
+          platform: linux
+          version: "${{ env.APP_VERSION }}"
+          section: games
+          priority: optional
+          maintainer: "RaidenMercury <melendez.alejandroluis@gmail.com>"
+          description: "Fast, native Qt 6 QML + Rust Minecraft & Horizon Launcher"
+          homepage: "https://github.com/RaidenMercury/ghostty-launcher"
+          license: "GPL-3.0"
+          contents:
+            - src: target/release/bundle/appimage/GhosttyLauncher-Qt.AppDir/usr
+              dst: /opt/ghostty-launcher/usr
+            - src: /tmp/ghostty-launcher-wrapper
+              dst: /usr/bin/ghostty-launcher
+              file_info:
+                mode: 0755
+            - src: /tmp/ghostty-launcher.desktop
+              dst: /usr/share/applications/ghostty-launcher.desktop
+            - src: crates/ghostty-qt/assets/icons/appimage.png
+              dst: /usr/share/icons/hicolor/256x256/apps/ghostty-launcher.png
+          EOF
+
+          /tmp/nfpm package --config /tmp/nfpm.yaml --packager deb \
+            --target "target/release/bundle/linux/GhosttyLauncher-Qt_${{ env.APP_VERSION }}_amd64.deb"
+          /tmp/nfpm package --config /tmp/nfpm.yaml --packager rpm \
+            --target "target/release/bundle/linux/GhosttyLauncher-Qt_${{ env.APP_VERSION }}_x86_64.rpm"
+
+      - name: Package .flatpak bundle
+        run: |
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.freedesktop.Platform//24.08 org.freedesktop.Sdk//24.08
+
+          mkdir -p /tmp/flatpak-stage/app-bundle
+          cp -a target/release/bundle/appimage/GhosttyLauncher-Qt.AppDir/usr /tmp/flatpak-stage/app-bundle/
+          cp crates/ghostty-qt/assets/icons/appimage.png /tmp/flatpak-stage/com.ghostty.Launcher.png
+
+          cat > /tmp/flatpak-stage/com.ghostty.Launcher.desktop <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=Ghostty Launcher
+          Comment=Native Qt6 QML Minecraft & Horizon Launcher
+          Exec=ghostty-launcher
+          Icon=com.ghostty.Launcher
+          Categories=Game;
+          Terminal=false
+          EOF
+
+          cat > /tmp/flatpak-stage/ghostty-launcher.sh <<'EOF'
+          #!/usr/bin/env sh
+          set -eu
+          HERE="/app/ghostty-launcher"
+          export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          export QT_PLUGIN_PATH="$HERE/usr/plugins"
+          export QML2_IMPORT_PATH="$HERE/usr/qml"
+          export QML_IMPORT_PATH="$HERE/usr/qml"
+          export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-wayland;xcb}"
+          exec "$HERE/usr/bin/ghostty-qt" "$@"
+          EOF
+          chmod +x /tmp/flatpak-stage/ghostty-launcher.sh
+
+          cat > /tmp/flatpak-stage/com.ghostty.Launcher.yml <<'EOF'
+          app-id: com.ghostty.Launcher
+          runtime: org.freedesktop.Platform
+          runtime-version: '24.08'
+          sdk: org.freedesktop.Sdk
+          command: ghostty-launcher
+          finish-args:
+            - --share=network
+            - --share=ipc
+            - --socket=wayland
+            - --socket=fallback-x11
+            - --socket=pulseaudio
+            - --device=dri
+            - --filesystem=xdg-data/GhosttyLauncher:create
+            - --filesystem=xdg-download:ro
+          modules:
+            - name: ghostty-launcher
+              buildsystem: simple
+              build-commands:
+                - mkdir -p /app/ghostty-launcher /app/bin /app/share/applications /app/share/icons/hicolor/256x256/apps
+                - cp -a app-bundle/usr /app/ghostty-launcher/
+                - install -Dm755 ghostty-launcher.sh /app/bin/ghostty-launcher
+                - install -Dm644 com.ghostty.Launcher.desktop /app/share/applications/com.ghostty.Launcher.desktop
+                - install -Dm644 com.ghostty.Launcher.png /app/share/icons/hicolor/256x256/apps/com.ghostty.Launcher.png
+              sources:
+                - type: dir
+                  path: .
+          EOF
+
+          flatpak-builder --user --force-clean --repo=/tmp/flatpak-repo \
+            /tmp/flatpak-build /tmp/flatpak-stage/com.ghostty.Launcher.yml
+          flatpak build-bundle /tmp/flatpak-repo \
+            "target/release/bundle/linux/GhosttyLauncher-Qt_${{ env.APP_VERSION }}_x86_64.flatpak" \
+            com.ghostty.Launcher
+
+      - name: Upload headless screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: headless-captures-linux
+          path: /tmp/ghostty_ci_captures/*.png
+          retention-days: 14
+
+      - name: Upload Linux packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-packages
+          path: target/release/bundle/linux/*
+          retention-days: 14
+
+  build-windows:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Install Linux system dependencies
-        if: matrix.platform == 'ubuntu-22.04'
+      - name: Install Qt 6.8 (MSVC 2022)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.*'
+          arch: 'win64_msvc2022_64'
+          modules: 'qtdeclarative qtimageformats'
+
+      - name: Build release binary
+        env:
+          CURSEFORGE_PROXY_URL: ${{ vars.CURSEFORGE_PROXY_URL }}
+        run: cargo build -p ghostty-qt --release
+
+      - name: Deploy Qt6 runtime & build Windows installer (.exe) + portable (.zip)
+        shell: pwsh
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libssl-dev libgtk-3-dev libxdo-dev
+          $stage = "target/release/bundle/windows/GhosttyLauncher"
+          $outDir = "target/release/bundle/windows-out"
+          New-Item -ItemType Directory -Force -Path $stage, $outDir | Out-Null
+          Copy-Item "target/release/ghostty-qt.exe" "$stage/GhosttyLauncher.exe"
+          windeployqt --release --no-translations --qmldir "crates/ghostty-qt/qml" "$stage/GhosttyLauncher.exe"
 
-      - name: Install Frontend Dependencies
-        run: npm ci || npm install
+          Compress-Archive -Path "$stage/*" -DestinationPath "$outDir/GhosttyLauncher-Qt_${{ env.APP_VERSION }}_x64-portable.zip" -Force
 
-      - name: Build and Package Tauri App
-        uses: tauri-apps/tauri-action@v0
+          $nsi = @"
+          !include "MUI2.nsh"
+          Name "Ghostty Launcher"
+          OutFile "$($outDir.Replace('/', '\'))\GhosttyLauncher-Qt_${{ env.APP_VERSION }}_x64-setup.exe"
+          InstallDir "`$LOCALAPPDATA\Programs\GhosttyLauncher"
+          RequestExecutionLevel user
+          !insertmacro MUI_PAGE_WELCOME
+          !insertmacro MUI_PAGE_DIRECTORY
+          !insertmacro MUI_PAGE_INSTFILES
+          !insertmacro MUI_PAGE_FINISH
+          !insertmacro MUI_LANGUAGE "Spanish"
+          !insertmacro MUI_LANGUAGE "English"
+          Section "Install"
+            SetOutPath "`$INSTDIR"
+            File /r "$($stage.Replace('/', '\'))\*.*"
+            CreateDirectory "`$SMPROGRAMS\Ghostty Launcher"
+            CreateShortcut "`$SMPROGRAMS\Ghostty Launcher\Ghostty Launcher.lnk" "`$INSTDIR\GhosttyLauncher.exe"
+            CreateShortcut "`$DESKTOP\Ghostty Launcher.lnk" "`$INSTDIR\GhosttyLauncher.exe"
+            WriteUninstaller "`$INSTDIR\Uninstall.exe"
+          SectionEnd
+          Section "Uninstall"
+            Delete "`$DESKTOP\Ghostty Launcher.lnk"
+            RMDir /r "`$SMPROGRAMS\Ghostty Launcher"
+            RMDir /r "`$INSTDIR"
+          SectionEnd
+          "@
+          Set-Content -Path "installer.nsi" -Value $nsi -Encoding UTF8
+          makensis installer.nsi
+
+      - name: Upload Windows packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-packages
+          path: target/release/bundle/windows-out/*
+          retention-days: 14
+
+  build-macos:
+    runs-on: macos-14
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Qt 6.8
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.*'
+          modules: 'qtdeclarative qtimageformats'
+
+      - name: Build release binary
+        env:
+          CURSEFORGE_PROXY_URL: ${{ vars.CURSEFORGE_PROXY_URL }}
+        run: cargo build -p ghostty-qt --release
+
+      - name: Bundle .app & create .dmg
+        run: |
+          APP="target/release/bundle/macos/GhosttyLauncher.app"
+          OUT="target/release/bundle/macos-out"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$OUT"
+          cp target/release/ghostty-qt "$APP/Contents/MacOS/ghostty-qt"
+          cp crates/ghostty-qt/assets/icons/appimage.png "$APP/Contents/Resources/AppIcon.png"
+
+          cat > "$APP/Contents/Info.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>Ghostty Launcher</string>
+            <key>CFBundleDisplayName</key><string>Ghostty Launcher</string>
+            <key>CFBundleIdentifier</key><string>com.ghostty.launcher</string>
+            <key>CFBundleVersion</key><string>${{ env.APP_VERSION }}</string>
+            <key>CFBundleShortVersionString</key><string>${{ env.APP_VERSION }}</string>
+            <key>CFBundleExecutable</key><string>ghostty-qt</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict>
+          </plist>
+          EOF
+
+          macdeployqt "$APP" -qmldir=crates/ghostty-qt/qml -always-overwrite
+          hdiutil create -volname "Ghostty Launcher" \
+            -srcfolder "$APP" \
+            -ov -format UDZO \
+            "$OUT/GhosttyLauncher-Qt_${{ env.APP_VERSION }}_arm64.dmg"
+
+      - name: Upload macOS packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-packages
+          path: target/release/bundle/macos-out/*.dmg
+          retention-days: 14
+
+  publish-release:
+    needs: [build-linux, build-windows, build-macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist-all
+
+      - name: Collect release assets
+        run: |
+          mkdir -p release-assets
+          find dist-all -maxdepth 2 -type f \( \
+            -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.flatpak' \
+            -o -name '*.exe' -o -name '*.zip' -o -name '*.dmg' \
+          \) -exec cp {} release-assets/ \;
+          ls -lh release-assets/
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tagName: ${{ github.ref_name }}
-          releaseName: 'Ghostty Launcher ${{ github.ref_name }}'
-          releaseBody: |
-            ## Ghostty Launcher ${{ github.ref_name }} — Release Notes
-
-            Esta versión v0.1.2 implementa el endurecimiento de seguridad integral del launcher, mitigando vectores de ejecución de comandos en Windows, previniendo path traversal en el manejo de contenido e instancias, y blindando la subida de paquetes temporales.
-
-            ### Resumen de Correcciones y Soluciones
-
-            * **Seguridad en Apertura de URLs Externas (Windows):**
-              - Mitigación de inyección de comandos en `open_external_url` en Windows: sustitución de `cmd.exe /C start` por invocación directa vía `rundll32 url.dll,FileProtocolHandler`, evitando la ruptura o inyección provocada por caracteres de control (`&`, `|`, newlines) en URLs con parámetros de búsqueda.
-
-            * **Protección contra Path Traversal en Gestor de Contenido:**
-              - Saneamiento y validación estricta de nombres de archivo en `delete_content` y `toggle_content` mediante `safe_content_path`, impidiendo secuencias de escape de directorio (`../`) y asegurando que las operaciones se limiten estrictamente a la carpeta de mods/paquetes.
-
-            * **Blindaje de Archivos Temporales de Subida:**
-              - Validación estricta en `append_upload_chunk` y `finish_upload` mediante `validate_cache_temp_path`, restringiendo la escritura exclusivamente a archivos generados con prefijo `upload_` dentro de la carpeta `caches/` del launcher.
-
-            * **Aislamiento y Validación de Identificadores de Instancia:**
-              - Validación de formato para `instance_id` (`is_valid_instance_id`) y verificación de confinamiento en `get_instance_dir` y `delete_instance`, garantizando que ninguna llamada pueda escapar del directorio raíz de instancias.
-
-            ---
-
-            ### Paquetes y Extensiones Disponibles en este Release:
-            - **Linux:** `.AppImage` (Universal ejecutable portable), `.deb` (Debian, Ubuntu, Mint) y `.rpm` (Fedora, RHEL, openSUSE).
-            - **Windows:** Instalador `.exe` (NSIS) de 64 bits.
-            - **macOS:** Imagen de disco `.dmg` (Universal para procesadores Intel y Apple Silicon).
-          releaseDraft: false
-          prerelease: false
-          args: ${{ matrix.args }}
-

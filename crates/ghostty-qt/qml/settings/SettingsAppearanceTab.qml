@@ -29,20 +29,20 @@ ColumnLayout {
     // IDIOMA DEL LAUNCHER
     ColumnLayout {
         Layout.fillWidth: true; spacing: 8
-        Text { text: "IDIOMA DEL LAUNCHER"; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
-        Text { text: "Elige el idioma de la interfaz de usuario."; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+        Text { text: root.theme ? root.theme.tr("lang_section_title") : ""; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
+        Text { text: root.theme ? root.theme.tr("lang_section_sub") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
         Row {
             spacing: 10
             GhostButton {
                 theme: root.theme; buttonHeight: 36; horizontalPadding: 18
-                variant: (root.theme && root.theme.language === "es") ? "primary" : "ghost"
-                text: "Español"; iconName: (root.theme && root.theme.language === "es") ? "check" : ""
+                variant: (root.theme && root.theme.language === "es") ? "accent_subtle" : "ghost"
+                text: root.theme ? root.theme.tr("lang_es") : ""; iconName: (root.theme && root.theme.language === "es") ? "check" : ""
                 onClicked: if (root.theme) { root.theme.language = "es"; root.themeMutated() }
             }
             GhostButton {
                 theme: root.theme; buttonHeight: 36; horizontalPadding: 18
-                variant: (root.theme && root.theme.language === "en") ? "primary" : "ghost"
-                text: "English"; iconName: (root.theme && root.theme.language === "en") ? "check" : ""
+                variant: (root.theme && root.theme.language === "en") ? "accent_subtle" : "ghost"
+                text: root.theme ? root.theme.tr("lang_en") : ""; iconName: (root.theme && root.theme.language === "en") ? "check" : ""
                 onClicked: if (root.theme) { root.theme.language = "en"; root.themeMutated() }
             }
         }
@@ -50,20 +50,20 @@ ColumnLayout {
 
     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.theme ? root.theme.borderHairline : "#0fffffff" }
 
-    // ESCALA DE LA INTERFAZ (4 cards exactas a 04_wk_settings_appearance.png)
+    // ESCALA DE LA INTERFAZ
     ColumnLayout {
         Layout.fillWidth: true; spacing: 8
-        Text { text: "ESCALA DE LA INTERFAZ"; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
-        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Reescala dinámicamente toda la interfaz para pantallas de menor resolución (720p, Steam Deck) o monitores grandes sin romper el diseño."; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+        Text { text: root.theme ? root.theme.tr("ui_scale_title") : ""; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
+        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: root.theme ? root.theme.tr("ui_scale_sub") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
 
         RowLayout {
             Layout.fillWidth: true; Layout.topMargin: 4; spacing: 10
             Repeater {
                 model: [
-                    { v: 0.90, title: "Compacta", pct: "90%" },
-                    { v: 1.00, title: "Estándar", pct: "100%" },
-                    { v: 1.08, title: "Cómoda",   pct: "108%" },
-                    { v: 1.15, title: "Amplia",   pct: "115%" }
+                    { v: 0.90, titleKey: "scale_compact",     pct: "90%" },
+                    { v: 1.00, titleKey: "scale_standard",    pct: "100%" },
+                    { v: 1.08, titleKey: "scale_comfortable", pct: "108%" },
+                    { v: 1.15, titleKey: "scale_wide",        pct: "115%" }
                 ]
                 delegate: Rectangle {
                     id: scaleCard
@@ -84,7 +84,7 @@ ColumnLayout {
                         anchors.fill: parent; anchors.margins: 11; spacing: 3
                         RowLayout {
                             Layout.fillWidth: true
-                            Text { Layout.fillWidth: true; text: modelData.title; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.DemiBold }
+                            Text { Layout.fillWidth: true; text: root.theme ? root.theme.tr(modelData.titleKey) : ""; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.DemiBold }
                             Text { visible: scaleCard.active; text: "✓"; color: root.theme ? root.theme.accent : "#10b981"; font.pixelSize: 12; font.bold: true }
                         }
                         Text { text: modelData.pct; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.features: root.theme ? root.theme.tnumFeatures : ({}); font.pixelSize: 11 }
@@ -97,63 +97,56 @@ ColumnLayout {
 
     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.theme ? root.theme.borderHairline : "#0fffffff" }
 
-    // TIPOGRAFÍA DEL LAUNCHER
+    // TIPOGRAFÍA DEL LAUNCHER (Lista desplegable buscable: embebidas + todas las fuentes del sistema)
+    readonly property var fontDropdownOptions: {
+        var builtinBadge = root.theme ? root.theme.tr("font_badge_builtin") : ""
+        var sysBadge = root.theme ? root.theme.tr("font_badge_system") : ""
+        var opts = [
+            { value: "__builtin__:sans",       label: root.theme ? root.theme.tr("font_card_sans_title") : "", badge: builtinBadge, previewFont: root.theme ? root.theme.interFamily : "" },
+            { value: "__builtin__:minecraft",  label: root.theme ? root.theme.tr("font_card_mc_title") : "",   badge: builtinBadge, previewFont: root.theme ? root.theme.mcFamily : "" },
+            { value: "__builtin__:silkscreen", label: root.theme ? root.theme.tr("font_card_silk_title") : "", badge: builtinBadge, previewFont: root.theme ? root.theme.silkFamily : "" },
+            { value: "__builtin__:mono",       label: root.theme ? root.theme.tr("font_mono") : "",            badge: builtinBadge, previewFont: root.theme ? root.theme.monoFamily : "" },
+            { value: "__builtin__:system",     label: root.theme ? root.theme.tr("font_card_sys_title") : "",  badge: sysBadge,     previewFont: "" }
+        ]
+        var sys = Qt.fontFamilies()
+        for (var i = 0; i < sys.length; i++) {
+            var fam = sys[i]
+            if (!fam || fam.indexOf("Minecraft") === 0 || fam === "Silkscreen" || fam === "Inter" || fam === "JetBrains Mono") continue
+            opts.push({ value: "sys:" + fam, label: fam, badge: sysBadge, previewFont: fam })
+        }
+        return opts
+    }
+
     ColumnLayout {
         Layout.fillWidth: true; spacing: 8
-        Text { text: "Tipografía del Launcher"; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
-        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Elige entre lectura densa estilo workbench, estética Minecraft pixelada (OFL) o una fuente instalada en tu sistema."; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
-
-        GridLayout {
-            Layout.fillWidth: true; columns: 2; columnSpacing: 10; rowSpacing: 10
-            Repeater {
-                model: [
-                    { id: "sans",       title: "Inter Workbench (Por defecto)", desc: "Legibilidad precisa y densa para gestión de mods e instancias" },
-                    { id: "minecraft",  title: "Minecraft Original (OFL)",      desc: "Fuente fiel pixel-por-pixel al estilo clásico de Minecraft Java" },
-                    { id: "silkscreen", title: "Arcade Crisp (Silkscreen OFL)", desc: "Bloque pixel clásico de alta nitidez para estética retro" },
-                    { id: "system",     title: "Sistema operativo",             desc: "Fuente nativa del escritorio actual" },
-                    { id: "custom",     title: "Personalizada",                 desc: "Cualquier familia instalada en tu sistema" }
-                ]
-                delegate: Rectangle {
-                    id: fontCard
-                    required property var modelData
-                    Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.preferredHeight: 74; radius: 11
-                    readonly property bool active: root.theme && root.theme.uiFont === modelData.id
-                    color: active ? (root.theme ? root.theme.accentSoft : "#2210b981") : (fArea.containsMouse ? (root.theme ? root.theme.bgElevated : "#1d222c") : (root.theme ? root.theme.bgCard : "#171b23"))
-                    border.width: active ? 1.5 : 1
-                    border.color: active ? (root.theme ? root.theme.accent : "#10b981") : (fArea.containsMouse ? (root.theme ? root.theme.rgba(root.theme.accent, 0.40) : "#44ffffff") : (root.theme ? root.theme.borderHairline : "#0fffffff"))
-                    scale: fArea.pressed ? 0.98 : 1.0
-                    Behavior on scale { NumberAnimation { duration: root.theme ? root.theme.durPress : 110; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] } }
-                    Behavior on color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
-                    PointerGlow {
-                        theme: root.theme; enabledGlow: !fontCard.active; cornerRadius: 11; glowRadius: 96; maxOpacity: 0.22
-                        activeOverride: fArea.containsMouse; manualX: fArea.containsMouse ? fArea.mouseX : -1; manualY: fArea.containsMouse ? fArea.mouseY : -1
-                    }
-                    ColumnLayout {
-                        anchors.fill: parent; anchors.margins: 11; spacing: 3
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Text {
-                                Layout.fillWidth: true; text: modelData.title; color: "#f4f6f9"
-                                font.family: modelData.id === "minecraft" ? (root.theme ? root.theme.mcFamily : "Sans Serif")
-                                    : (modelData.id === "silkscreen" ? (root.theme ? root.theme.silkFamily : "Sans Serif") : (root.theme ? root.theme.interFamily : "Sans Serif"))
-                                font.pixelSize: 12; font.weight: Font.DemiBold; elide: Text.ElideRight
-                            }
-                            Text { visible: fontCard.active; text: "✓"; color: root.theme ? root.theme.accent : "#10b981"; font.pixelSize: 12; font.bold: true }
-                        }
-                        Text { Layout.fillWidth: true; text: modelData.desc; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight }
-                    }
-                    MouseArea { id: fArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (root.theme) { root.theme.uiFont = modelData.id; root.themeMutated() } }
-                }
-            }
-        }
-
         RowLayout {
-            visible: root.theme && root.theme.uiFont === "custom"
             Layout.fillWidth: true; spacing: 8
-            GlassInput {
-                Layout.fillWidth: true; theme: root.theme; boxHeight: 36; placeholderText: "Nombre exacto de fuente (ej. Inter, Roboto, Noto Sans)"
-                text: root.theme ? root.theme.customFontFamily : ""
-                onEdited: function(v) { if (root.theme) { root.theme.customFontFamily = v; root.themeMutated() } }
+            Text { Layout.fillWidth: true; text: root.theme ? root.theme.tr("typography_title") : ""; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
+            Text { text: root.theme ? root.theme.trFmt("font_count_fmt", root.fontDropdownOptions.length) : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 10 }
+        }
+        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: root.theme ? root.theme.tr("typography_sub") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+
+        GlassSelect {
+            Layout.fillWidth: true
+            theme: root.theme
+            controlHeight: 38
+            searchable: true
+            options: root.fontDropdownOptions
+            currentValue: {
+                if (!root.theme) return "__builtin__:sans"
+                if (root.theme.uiFont === "custom" && root.theme.customFontFamily.length > 0) return "sys:" + root.theme.customFontFamily
+                return "__builtin__:" + root.theme.uiFont
+            }
+            onValueSelected: function(v) {
+                if (!root.theme) return
+                if (v.indexOf("__builtin__:") === 0) {
+                    root.theme.uiFont = v.substring(12)
+                    root.theme.customFontFamily = ""
+                } else if (v.indexOf("sys:") === 0) {
+                    root.theme.uiFont = "custom"
+                    root.theme.customFontFamily = v.substring(4)
+                }
+                root.themeMutated()
             }
         }
     }
@@ -205,7 +198,7 @@ ColumnLayout {
                     Row {
                         id: swRow; anchors.centerIn: parent; spacing: 7
                         Rectangle { width: 12; height: 12; radius: 3; color: modelData.hex; anchors.verticalCenter: parent.verticalCenter }
-                        Text { text: root.theme ? root.theme.tr(modelData.key) : modelData.id; color: active ? "#f4f6f9" : "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.weight: active ? Font.Bold : Font.Medium; anchors.verticalCenter: parent.verticalCenter }
+                        Text { text: root.theme ? root.theme.tr(modelData.key) : modelData.id; color: active ? "#f4f6f9" : "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
                     }
                     MouseArea { id: swArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (root.theme) { root.theme.accentColor = modelData.hex; root.themeMutated() } }
                 }
@@ -236,7 +229,7 @@ ColumnLayout {
                         anchors.verticalCenter: parent.verticalCenter
                     }
                     Text {
-                        text: "Selector"
+                        text: root.theme ? root.theme.tr("color_selector") : ""
                         color: "#9ca3af"
                         font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                         font.pixelSize: 10
@@ -253,44 +246,173 @@ ColumnLayout {
 
     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.theme ? root.theme.borderHairline : "#0fffffff" }
 
-    // PARTÍCULAS Y EFECTOS DE MOVIMIENTO
+    // PARTÍCULAS Y EFECTOS DE MOVIMIENTO (Reorganizado en 2 columnas espaciadas con switches + densidad)
     ColumnLayout {
-        Layout.fillWidth: true; spacing: 10
+        Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 12
         RowLayout {
-            Layout.fillWidth: true
+            Layout.fillWidth: true; spacing: 10
             ColumnLayout {
-                Layout.fillWidth: true; spacing: 2
-                Text { text: "Partículas Oficiales de Minecraft"; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
-                Text { text: "Sprites pixel-art originales, movimiento fluido y backdrop cristalino."; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+                Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 2
+                Text { Layout.fillWidth: true; elide: Text.ElideRight; text: root.theme ? root.theme.tr("particles_title") : ""; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
+                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: root.theme ? root.theme.tr("particles_sub") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
             }
             GhostButton {
-                theme: root.theme; buttonHeight: 32; iconName: "play"; iconFilled: true; text: "Probar ola"
+                theme: root.theme; buttonHeight: 32; iconName: "play"; iconFilled: true; text: root.theme ? root.theme.tr("test_wave") : ""
                 onClicked: if (root.controller) root.controller.trigger_burst("preview")
             }
         }
-        Flow {
-            Layout.fillWidth: true; spacing: 8
-            PillFilter { theme: root.theme; label: "Partículas: " + (root.theme && root.theme.particlesEnabled ? "ON" : "OFF"); active: root.theme && root.theme.particlesEnabled; onClicked: if (root.theme) { root.theme.particlesEnabled = !root.theme.particlesEnabled; root.themeMutated() } }
-            PillFilter { theme: root.theme; label: "Flujo en reposo"; active: root.theme && root.theme.particlesIdleEnabled; onClicked: if (root.theme) { root.theme.particlesIdleEnabled = !root.theme.particlesIdleEnabled; root.themeMutated() } }
-            PillFilter { theme: root.theme; label: "Blur cristalino"; active: root.theme && root.theme.backdropMode !== "translucent"; onClicked: if (root.theme) { root.theme.backdropMode = (root.theme.backdropMode === "translucent" ? "auto" : "translucent"); root.themeMutated() } }
-            PillFilter { theme: root.theme; label: "Animación fluida"; active: root.theme && !root.theme.isReducedMotion; onClicked: if (root.theme) { root.theme.motionMode = (root.theme.isReducedMotion ? "fluid" : "minimal"); root.themeMutated() } }
-        }
-        Flow {
-            Layout.fillWidth: true; spacing: 8
-            Repeater {
-                model: [
-                    { id: "cherry", label: "Pétalos Cherry" },
-                    { id: "crit",   label: "Críticos / Spells" },
-                    { id: "potion", label: "Burbujas Poción" },
-                    { id: "enchant",label: "Runas de Mesa" },
-                    { id: "items",  label: "Corazones / Notas" },
-                    { id: "all",    label: "Mezcla Completa" }
-                ]
-                delegate: PillFilter {
-                    required property var modelData
-                    theme: root.theme; label: modelData.label
-                    active: root.theme && root.theme.particlePack === modelData.id
-                    onClicked: if (root.theme) { root.theme.particlePack = modelData.id; root.themeMutated() }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 12
+
+            // Columna Izquierda: Switches estructurados de comportamiento
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                Layout.preferredHeight: Math.max(fxCol.implicitHeight, packCol.implicitHeight) + 28
+                radius: 12
+                color: root.theme ? root.theme.bgCard : "#171b23"
+                border.width: 1
+                border.color: root.theme ? root.theme.borderHairline : "#12ffffff"
+
+                ColumnLayout {
+                    id: fxCol
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                    anchors.margins: 14
+                    spacing: 11
+
+                    Text {
+                        text: root.theme ? root.theme.tr("particles_behavior_caps") : ""
+                        color: "#9ca3af"
+                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                        font.pixelSize: 10; font.weight: Font.Bold
+                    }
+
+                    Repeater {
+                        model: [
+                            { titleKey: "particle_toggle_main",  subKey: "particle_toggle_main_sub",  flag: "enabled" },
+                            { titleKey: "particle_toggle_idle",  subKey: "particle_toggle_idle_sub",  flag: "idle" },
+                            { titleKey: "particle_toggle_burst", subKey: "particle_toggle_burst_sub", flag: "burst" }
+                        ]
+                        delegate: RowLayout {
+                            id: ptRow
+                            required property var modelData
+                            readonly property bool checked: !root.theme ? false : (modelData.flag === "enabled" ? root.theme.particlesEnabled : (modelData.flag === "idle" ? root.theme.particlesIdleEnabled : root.theme.launchBurstEnabled))
+                            Layout.fillWidth: true
+                            spacing: 10
+
+                            ColumnLayout {
+                                Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 1
+                                Text { Layout.fillWidth: true; elide: Text.ElideRight; text: root.theme ? root.theme.tr(ptRow.modelData.titleKey) : ""; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.weight: Font.DemiBold }
+                                Text { Layout.fillWidth: true; elide: Text.ElideRight; text: root.theme ? root.theme.tr(ptRow.modelData.subKey) : ""; color: "#6b7280"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10 }
+                            }
+
+                            Rectangle {
+                                Layout.preferredWidth: 34; Layout.preferredHeight: 19; radius: 9.5
+                                color: ptRow.checked ? (root.theme ? root.theme.accent : "#10b981") : "#44000000"
+                                border.width: 1; border.color: ptRow.checked ? "transparent" : "#29ffffff"
+                                Behavior on color { ColorAnimation { duration: 130 } }
+                                Rectangle {
+                                    width: 13; height: 13; radius: 6.5; y: 2; x: ptRow.checked ? 18 : 2; color: "#ffffff"
+                                    Behavior on x { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+                                }
+                                MouseArea {
+                                    anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (!root.theme) return
+                                        if (ptRow.modelData.flag === "enabled") root.theme.particlesEnabled = !root.theme.particlesEnabled
+                                        else if (ptRow.modelData.flag === "idle") root.theme.particlesIdleEnabled = !root.theme.particlesIdleEnabled
+                                        else root.theme.launchBurstEnabled = !root.theme.launchBurstEnabled
+                                        root.themeMutated()
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.theme ? root.theme.borderHairline : "#12ffffff" }
+
+                    Text {
+                        text: root.theme ? root.theme.tr("particles_fx_flags") : ""
+                        color: "#9ca3af"
+                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                        font.pixelSize: 10; font.weight: Font.Bold
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true; spacing: 8
+                        PillFilter { fillWidth: true; theme: root.theme; label: root.theme ? root.theme.tr("backdrop_blur_chip") : ""; active: root.theme && root.theme.backdropMode !== "translucent"; onClicked: if (root.theme) { root.theme.backdropMode = (root.theme.backdropMode === "translucent" ? "auto" : "translucent"); root.themeMutated() } }
+                        PillFilter { fillWidth: true; theme: root.theme; label: root.theme ? root.theme.tr("motion_fluid_chip") : ""; active: root.theme && !root.theme.isReducedMotion; onClicked: if (root.theme) { root.theme.motionMode = (root.theme.isReducedMotion ? "fluid" : "minimal"); root.themeMutated() } }
+                    }
+                }
+            }
+
+            // Columna Derecha: Pack visual de partículas + Control segmentado de Densidad
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                Layout.preferredHeight: Math.max(fxCol.implicitHeight, packCol.implicitHeight) + 28
+                radius: 12
+                color: root.theme ? root.theme.bgCard : "#171b23"
+                border.width: 1
+                border.color: root.theme ? root.theme.borderHairline : "#12ffffff"
+
+                ColumnLayout {
+                    id: packCol
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                    anchors.margins: 14
+                    spacing: 10
+
+                    Text {
+                        text: root.theme ? root.theme.tr("particles_pack_caps") : ""
+                        color: "#9ca3af"
+                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                        font.pixelSize: 10; font.weight: Font.Bold
+                    }
+
+                    Flow {
+                        Layout.fillWidth: true; spacing: 8
+                        Repeater {
+                            model: [
+                                { id: "cherry",  key: "pack_cherry" },
+                                { id: "crit",    key: "pack_crit" },
+                                { id: "potion",  key: "pack_potion" },
+                                { id: "enchant", key: "pack_enchant" },
+                                { id: "items",   key: "pack_items" },
+                                { id: "all",     key: "pack_all" }
+                            ]
+                            delegate: PillFilter {
+                                required property var modelData
+                                theme: root.theme; label: root.theme ? root.theme.tr(modelData.key) : ""
+                                active: root.theme && root.theme.particlePack === modelData.id
+                                onClicked: if (root.theme) { root.theme.particlePack = modelData.id; root.themeMutated() }
+                            }
+                        }
+                    }
+
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.theme ? root.theme.borderHairline : "#12ffffff" }
+
+                    Text {
+                        text: root.theme ? root.theme.tr("density_label") : ""
+                        color: "#9ca3af"
+                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                        font.pixelSize: 10; font.weight: Font.Bold
+                    }
+
+                    SegmentedControl {
+                        Layout.fillWidth: true
+                        theme: root.theme
+                        controlHeight: 32
+                        fillWidth: true
+                        currentValue: root.theme ? root.theme.particleDensity : "vivid"
+                        options: [
+                            { id: "subtle", label: root.theme ? root.theme.tr("density_subtle") : "" },
+                            { id: "normal", label: root.theme ? root.theme.tr("density_normal") : "" },
+                            { id: "vivid",  label: root.theme ? root.theme.tr("density_vivid") : "" }
+                        ]
+                        onSelected: function(v) { if (root.theme) { root.theme.particleDensity = v; root.themeMutated() } }
+                    }
                 }
             }
         }

@@ -7,15 +7,39 @@ Rectangle {
     property var controller
     property var instancesModel
 
-    signal openLogsModal()
+    signal openLogsModal(string instanceId)
     signal openAccountModal()
 
     height: 32
     color: root.theme ? root.theme.bgSurface : "#12151b"
 
-    readonly property bool isRunning: controller ? (controller.playing_instance_id.length > 0 || controller.is_launching) : false
+    readonly property bool isPreparingWork: controller ? (controller.is_preparing_horizon || controller.is_downloading_java) : false
+    readonly property bool isRunning: controller ? (controller.playing_instance_id.length > 0 || controller.is_launching || isPreparingWork) : false
+    readonly property string activeRuntimeId: {
+        if (!controller) return ""
+        if (controller.playing_instance_id.length > 0) return controller.playing_instance_id
+        if (controller.launching_instance_id.length > 0) return controller.launching_instance_id
+        return ""
+    }
+    readonly property var activeRuntimeInstance: {
+        var targetId = root.activeRuntimeId
+        if (!targetId || !root.instancesModel || !root.instancesModel.all_instances_json) return null
+        try {
+            var arr = JSON.parse(root.instancesModel.all_instances_json)
+            for (var i = 0; i < arr.length; i++) {
+                if (arr[i] && arr[i].id === targetId) return arr[i]
+            }
+        } catch (e) {}
+        return null
+    }
+    readonly property string shownLoader: (isRunning && activeRuntimeInstance)
+        ? (activeRuntimeInstance.loader || "")
+        : (instancesModel ? instancesModel.selected_loader : "")
+    readonly property int shownRamMb: (isRunning && activeRuntimeInstance)
+        ? (activeRuntimeInstance.memory_max_mb || 4096)
+        : (instancesModel ? instancesModel.selected_ram_mb : 4096)
     readonly property string accType: controller ? controller.active_account_type : "Offline"
-    readonly property bool isHorizon: instancesModel && (instancesModel.selected_loader || "").toLowerCase() === "horizon"
+    readonly property bool isHorizon: shownLoader.toLowerCase() === "horizon"
 
     Rectangle {
         anchors.top: parent.top
@@ -54,11 +78,13 @@ Rectangle {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root.isRunning
-                            ? (root.theme ? root.theme.tr("session_running") : "Sesión en ejecución")
-                            : (root.instancesModel && root.instancesModel.selected_id.length > 0
-                                ? (root.instancesModel.selected_name + " · " + root.instancesModel.selected_version)
-                                : (root.theme ? root.theme.tr("status_ready") : "Listo"))
+                        text: root.isPreparingWork
+                            ? ((root.controller ? root.controller.launch_status : "Preparando...") + " · " + (root.controller ? root.controller.launch_progress : 0) + "%")
+                            : (root.isRunning
+                                ? (root.theme ? root.theme.tr("session_running") : "Sesión en ejecución")
+                                : (root.instancesModel && root.instancesModel.selected_id.length > 0
+                                    ? (root.instancesModel.selected_name + " · " + root.instancesModel.selected_version)
+                                    : (root.theme ? root.theme.tr("status_ready") : "Listo")))
                         color: statusArea.containsMouse ? "#ffffff" : "#d1d5db"
                         font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                         font.pixelSize: 11
@@ -71,25 +97,25 @@ Rectangle {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root.openLogsModal()
+                    onClicked: root.openLogsModal(root.isRunning ? root.activeRuntimeId : "")
                 }
             }
 
             Rectangle {
-                visible: root.instancesModel && root.instancesModel.selected_id.length > 0
+                visible: (root.instancesModel && root.instancesModel.selected_id.length > 0) || (root.isRunning && root.activeRuntimeInstance !== null)
                 width: 1; height: 13
                 anchors.verticalCenter: parent.verticalCenter
                 color: "#14ffffff"
             }
 
             Row {
-                visible: root.instancesModel && root.instancesModel.selected_id.length > 0
+                visible: (root.instancesModel && root.instancesModel.selected_id.length > 0) || (root.isRunning && root.activeRuntimeInstance !== null)
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 5
 
                 Icon { width: 12; height: 12; name: "cpu"; color: root.theme ? root.theme.accent : "#10b981"; anchors.verticalCenter: parent.verticalCenter }
                 Text {
-                    text: root.isHorizon ? "Horizon (Rust)" : (root.instancesModel ? root.instancesModel.selected_loader : "")
+                    text: root.isHorizon ? "Horizon Rust" : root.shownLoader
                     color: "#9ca3af"
                     font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                     font.capitalization: Font.Capitalize
@@ -99,13 +125,13 @@ Rectangle {
             }
 
             Row {
-                visible: root.instancesModel && root.instancesModel.selected_id.length > 0 && !root.isHorizon
+                visible: ((root.instancesModel && root.instancesModel.selected_id.length > 0) || (root.isRunning && root.activeRuntimeInstance !== null)) && !root.isHorizon
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 5
 
                 Icon { width: 12; height: 12; name: "hard-drive"; color: "#9ca3af"; anchors.verticalCenter: parent.verticalCenter }
                 Text {
-                    text: root.instancesModel ? (Math.round(root.instancesModel.selected_ram_mb / 1024) + " GB RAM") : ""
+                    text: Math.round(root.shownRamMb / 1024) + " GB RAM"
                     color: "#9ca3af"
                     font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                     font.features: root.theme ? root.theme.tnumFeatures : ({})
@@ -165,7 +191,7 @@ Rectangle {
                     Icon {
                         width: 13; height: 13
                         name: root.accType === "Microsoft" ? "shield" : "circle_dot"
-                        color: root.accType === "Microsoft" ? "#34d399" : (root.theme ? root.theme.accent : "#10b981")
+                        color: root.theme ? root.theme.accent : "#10b981"
                         anchors.verticalCenter: parent.verticalCenter
                     }
                     Text {

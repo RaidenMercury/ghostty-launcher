@@ -120,24 +120,27 @@ Item {
 
                 ColumnLayout {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     spacing: 2
                     Text {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         text: root.title
                         color: root.theme ? root.theme.textPrimary : "#f4f6f9"
                         font.family: root.theme ? root.theme.displayFont : "Sans Serif"
                         font.pixelSize: 16
                         font.weight: Font.Bold
-                        elide: Text.ElideRight
+                        wrapMode: Text.WordWrap
                     }
                     Text {
                         visible: root.subtitle.length > 0
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         text: root.subtitle
                         color: root.theme ? root.theme.textMuted : "#9ca3af"
                         font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                         font.pixelSize: 11
-                        elide: Text.ElideRight
+                        wrapMode: Text.WordWrap
                     }
                 }
 

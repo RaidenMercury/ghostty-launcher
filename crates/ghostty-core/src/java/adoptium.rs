@@ -9,20 +9,19 @@ use std::path::Path;
 
 use sha2::{Digest, Sha256};
 
+use crate::engine::GameEngine;
+use crate::events::EventSink;
 use crate::java::{find_java_binary, JavaDetector};
 use crate::launcher::LauncherManager;
 use crate::models::SystemJavaInfo;
 
 /// Versiones mayores que Adoptium publica hoy (para el selector de Ajustes).
 pub async fn available_releases() -> Result<Vec<u32>, String> {
-    let client = reqwest::Client::builder()
-        .user_agent("GhosttyLauncher/0.1.0 (adoptium-releases)")
-        .timeout(std::time::Duration::from_secs(15))
-        .build()
-        .map_err(|e| e.to_string())?;
+    let client = crate::shared_http_client()?;
 
     let info: serde_json::Value = client
         .get("https://api.adoptium.net/v3/info/available_releases")
+        .timeout(std::time::Duration::from_secs(15))
         .send()
         .await
         .map_err(|e| format!("No se pudo consultar Adoptium: {e}"))?
@@ -49,14 +48,25 @@ pub async fn available_releases() -> Result<Vec<u32>, String> {
 }
 
 pub async fn install(major: u32) -> Result<SystemJavaInfo, String> {
-    install_kind(major, "jre").await
+    install_kind(major, "jre", None).await
 }
 
 pub async fn install_jdk(major: u32) -> Result<SystemJavaInfo, String> {
-    install_kind(major, "jdk").await
+    install_kind(major, "jdk", None).await
 }
 
-async fn install_kind(major: u32, image_type: &str) -> Result<SystemJavaInfo, String> {
+pub async fn install_jdk_with_progress(
+    major: u32,
+    app: Option<&dyn EventSink>,
+) -> Result<SystemJavaInfo, String> {
+    install_kind(major, "jdk", app).await
+}
+
+async fn install_kind(
+    major: u32,
+    image_type: &str,
+    app: Option<&dyn EventSink>,
+) -> Result<SystemJavaInfo, String> {
     let os = if cfg!(windows) {
         "windows"
     } else if cfg!(target_os = "macos") {
@@ -74,14 +84,11 @@ async fn install_kind(major: u32, image_type: &str) -> Result<SystemJavaInfo, St
         "https://api.adoptium.net/v3/assets/latest/{major}/hotspot\
          ?architecture={arch}&image_type={image_type}&os={os}&vendor=eclipse"
     );
-    let client = reqwest::Client::builder()
-        .user_agent("GhosttyLauncher/0.1.0 (adoptium-download)")
-        .timeout(std::time::Duration::from_secs(600))
-        .build()
-        .map_err(|e| e.to_string())?;
+    let client = crate::shared_http_client()?;
 
     let assets: serde_json::Value = client
         .get(&api)
+        .timeout(std::time::Duration::from_secs(30))
         .send()
         .await
         .map_err(|e| format!("No se pudo consultar Adoptium: {e}"))?
@@ -113,8 +120,17 @@ async fn install_kind(major: u32, image_type: &str) -> Result<SystemJavaInfo, St
     fs::create_dir_all(&root).map_err(|e| e.to_string())?;
 
     let archive = root.join(format!(".download-{name}"));
-    download_verified(&client, link, &archive, &checksum).await?;
+    download_verified(&client, link, &archive, &checksum, major, app).await?;
 
+    if let Some(sink) = app {
+        GameEngine::emit_progress(
+            sink,
+            &format!("Extrayendo Java JDK {major}"),
+            98,
+            100,
+            "Descomprimiendo archivos y validando javac",
+        );
+    }
     let dest = root.join(stem(name));
     if dest.exists() {
         fs::remove_dir_all(&dest).map_err(|e| e.to_string())?;
@@ -139,6 +155,8 @@ async fn download_verified(
     url: &str,
     dest: &Path,
     expected_sha256: &str,
+    major: u32,
+    app: Option<&dyn EventSink>,
 ) -> Result<(), String> {
     let mut response = client
         .get(url)
@@ -147,6 +165,20 @@ async fn download_verified(
         .map_err(|e| format!("Fallo de red descargando Java: {e}"))?;
     if !response.status().is_success() {
         return Err(format!("HTTP {} descargando Java", response.status()));
+    }
+
+    let total_bytes = response.content_length().unwrap_or(0);
+    let mut downloaded_bytes: u64 = 0;
+    let mut last_pct: usize = 0;
+
+    if let Some(sink) = app {
+        GameEngine::emit_progress(
+            sink,
+            &format!("Descargando Java JDK {major}"),
+            2,
+            100,
+            "Conectado con Eclipse Adoptium...",
+        );
     }
 
     let mut file = fs::File::create(dest).map_err(|e| e.to_string())?;
@@ -158,6 +190,33 @@ async fn download_verified(
     {
         hasher.update(&chunk);
         file.write_all(&chunk).map_err(|e| e.to_string())?;
+        downloaded_bytes = downloaded_bytes.saturating_add(chunk.len() as u64);
+
+        if let Some(sink) = app {
+            let pct = if total_bytes > 0 {
+                ((downloaded_bytes as f64 / total_bytes as f64) * 95.0)
+                    .round()
+                    .clamp(2.0, 95.0) as usize
+            } else {
+                50
+            };
+            if pct != last_pct && (pct >= last_pct + 2 || total_bytes == 0) {
+                last_pct = pct;
+                let dl_mb = downloaded_bytes as f64 / (1024.0 * 1024.0);
+                let detail = if total_bytes > 0 {
+                    format!("{:.1} MB / {:.1} MB", dl_mb, total_bytes as f64 / (1024.0 * 1024.0))
+                } else {
+                    format!("{:.1} MB descargados", dl_mb)
+                };
+                GameEngine::emit_progress(
+                    sink,
+                    &format!("Descargando Java JDK {major}"),
+                    pct,
+                    100,
+                    &detail,
+                );
+            }
+        }
     }
     file.flush().map_err(|e| e.to_string())?;
 
@@ -172,42 +231,17 @@ async fn download_verified(
 }
 
 pub(crate) fn extract(archive: &Path, dest: &Path, name: &str) -> Result<(), String> {
+    let limits = crate::security::ArchiveLimits::default();
     if name.ends_with(".zip") {
-        let file = fs::File::open(archive).map_err(|e| e.to_string())?;
-        let mut zip = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
-        for i in 0..zip.len() {
-            let mut entry = zip.by_index(i).map_err(|e| e.to_string())?;
-            // `enclosed_name` descarta rutas con .. o absolutas.
-            let Some(rel) = entry.enclosed_name() else {
-                continue;
-            };
-            let out = dest.join(rel);
-            if entry.is_dir() {
-                fs::create_dir_all(&out).map_err(|e| e.to_string())?;
-            } else {
-                if let Some(parent) = out.parent() {
-                    fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-                }
-                let mut target = fs::File::create(&out).map_err(|e| e.to_string())?;
-                std::io::copy(&mut entry, &mut target).map_err(|e| e.to_string())?;
-            }
-        }
+        crate::security::extract_zip_secure(archive, dest, &limits).map(|_| ())
     } else {
-        let file = fs::File::open(archive).map_err(|e| e.to_string())?;
-        let decoder = flate2::read::GzDecoder::new(file);
-        let mut tar = tar::Archive::new(decoder);
-        for entry in tar.entries().map_err(|e| e.to_string())? {
-            let mut entry = entry.map_err(|e| e.to_string())?;
-            entry.unpack_in(dest).map_err(|e| e.to_string())?;
-        }
+        crate::security::extract_tar_gz_secure(archive, dest, &limits).map(|_| ())
     }
-    Ok(())
 }
 
 pub(crate) fn stem(name: &str) -> String {
-    name.trim_end_matches(".tar.gz")
-        .trim_end_matches(".zip")
-        .to_string()
+    let s = name.strip_suffix(".tar.gz").unwrap_or(name);
+    s.strip_suffix(".zip").unwrap_or(s).to_string()
 }
 
 pub(crate) fn make_executable(path: &Path) -> Result<(), String> {

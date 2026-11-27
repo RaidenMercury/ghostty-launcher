@@ -213,7 +213,12 @@ impl InstanceManager {
         };
         filenames
             .iter()
-            .map(|name| (name.clone(), mod_icon(&mods_dir.join(name))))
+            .map(|name| {
+                let icon = crate::security::validate_single_segment(name)
+                    .ok()
+                    .and_then(|clean| mod_icon(&mods_dir.join(clean)));
+                (name.clone(), icon)
+            })
             .collect()
     }
 
@@ -248,6 +253,9 @@ impl InstanceManager {
         fs::create_dir_all(&dst_dir).map_err(|e| e.to_string())?;
 
         for entry in walkdir::WalkDir::new(&src_dir).into_iter().filter_map(Result::ok) {
+            if entry.file_type().is_symlink() {
+                continue;
+            }
             let rel = match entry.path().strip_prefix(&src_dir) {
                 Ok(rel) => rel,
                 Err(_) => continue,
@@ -262,7 +270,7 @@ impl InstanceManager {
             let target = dst_dir.join(rel);
             if entry.file_type().is_dir() {
                 fs::create_dir_all(&target).map_err(|e| e.to_string())?;
-            } else {
+            } else if entry.file_type().is_file() {
                 if let Some(parent) = target.parent() {
                     fs::create_dir_all(parent).map_err(|e| e.to_string())?;
                 }
@@ -540,12 +548,13 @@ fn mod_icon(path: &Path) -> Option<String> {
     }
 
     let (_, name) = best?;
-    let mut entry = archive.by_name(&name).ok()?;
-    if entry.size() > 48 * 1024 {
+    let entry = archive.by_name(&name).ok()?;
+    const MAX_ICON_BYTES: usize = 48 * 1024;
+    let mut bytes = Vec::with_capacity((entry.size() as usize).min(MAX_ICON_BYTES));
+    std::io::Read::read_to_end(&mut std::io::Read::take(entry, (MAX_ICON_BYTES + 1) as u64), &mut bytes).ok()?;
+    if bytes.len() > MAX_ICON_BYTES {
         return None;
     }
-    let mut bytes = Vec::with_capacity(entry.size() as usize);
-    std::io::Read::read_to_end(&mut entry, &mut bytes).ok()?;
 
     Some(format!("data:image/png;base64,{}", encode_base64(&bytes)))
 }
@@ -568,10 +577,13 @@ fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), std::io::Error> {
     for entry in fs::read_dir(src)? {
         let entry = entry?;
         let ty = entry.file_type()?;
+        if ty.is_symlink() {
+            continue;
+        }
         let dest = dst.join(entry.file_name());
         if ty.is_dir() {
             copy_dir_recursive(&entry.path(), &dest)?;
-        } else {
+        } else if ty.is_file() {
             fs::copy(entry.path(), dest)?;
         }
     }

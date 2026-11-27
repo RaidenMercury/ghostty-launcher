@@ -9,7 +9,7 @@ Rectangle {
     property string text: ""
     property string iconName: ""
     property bool iconFilled: false
-    property string variant: "ghost" // "primary" | "ghost" | "danger" | "subtle"
+    property string variant: "ghost" // "primary" | "accent_subtle" | "ghost" | "danger" | "subtle"
     property bool compact: false
     property bool fillWidth: false
     property bool enabledButton: true
@@ -18,6 +18,8 @@ Rectangle {
     property int pixelSize: 12
     property int horizontalPadding: 14
     property string tooltipText: ""
+    property bool spinning: iconName === "loader"
+    property bool alignLeft: false
     property alias hovered: btnArea.containsMouse
 
     signal clicked()
@@ -33,6 +35,7 @@ Rectangle {
 
     readonly property color baseBg: {
         if (variant === "primary") return root.theme ? root.theme.accent : "#10b981"
+        if (variant === "accent_subtle") return btnArea.containsMouse ? (root.theme ? root.theme.rgba(root.theme.accent, 0.16) : "#2910b981") : (root.theme ? root.theme.controlBg : "#0cffffff")
         if (variant === "danger") return btnArea.containsMouse ? "#28ef4444" : "#14ef4444"
         if (variant === "subtle") return btnArea.containsMouse ? "#12ffffff" : "transparent"
         return btnArea.containsMouse ? (root.theme ? root.theme.controlBgHover : "#17ffffff") : (root.theme ? root.theme.controlBg : "#0affffff")
@@ -44,6 +47,7 @@ Rectangle {
     border.width: variant === "subtle" && !btnArea.containsMouse ? 0 : 1
     border.color: {
         if (variant === "primary") return "#29ffffff"
+        if (variant === "accent_subtle") return btnArea.containsMouse ? (root.theme ? root.theme.rgba(root.theme.accent, 0.72) : "#8810b981") : (root.theme ? root.theme.rgba(root.theme.accent, 0.30) : "#4410b981")
         if (variant === "danger") return btnArea.containsMouse ? "#66ef4444" : "#33ef4444"
         if (btnArea.containsMouse) return root.theme ? root.theme.rgba(root.theme.accent, 0.36) : "#4410b981"
         return root.theme ? root.theme.borderHairline : "#0fffffff"
@@ -74,7 +78,7 @@ Rectangle {
         manualY: btnArea.containsMouse ? btnArea.mouseY : -1
     }
 
-    // Sombra sutil hacia abajo en botones primarios (glass-button-primary)
+    // Areola difuminada sutil en botones primarios (glass-button-primary)
     SoftGlow {
         visible: root.variant === "primary" && root.enabledButton
         anchors.fill: parent
@@ -82,25 +86,29 @@ Rectangle {
         radius: root.cornerRadius
         shadowOnly: false
         glowColor: root.theme ? root.theme.accent : "#10b981"
-        glowOpacity: btnArea.containsMouse ? 0.30 : 0.20
-        blurMax: 18
-        blurAmount: 0.85
+        glowOpacity: btnArea.containsMouse ? 0.14 : 0.08
+        blurMax: 13
+        blurAmount: 0.65
     }
 
     Row {
         id: contentRow
-        anchors.centerIn: parent
+        x: root.alignLeft ? root.horizontalPadding : (parent.width - width) * 0.5
+        anchors.verticalCenter: parent.verticalCenter
         spacing: 7
 
         Icon {
             visible: root.iconName.length > 0
             width: root.pixelSize + 2
             height: root.pixelSize + 2
+            size: root.pixelSize + 2
             anchors.verticalCenter: parent.verticalCenter
             name: root.iconName
             filled: root.iconFilled
+            spinning: root.spinning
             color: {
                 if (root.variant === "primary") return root.theme ? root.theme.accentFg : "#ffffff"
+                if (root.variant === "accent_subtle") return root.theme ? root.theme.accentHover : "#6ee7b7"
                 if (root.variant === "danger") return "#fca5a5"
                 return btnArea.containsMouse ? "#ffffff" : (root.theme ? root.theme.textSecondary : "#e2e7ef")
             }
@@ -109,15 +117,18 @@ Rectangle {
         Text {
             visible: !root.compact && root.text.length > 0
             anchors.verticalCenter: parent.verticalCenter
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
             text: root.text
             color: {
                 if (root.variant === "primary") return root.theme ? root.theme.accentFg : "#ffffff"
+                if (root.variant === "accent_subtle") return btnArea.containsMouse ? (root.theme ? root.theme.accentHover : "#6ee7b7") : "#e2e7ef"
                 if (root.variant === "danger") return "#fca5a5"
                 return btnArea.containsMouse ? "#ffffff" : (root.theme ? root.theme.textSecondary : "#e2e7ef")
             }
             font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
             font.pixelSize: root.pixelSize
-            font.weight: root.variant === "primary" ? Font.Bold : Font.Medium
+            font.weight: root.variant === "primary" ? Font.Bold : Font.DemiBold
         }
     }
 
@@ -127,7 +138,10 @@ Rectangle {
         enabled: root.enabledButton
         hoverEnabled: true
         cursorShape: root.enabledButton ? Qt.PointingHandCursor : Qt.ArrowCursor
-        onClicked: root.clicked()
+        onClicked: {
+            btnArea.forceActiveFocus()
+            root.clicked()
+        }
     }
 
     ToolTip {

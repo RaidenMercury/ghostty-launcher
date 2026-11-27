@@ -22,19 +22,19 @@ ColumnLayout {
     // RESOLUCIÓN DE PANTALLA Y VENTANA
     ColumnLayout {
         Layout.fillWidth: true; spacing: 8
-        Text { text: "RESOLUCIÓN DE PANTALLA Y VENTANA"; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
-        Text { text: "Resolución de renderizado al iniciar instancias."; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+        Text { text: root.theme ? root.theme.tr("gen_res_section") : ""; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
+        Text { text: root.theme ? root.theme.tr("gen_res_sub") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
 
         RowLayout {
             Layout.fillWidth: true; Layout.topMargin: 4; spacing: 14
             ColumnLayout {
                 Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 5
-                Text { text: "Ancho (px)"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+                Text { text: root.theme ? root.theme.tr("width_px") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
                 GlassInput { Layout.fillWidth: true; theme: root.theme; boxHeight: 38; text: "" + root.resWidth; onEdited: function(v) { var n = parseInt(v); if (!isNaN(n) && n >= 320) root.updateResWidth(n) } }
             }
             ColumnLayout {
                 Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 5
-                Text { text: "Alto (px)"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+                Text { text: root.theme ? root.theme.tr("height_px") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
                 GlassInput { Layout.fillWidth: true; theme: root.theme; boxHeight: 38; text: "" + root.resHeight; onEdited: function(v) { var n = parseInt(v); if (!isNaN(n) && n >= 240) root.updateResHeight(n) } }
             }
         }
@@ -50,7 +50,7 @@ ColumnLayout {
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.theme ? root.theme.tr("fullscreen_flag") : "Iniciar Minecraft directamente en Pantalla Completa (--fullscreen)"
+                text: root.theme ? root.theme.tr("fullscreen_flag") : ""
                 color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.toggleFullscreen() }
             }
@@ -62,36 +62,30 @@ ColumnLayout {
     // CONEXIÓN DIRECTA Y COMPORTAMIENTO
     ColumnLayout {
         Layout.fillWidth: true; spacing: 8
-        Text { text: "CONEXIÓN DIRECTA Y COMPORTAMIENTO"; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
-        Text { text: "Servidor automático al entrar y acción de la ventana del launcher."; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+        Text { text: root.theme ? root.theme.tr("gen_behavior_section") : ""; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
+        Text { text: root.theme ? root.theme.tr("gen_behavior_sub") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
 
-        Text { Layout.topMargin: 4; text: "Servidor Auto-Conectar (Opcional)"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+        Text { Layout.topMargin: 4; text: root.theme ? root.theme.tr("gen_autoconnect_opt") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
         GlassInput {
             Layout.fillWidth: true; Layout.maximumWidth: 460
             theme: root.theme; boxHeight: 38; monospace: true
-            placeholderText: "ej. play.hypixel.net:25565"
+            placeholderText: root.theme ? root.theme.tr("gen_autoconnect_ph") : ""
             text: root.serverConnect
             onEdited: function(v) { root.updateServerConnect(v) }
         }
 
-        Text { Layout.topMargin: 4; text: "Al iniciar el juego:"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
-        Row {
-            spacing: 8
-            Repeater {
-                model: [
-                    { id: "keep",     label: "Mantener Abierto" },
-                    { id: "minimize", label: "Minimizar Isla" },
-                    { id: "close",    label: "Cerrar Launcher" }
-                ]
-                delegate: PillFilter {
-                    required property var modelData
-                    theme: root.theme
-                    label: modelData.label
-                    pillHeight: 34
-                    active: root.closeBehavior === modelData.id
-                    onClicked: root.updateCloseBehavior(modelData.id)
-                }
-            }
+        Text { Layout.topMargin: 4; text: root.theme ? root.theme.tr("gen_on_launch") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+        SegmentedControl {
+            theme: root.theme
+            controlHeight: 34
+            equalWidths: false
+            currentValue: root.closeBehavior
+            options: [
+                { id: "keep",     label: root.theme ? root.theme.tr("close_keep") : "" },
+                { id: "minimize", label: root.theme ? root.theme.tr("close_minimize") : "" },
+                { id: "close",    label: root.theme ? root.theme.tr("close_launcher") : "" }
+            ]
+            onSelected: function(v) { root.updateCloseBehavior(v) }
         }
     }
 
@@ -99,10 +93,10 @@ ColumnLayout {
 
     ColumnLayout {
         Layout.fillWidth: true; spacing: 4
-        Text { text: "AVISO LEGAL Y MARCA REGISTRADA"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.weight: Font.Bold }
+        Text { text: root.theme ? root.theme.tr("legal_title") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; font.weight: Font.Bold }
         Text {
             Layout.fillWidth: true; wrapMode: Text.WordWrap
-            text: "GhosttyLauncher no está afiliado ni respaldado por Mojang Studios ni Microsoft Corporation. Minecraft es una marca registrada de Mojang Synergies AB."
+            text: root.theme ? root.theme.tr("legal_desc") : ""
             color: "#6b7280"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11
         }
     }

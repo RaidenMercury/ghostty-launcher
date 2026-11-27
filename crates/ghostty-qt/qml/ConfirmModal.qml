@@ -5,11 +5,12 @@ import "atoms"
 ModalShell {
     id: root
 
-    modalWidth: 440
-    modalMaxHeight: 280
+    modalWidth: 510
+    modalMaxHeight: 420
     headerIcon: isDanger ? "alert" : "help"
     onCloseRequested: root.isOpen = false
 
+    property string bodyMessage: ""
     property string confirmLabel: "Confirmar"
     property bool isDanger: false
     property bool showInput: false
@@ -18,14 +19,26 @@ ModalShell {
     property var confirmCallback: null
 
     function openConfirm(t, msg, cLabel, danger, cb) {
-        title = t; subtitle = msg; confirmLabel = cLabel || "Confirmar"; isDanger = !!danger
+        title = t; subtitle = ""; bodyMessage = msg || ""; confirmLabel = cLabel || "Confirmar"; isDanger = !!danger
         showInput = false; inputValue = ""; confirmCallback = cb; isOpen = true
     }
 
     function openPrompt(t, msg, placeholder, initialVal, cLabel, danger, cb) {
-        title = t; subtitle = msg; inputPlaceholder = placeholder || ""; inputValue = initialVal || ""
+        title = t; subtitle = ""; bodyMessage = msg || ""; inputPlaceholder = placeholder || ""; inputValue = initialVal || ""
         confirmLabel = cLabel || "Aceptar"; isDanger = !!danger; showInput = true
         confirmCallback = cb; isOpen = true
+    }
+
+    Text {
+        visible: root.bodyMessage.length > 0
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        text: root.bodyMessage
+        color: "#d1d5db"
+        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+        font.pixelSize: 12
+        lineHeight: 1.38
+        wrapMode: Text.WordWrap
     }
 
     GlassInput {

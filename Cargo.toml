@@ -3,5 +3,4 @@ resolver = "2"
 members = [
     "crates/ghostty-core",
     "crates/ghostty-qt",
-    "src-tauri",
 ]

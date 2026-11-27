@@ -43,15 +43,21 @@ impl LauncherManager {
         }
 
         let content = fs::read_to_string(&path).map_err(|e| e.to_string())?;
-        let cfg: LauncherConfig = serde_json::from_str(&content).unwrap_or_default();
+        let cfg: LauncherConfig = serde_json::from_str(&content).map_err(|e| {
+            let backup = path.with_extension(format!("json.corrupt.{}", chrono::Utc::now().timestamp()));
+            let _ = fs::copy(&path, &backup);
+            format!(
+                "config.json corrupto (respaldado en {}): {}",
+                backup.display(),
+                e
+            )
+        })?;
         Ok(cfg)
     }
 
     pub fn save_config(config: &LauncherConfig) -> Result<(), String> {
         let path = Self::get_config_path()?;
-        let content = serde_json::to_string_pretty(config).map_err(|e| e.to_string())?;
-        fs::write(&path, content).map_err(|e| e.to_string())?;
-        Ok(())
+        crate::security::atomic_write_json(&path, config, None)
     }
 
     pub fn get_instances_file_path() -> Result<PathBuf, String> {
@@ -122,14 +128,20 @@ impl LauncherManager {
         }
 
         let content = fs::read_to_string(&path).map_err(|e| e.to_string())?;
-        let instances: Vec<Instance> = serde_json::from_str(&content).unwrap_or_default();
+        let instances: Vec<Instance> = serde_json::from_str(&content).map_err(|e| {
+            let backup = path.with_extension(format!("json.corrupt.{}", chrono::Utc::now().timestamp()));
+            let _ = fs::copy(&path, &backup);
+            format!(
+                "instances.json corrupto (respaldado en {}): {}",
+                backup.display(),
+                e
+            )
+        })?;
         Ok(instances)
     }
 
     pub fn save_instances(instances: &[Instance]) -> Result<(), String> {
         let path = Self::get_instances_file_path()?;
-        let content = serde_json::to_string_pretty(instances).map_err(|e| e.to_string())?;
-        fs::write(&path, content).map_err(|e| e.to_string())?;
-        Ok(())
+        crate::security::atomic_write_json(&path, instances, None)
     }
 }

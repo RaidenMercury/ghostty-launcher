@@ -19,6 +19,7 @@ Rectangle {
     signal edited(string value)
 
     implicitHeight: boxHeight
+    Layout.minimumWidth: 0
     Layout.preferredHeight: boxHeight
     radius: cornerRadius
     color: root.theme ? root.theme.inputBg : "#b8090b0f"
@@ -61,6 +62,7 @@ Rectangle {
             background: Item {}
             onAccepted: root.accepted()
             onTextEdited: root.edited(text)
+            onEditingFinished: root.edited(text)
         }
     }
 }

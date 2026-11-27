@@ -5,42 +5,43 @@
 <h1 align="center">Ghostty Launcher</h1>
 
 <p align="center">
-  <strong>El launcher de Minecraft para Linux rápido, fluido y visualmente deslumbrante.</strong>
+  <strong>El launcher de Minecraft rápido, nativo y visualmente deslumbrante.</strong>
 </p>
 
 <p align="center">
-  Diseñado desde cero con <strong>Rust + Tauri 2</strong> y una estética <strong>visionOS Dark Glass</strong>.<br />
-  Sin el peso muerto de Electron, sin interfaces anticuadas y con control absoluto sobre tus mods, runtimes y perfiles.
+  Diseñado desde cero con <strong>Rust + Qt 6 QML (cxx-qt)</strong> y una estética <strong>visionOS Dark Glass</strong>.<br />
+  Sin el peso muerto de Electron ni WebKit, sin interfaces anticuadas y con control absoluto sobre tus mods, runtimes y perfiles.
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Rust-2021-orange?style=flat-square&logo=rust" alt="Rust" />
-  <img src="https://img.shields.io/badge/Tauri-v2.12-24C8DB?style=flat-square&logo=tauri" alt="Tauri 2" />
-  <img src="https://img.shields.io/badge/React-18_TS-61DAFB?style=flat-square&logo=react" alt="React" />
-  <img src="https://img.shields.io/badge/Plataforma-Linux_(AppImage)-FCC624?style=flat-square&logo=linux" alt="Linux" />
+  <img src="https://img.shields.io/badge/Qt-6.8_QML-41CD52?style=flat-square&logo=qt" alt="Qt 6.8 QML" />
+  <img src="https://img.shields.io/badge/Linux-AppImage_%7C_DEB_%7C_RPM_%7C_Flatpak-FCC624?style=flat-square&logo=linux" alt="Linux" />
+  <img src="https://img.shields.io/badge/Windows-.exe-0078D6?style=flat-square&logo=windows" alt="Windows" />
+  <img src="https://img.shields.io/badge/macOS-.dmg-000000?style=flat-square&logo=apple" alt="macOS" />
   <img src="https://img.shields.io/badge/Licencia-GPL--3.0-blue?style=flat-square" alt="Licencia GPL-3.0" />
 </p>
 
 ---
 
-<p align="center"><img src="assets/test.gif" alt="Ghostty Launcher Preview" width="100%" /></p> -->
+<p align="center"><img src="assets/test.gif" alt="Ghostty Launcher Preview" width="100%" /></p>
 
 ---
 
 ## ¿Por qué Ghostty Launcher?
 
-Durante años, la comunidad de Linux ha tenido que elegir entre dos extremos: launchers rápidos pero con interfaces de hace más de una década, o alternativas modernas sobrecargadas con gigabytes de RAM consumidos por navegadores embebidos.
+Durante años, los jugadores han tenido que elegir entre dos extremos: launchers rápidos pero con interfaces de hace más de una década, o alternativas modernas sobrecargadas con gigabytes de RAM y VRAM consumidos por navegadores embebidos.
 
-**Ghostty Launcher destruye esa falsa dicotomía.** Combina la velocidad instantánea y seguridad de memoria de **Rust** con un motor de interfaz reactivo acelerado por hardware que se siente vivo en cada click, scroll y transición.
+**Ghostty Launcher destruye esa falsa dicotomía.** Combina la velocidad instantánea y seguridad de memoria de **Rust** con una interfaz **100 % nativa en Qt 6 QML** acelerada por hardware que se siente viva en cada click, scroll y transición, con una huella mínima de memoria.
 
 ---
 
 ## Características Destacadas
 
-### Rendimiento Nativo en Rust
-- **Consumo mínimo de recursos:** Motor desacoplado que libera memoria y supervisa el proceso del juego en segundo plano sin ralentizar tu sesión de juego.
-- **Descargas concurrentes de alta velocidad:** Conexión multihilo para bajar librerías de Mojang, assets indexados y mods de Modrinth a máxima velocidad de red.
-- **Tolerancia a fallos:** Verificación criptográfica SHA-1 y SHA-256 en cada jar, parcheo dinámico de JPMS para Java 25 y compatibilidad comprobada en entornos Wayland (Hyprland, GNOME, KDE) y X11.
+### Rendimiento Nativo en Rust + Qt 6
+- **Consumo mínimo de recursos:** Motor desacoplado (`ghostty-core`) y puente nativo `cxx-qt` sin motores web embebidos, liberando RAM y VRAM para tu sesión de juego.
+- **Descargas concurrentes verificadas:** Cliente HTTP compartido para bajar librerías de Mojang, assets indexados y mods a máxima velocidad con verificación criptográfica SHA-1 / SHA-256 / SHA-512.
+- **Diseño adaptable y bilingüe:** Escala fluida de interfaz (**90 % – 115 %**), soporte completo **Español / Inglés**, compatibilidad nativa en **Wayland** (Hyprland, GNOME, KDE), **X11**, **Windows** y **macOS**.
 
 ---
 
@@ -51,78 +52,75 @@ Durante años, la comunidad de Linux ha tenido que elegir entre dos extremos: la
     <td width="50%">
       <h4 align="center">Gestor de Estancias & Canvas Hero</h4>
       <img src="assets/instances.png" alt="Instancias" />
-      <p align="center"><em>Filtros por grupos, favoritos, reordenamiento fluido y canvas en movimiento con el arte del modpack.</em></p>
+      <p align="center"><em>Filtros por grupos, favoritos, reordenamiento nativo con drag & drop y canvas en movimiento con efectos de partículas.</em></p>
     </td>
     <td width="50%">
-      <h4 align="center">Explorador de Modrinth Integrado</h4>
+      <h4 align="center">Explorador Modrinth, CurseForge y FTB</h4>
       <img src="assets/discover.png" alt="Descubrir Mods y Packs" />
-      <p align="center"><em>Búsqueda directa e instalación en un click de mods (Sodium, Iris, Fabric API), modpacks, shaders y resource packs.</em></p>
+      <p align="center"><em>Búsqueda directa e instalación en un click de mods (Sodium, Iris, Fabric API), modpacks, shaders y resource packs listos de fábrica.</em></p>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <h4 align="center">Estudio de Skins & Capas 3D</h4>
+      <h4 align="center">Estudio de Skins & Capas</h4>
       <img src="assets/accounts.png" alt="Cuentas y Skins" />
-      <p align="center"><em>Previsualización interactiva con modelo clásico/slim, capas oficiales Mojang y soporte Ely.by / Offline.</em></p>
+      <p align="center"><em>Previsualización interactiva con modelo clásico/slim, capas oficiales Mojang y soporte Microsoft, Ely.by (con 2FA) y Offline.</em></p>
     </td>
     <td width="50%">
       <h4 align="center">Catálogo de Java Runtimes</h4>
       <img src="assets/java-catalog.png" alt="Catálogo Java" />
-      <p align="center"><em>Descarga e instalación automatizada de runtimes: Mojang JRE, Eclipse Temurin (Adoptium) y Azul Zulu.</em></p>
+      <p align="center"><em>Descarga e instalación automatizada de runtimes: Foojay Disco, Eclipse Temurin (Adoptium) y Azul Zulu con selección inteligente por versión.</em></p>
     </td>
   </tr>
   <tr>
     <td colspan="2">
-      <h4 align="center">Ajustes del Entorno & Menús Desplegables Glass</h4>
+      <h4 align="center">Ajustes del Entorno, Consola de Diagnóstico & Temas Glass</h4>
       <img src="assets/settings.png" alt="Ajustes y Dropdowns" />
-      <p align="center"><em>Detección automática de JVMs instaladas, selectores estilizados GlassSelect, memoria RAM y hooks del sistema.</em></p>
+      <p align="center"><em>Detección automática de JVMs, memoria RAM, consola con análisis automático de crashes, temas personalizables y hooks del sistema.</em></p>
     </td>
   </tr>
 </table>
 
 ---
 
-### Soporte Integral de Mod Loaders
+### Soporte Integral de Mod Loaders y Runtimes
 - **Fabric & Quilt:** Soporte nativo de primera clase para perfiles ligeros y modding modular.
-- **Forge & NeoForge:** Pipeline completo de resolución de librerías, compatibilidad con mods modernos de NeoForge (incluyendo Minecraft 26.x y Java 25) y compatibilidad con mods tradicionales.
-- **Importación directa de Modpacks:** Arrastra archivos `.mrpack` o `.zip` directamente a la ventana para instalar modpacks completos con todas sus dependencias en un solo paso.
+- **Forge & NeoForge:** Pipeline completo de resolución de librerías, compatibilidad con Minecraft moderno (incluyendo Java 21 para 1.20.5+ y Java 25 para 25.x/26.x) y parcheo dinámico de JPMS.
+- **Horizon (Cliente Rust):** Preparación automática de recursos, verificación `SHA256SUMS` y lanzamiento integrado.
+- **Importación y Exportación de Modpacks:** Soporte directo para `.mrpack`, `.zip` de CurseForge y perfiles Prism Launcher.
 
-### Autenticación Oficial y Privacidad Absoluta
-- **Microsoft OAuth 2.0 (Device Code):** Inicia sesión de forma 100% transparente directamente en `microsoft.com/link`. Tus credenciales nunca tocan el launcher.
-- **Soporte Multi-Proveedor:** Alterna sin esfuerzo entre cuentas Oficiales Microsoft, cuentas comunitarias Ely.by o perfiles Offline para pruebas locales.
+### Autenticación Oficial y Seguridad
+- **Microsoft OAuth 2.0 (Device Code):** Inicia sesión directamente en `microsoft.com/link`. Tus credenciales nunca tocan el launcher y los tokens se almacenan de forma atómica con permisos estrictos (`0600`).
+- **Soporte Multi-Proveedor:** Alterna sin esfuerzo entre cuentas Oficiales Microsoft, cuentas comunitarias **Ely.by** (con soporte TOTP/2FA) o perfiles **Offline** para pruebas locales.
 
 ---
 
 ## Descarga e Instalación
 
-### Formato AppImage (Recomendado para Fedora, Arch, Ubuntu, Debian)
+Descarga el paquete correspondiente a tu sistema desde la sección de **Releases** de este repositorio:
 
-1. Descarga el archivo `.AppImage` más reciente desde la sección de **Releases** de este repositorio.
-2. Otorga permisos de ejecución al archivo:
-   ```bash
-   chmod +x GhosttyLauncher_0.1.0_amd64.AppImage
-   ```
-3. Ejecuta directamente:
-   ```bash
-   ./GhosttyLauncher_0.1.0_amd64.AppImage
-   ```
+- **Linux:** `.AppImage` (portable universal), `.deb` (Ubuntu/Debian), `.rpm` (Fedora/openSUSE) o `.flatpak`.
+- **Windows:** Instalador `.exe` (`x64-setup.exe`) o versión portable `.zip`.
+- **macOS:** Imagen de disco `.dmg` (Apple Silicon).
 
-> **Consejo para Fedora / Wayland:** Si tu sistema requiere forzar renderizado por memoria compartida en WebKitGTK, Ghostty Launcher lo detecta automáticamente o puedes usar:
-> ```bash
-> GHOSTTY_COMPOSITOR=shm ./GhosttyLauncher_0.1.0_amd64.AppImage
-> ```
+### Ejemplo rápido en Linux (AppImage)
+
+```bash
+chmod +x GhosttyLauncher-Qt_*_amd64.AppImage
+./GhosttyLauncher-Qt_*_amd64.AppImage
+```
 
 ---
 
 ## Compilación desde el Código Fuente
 
 ### Requisitos Previos
-- **Node.js:** Versión 20+ y `npm` o `pnpm`.
-- **Rust Toolchain:** Versión estable (`cargo`, `rustc`).
+- **Rust Toolchain:** Versión estable (`cargo`, `rustc`, `rustfmt`, `clippy`).
+- **Qt 6.8+** con módulos `qtdeclarative`, `qtimageformats` (y `qtwayland` en Linux).
 - **Dependencias de sistema (Linux):**
-  - Fedora: `sudo dnf install webkit2gtk4.1-devel openssl-devel curl libappindicator-gtk3-devel librsvg2-devel`
-  - Ubuntu/Debian: `sudo apt install libwebkit2gtk-4.1-dev libssl-dev libgtk-3-dev libappindicator3-dev librsvg2-dev`
-  - Arch Linux: `sudo pacman -S webkit2gtk-4.1 openssl gtk3`
+  - Fedora: `sudo dnf install qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtwayland-devel qt6-qtimageformats mesa-libGL-devel patchelf`
+  - Ubuntu/Debian: `sudo apt install qt6-base-dev qt6-declarative-dev qt6-wayland libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-dev patchelf`
+  - Arch Linux: `sudo pacman -S qt6-base qt6-declarative qt6-wayland qt6-imageformats patchelf`
 
 ### Pasos de Construcción
 
@@ -131,36 +129,34 @@ Durante años, la comunidad de Linux ha tenido que elegir entre dos extremos: la
 git clone git@github.com:RaidenMercury/ghostty-launcher.git
 cd ghostty-launcher
 
-# 2. Instalar dependencias de frontend
-npm install
+# 2. Compilar el binario nativo en modo release
+cargo build -p ghostty-qt --release
 
-# 3. Ejecutar en modo desarrollo
-npm run tauri dev
-
-# 4. Compilar el paquete final para producción (AppImage)
-npm run tauri build -- --bundles appimage
+# 3. (Opcional en Linux) Empaquetar como AppImage portable
+APPIMAGE_EXTRACT_AND_RUN=1 bash scripts/package-qt-appimage.sh
 ```
 
-El binario empaquetado se generará en:
+El binario compilado se genera en `target/release/ghostty-qt` y el AppImage en:
 ```text
-src-tauri/target/release/bundle/appimage/GhosttyLauncher_0.1.0_amd64.AppImage
+target/release/bundle/appimage/GhosttyLauncher-Qt_0.1.2_amd64.AppImage
 ```
 
 ---
 
 ## Estructura de Directorios
 
-Ghostty Launcher respeta los estándares del sistema de archivos en Linux (XDG Base Directory Specification):
+Ghostty Launcher respeta los estándares del sistema de archivos (XDG Base Directory Specification en Linux):
 
 ```text
 ~/.local/share/GhosttyLauncher/
 ├── instances/           # Archivos, mundos y mods de cada perfil
-├── runtimes/            # Java JREs descargados (Adoptium, Azul Zulu, etc.)
+├── runtimes/            # Java JREs/JDKs descargados (Adoptium, Azul Zulu, etc.)
 ├── libraries/           # Librerías de Mojang y mod loaders cacheadas
 ├── assets/              # Texturas, sonidos y recursos del juego base
 ├── versions/            # Metadatos JSON y jars de clientes
 ├── caches/              # Descargas temporales e índices de mods
 ├── accounts.json        # Perfiles de jugador registrados
+├── tokens.json          # Tokens de sesión protegidos (permisos 0600)
 └── config.json          # Preferencias globales del launcher
 ```
 

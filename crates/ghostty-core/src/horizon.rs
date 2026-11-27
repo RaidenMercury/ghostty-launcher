@@ -15,10 +15,10 @@ use crate::java::JavaDetector;
 use crate::launcher::LauncherManager;
 use crate::models::Instance;
 use crate::versions::VersionFetcher;
-use flate2::read::GzDecoder;
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use sha1::Sha1;
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 use std::fs::{self, File};
@@ -27,12 +27,21 @@ use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 use uuid::Uuid;
-use zip::ZipArchive;
 
 const HORIZON_RELEASES_API: &str =
     "https://api.github.com/repos/horizon-rust/horizon/releases?per_page=10";
 const MAX_HORIZON_EXTRACT_BYTES: u64 = 1024 * 1024 * 1024;
 static HORIZON_PREPARE_LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HorizonReleaseSummary {
+    pub tag_name: String,
+    pub title: String,
+    pub published_at: Option<String>,
+    pub summary: String,
+    pub html_url: String,
+    pub prerelease: bool,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HorizonStatus {
@@ -49,6 +58,8 @@ pub struct HorizonStatus {
     pub java_installed_path: Option<String>,
     pub offline: bool,
     pub warning: Option<String>,
+    #[serde(default)]
+    pub recent_releases: Vec<HorizonReleaseSummary>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -61,6 +72,8 @@ struct HorizonCacheState {
     pub target_mc_version: String,
     pub required_java_major: u32,
     pub fetched_at: String,
+    #[serde(default)]
+    pub recent_releases: Vec<HorizonReleaseSummary>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -81,7 +94,16 @@ struct GithubAsset {
 #[derive(Debug, Deserialize)]
 struct GithubRelease {
     tag_name: String,
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
     published_at: Option<String>,
+    #[serde(default)]
+    body: Option<String>,
+    #[serde(default)]
+    html_url: Option<String>,
+    #[serde(default)]
+    prerelease: bool,
     assets: Vec<GithubAsset>,
 }
 
@@ -109,11 +131,7 @@ pub struct HorizonManager;
 
 impl HorizonManager {
     fn http_client() -> Result<reqwest::Client, String> {
-        reqwest::Client::builder()
-            .user_agent("GhosttyLauncher/0.1.2 (horizon-integration)")
-            .timeout(std::time::Duration::from_secs(20))
-            .build()
-            .map_err(|e| e.to_string())
+        crate::shared_http_client()
     }
 
     fn platform_asset_name() -> Result<&'static str, String> {
@@ -238,11 +256,7 @@ impl HorizonManager {
 
     fn save_cache_state(state: &HorizonCacheState) -> Result<(), String> {
         let path = Self::cache_state_path()?;
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-        }
-        let json = serde_json::to_string_pretty(state).map_err(|e| e.to_string())?;
-        fs::write(path, json).map_err(|e| e.to_string())
+        crate::security::atomic_write_json(&path, state, None)
     }
 
     fn load_installed_manifest(current_dir: &Path) -> Option<InstalledHorizonManifest> {
@@ -256,31 +270,53 @@ impl HorizonManager {
         manifest: &InstalledHorizonManifest,
     ) -> Result<(), String> {
         let path = current_dir.join(".ghostty-horizon-manifest.json");
-        let json = serde_json::to_string_pretty(manifest).map_err(|e| e.to_string())?;
-        fs::write(path, json).map_err(|e| e.to_string())
+        crate::security::atomic_write_json(&path, manifest, None)
     }
 
     fn has_javac(java_bin: &Path) -> bool {
-        let javac_name = if cfg!(windows) { "javac.exe" } else { "javac" };
-        java_bin.with_file_name(javac_name).is_file()
+        JavaDetector::has_javac_for_java(java_bin)
     }
 
-    fn find_java_at_least(min_major: u32) -> Option<String> {
-        let mut candidates = JavaDetector::detect();
+    fn select_preferred_jdk(
+        configured_java: Option<&str>,
+        detected: Vec<crate::models::SystemJavaInfo>,
+        min_major: u32,
+    ) -> Option<String> {
+        if let Some(cfg_path) = configured_java {
+            let trimmed = cfg_path.trim();
+            if !trimmed.is_empty() && trimmed != "java" {
+                if let Some(info) = JavaDetector::probe(Path::new(trimmed)) {
+                    if info.is_valid && info.has_javac && info.major_version >= min_major {
+                        return Some(info.path);
+                    }
+                }
+            }
+        }
+
+        Self::pick_jdk_from_list(detected, min_major)
+    }
+
+    fn pick_jdk_from_list(mut candidates: Vec<crate::models::SystemJavaInfo>, min_major: u32) -> Option<String> {
         candidates.sort_by_key(|r| r.major_version);
         if let Some(exact_jdk) = candidates
             .iter()
-            .find(|r| r.major_version == min_major && Self::has_javac(Path::new(&r.path)))
+            .find(|r| r.major_version == min_major && (r.has_javac || Self::has_javac(Path::new(&r.path))))
         {
             return Some(exact_jdk.path.clone());
         }
         if let Some(higher_jdk) = candidates
             .iter()
-            .find(|r| r.major_version >= min_major && Self::has_javac(Path::new(&r.path)))
+            .find(|r| r.major_version >= min_major && (r.has_javac || Self::has_javac(Path::new(&r.path))))
         {
             return Some(higher_jdk.path.clone());
         }
         None
+    }
+
+    fn find_java_at_least(min_major: u32) -> Option<String> {
+        let configured = LauncherManager::load_config().ok().map(|c| c.java_path);
+        let candidates = JavaDetector::detect();
+        Self::select_preferred_jdk(configured.as_deref(), candidates, min_major)
     }
 
     fn parse_research_lock(current_dir: &Path) -> Option<(String, u32, String, String)> {
@@ -304,6 +340,71 @@ impl HorizonManager {
             .unwrap_or("")
             .to_string();
         Some((version, java_major, client_sha1, server_sha1))
+    }
+
+    pub(crate) fn summarize_release_notes(body: Option<&str>) -> String {
+        let Some(raw) = body else {
+            return String::new();
+        };
+        let mut lines: Vec<String> = Vec::new();
+        for line in raw.lines() {
+            let trimmed = line.trim();
+            if trimmed.is_empty()
+                || trimmed.starts_with("![")
+                || trimmed.starts_with("<img")
+                || trimmed.starts_with("http://")
+                || trimmed.starts_with("https://")
+                || trimmed.starts_with("```")
+                || trimmed.contains("SHA256")
+            {
+                continue;
+            }
+            // Strip markdown formatting noise and inline URLs while keeping readable release highlights.
+            let no_md = trimmed
+                .trim_start_matches('#')
+                .trim()
+                .trim_start_matches("- ")
+                .trim_start_matches("* ")
+                .replace("**", "")
+                .replace('`', "");
+            let mut plain = String::with_capacity(no_md.len());
+            let mut rest = no_md.as_str();
+            while let Some(open_br) = rest.find('[') {
+                plain.push_str(&rest[..open_br]);
+                let after_open = &rest[open_br + 1..];
+                if let Some(close_br) = after_open.find("](") {
+                    let link_label = &after_open[..close_br];
+                    let after_paren = &after_open[close_br + 2..];
+                    if let Some(close_par) = after_paren.find(')') {
+                        plain.push_str(link_label);
+                        rest = &after_paren[close_par + 1..];
+                        continue;
+                    }
+                }
+                plain.push('[');
+                rest = after_open;
+            }
+            plain.push_str(rest);
+
+            let cleaned = plain.trim();
+            if cleaned.is_empty()
+                || cleaned.eq_ignore_ascii_case("assets")
+                || cleaned.eq_ignore_ascii_case("downloads")
+            {
+                continue;
+            }
+            lines.push(cleaned.to_string());
+            if lines.len() >= 2 {
+                break;
+            }
+        }
+        let joined = lines.join(" · ");
+        if joined.chars().count() > 165 {
+            let truncated: String = joined.chars().take(162).collect();
+            format!("{truncated}…")
+        } else {
+            joined
+        }
     }
 
     pub(crate) fn parse_sha256sums(body: &str, target_filename: &str) -> Option<String> {
@@ -390,6 +491,41 @@ impl HorizonManager {
             .or_else(|| Self::load_cache_state().map(|c| (c.target_mc_version, c.required_java_major)))
             .unwrap_or_else(|| ("26.3".to_string(), 25));
 
+        let recent_releases: Vec<HorizonReleaseSummary> = releases
+            .iter()
+            .filter(|r| !r.tag_name.starts_with("launcher@"))
+            .take(5)
+            .map(|r| {
+                let title = r
+                    .name
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or(&r.tag_name)
+                    .to_string();
+                let html_url = r
+                    .html_url
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(ToString::to_string)
+                    .unwrap_or_else(|| {
+                        format!(
+                            "https://github.com/horizon-rust/horizon/releases/tag/{}",
+                            r.tag_name
+                        )
+                    });
+                HorizonReleaseSummary {
+                    tag_name: r.tag_name.clone(),
+                    title,
+                    published_at: r.published_at.clone(),
+                    summary: Self::summarize_release_notes(r.body.as_deref()),
+                    html_url,
+                    prerelease: r.prerelease,
+                }
+            })
+            .collect();
+
         let state = HorizonCacheState {
             release_tag: selected.tag_name.clone(),
             published_at: selected.published_at.clone(),
@@ -399,6 +535,7 @@ impl HorizonManager {
             target_mc_version: cached_ver,
             required_java_major: cached_java,
             fetched_at: chrono::Utc::now().to_rfc3339(),
+            recent_releases,
         };
         let _ = Self::save_cache_state(&state);
         Ok(state)
@@ -440,6 +577,9 @@ impl HorizonManager {
                     java_installed_path: None,
                     offline: false,
                     warning: Some(err),
+                    recent_releases: Self::load_cache_state()
+                        .map(|c| c.recent_releases)
+                        .unwrap_or_default(),
                 };
             }
         };
@@ -508,6 +648,10 @@ impl HorizonManager {
             java_installed_path,
             offline,
             warning: remote_err,
+            recent_releases: state
+                .as_ref()
+                .map(|s| s.recent_releases.clone())
+                .unwrap_or_default(),
         }
     }
 
@@ -585,6 +729,8 @@ impl HorizonManager {
             let archive_path = staging_root.join(&remote.asset_name);
 
             if let Err(e) = Self::download_and_verify_sha256(
+                Some(app),
+                &remote.asset_name,
                 &remote.asset_url,
                 &archive_path,
                 &remote.remote_sha256,
@@ -674,7 +820,8 @@ impl HorizonManager {
                     &format!("[Horizon] Descargando Java JDK {java_major} (Adoptium Temurin)..."),
                     "INFO",
                 );
-                let installed_java = crate::java::adoptium::install_jdk(java_major).await?;
+                let installed_java =
+                    crate::java::adoptium::install_jdk_with_progress(java_major, Some(app)).await?;
                 installed_java.path
             }
         };
@@ -708,17 +855,54 @@ impl HorizonManager {
                 app,
                 "Horizon: preparando texturas, datos y sonidos",
                 5,
-                5,
+                100,
                 "Ejecutando horizon-prepare",
             );
-            Self::run_horizon_prepare(
+            if let Err(err) = Self::run_horizon_prepare(
                 app,
                 &current_dir,
                 &prepared_dir,
                 &mojang,
                 &java_bin,
                 &mc_version,
-            )?;
+            ) {
+                if let Some((fallback_url, expected_sha1)) =
+                    Self::extract_horizon_manifest_url(&err, &mc_version)
+                {
+                    GameEngine::emit_log(
+                        app,
+                        &format!(
+                            "[Horizon] Mojang actualizó {mc_version}.json; descargando manifiesto esperado por Horizon ({expected_sha1})..."
+                        ),
+                        "INFO",
+                    );
+                    GameEngine::emit_progress(
+                        app,
+                        &format!("Horizon: sincronizando manifiesto {mc_version}"),
+                        10,
+                        100,
+                        "Obteniendo manifiesto compatible desde Mojang",
+                    );
+                    Self::sync_horizon_manifest_fallback(
+                        &current_dir,
+                        &mojang.version_json,
+                        &mc_version,
+                        &fallback_url,
+                        &expected_sha1,
+                    )
+                    .await?;
+                    Self::run_horizon_prepare(
+                        app,
+                        &current_dir,
+                        &prepared_dir,
+                        &mojang,
+                        &java_bin,
+                        &mc_version,
+                    )?;
+                } else {
+                    return Err(err);
+                }
+            }
         }
 
         Self::save_installed_manifest(
@@ -895,24 +1079,27 @@ impl HorizonManager {
     }
 
     async fn download_and_verify_sha256(
+        app: Option<&dyn EventSink>,
+        label: &str,
         url: &str,
         dest: &Path,
         expected_sha256: &str,
     ) -> Result<(), String> {
-        let client = reqwest::Client::builder()
-            .user_agent("GhosttyLauncher/0.1.2 (horizon-download)")
-            .timeout(std::time::Duration::from_secs(600))
-            .build()
-            .map_err(|e| e.to_string())?;
+        let client = Self::http_client()?;
 
         let resp = client
             .get(url)
+            .timeout(std::time::Duration::from_secs(600))
             .send()
             .await
             .map_err(|e| format!("Error descargando paquete de Horizon: {e}"))?;
         if !resp.status().is_success() {
             return Err(format!("Descarga de Horizon fallida con HTTP {}", resp.status()));
         }
+
+        let total_bytes = resp.content_length().unwrap_or(0);
+        let mut downloaded_bytes: u64 = 0;
+        let mut last_pct: usize = 0;
 
         let mut file = File::create(dest).map_err(|e| e.to_string())?;
         let mut hasher = Sha256::new();
@@ -921,6 +1108,38 @@ impl HorizonManager {
             let bytes = chunk.map_err(|e| format!("Stream interrumpido descargando Horizon: {e}"))?;
             hasher.update(&bytes);
             file.write_all(&bytes).map_err(|e| e.to_string())?;
+            downloaded_bytes = downloaded_bytes.saturating_add(bytes.len() as u64);
+
+            if let Some(sink) = app {
+                let pct = if total_bytes > 0 {
+                    ((downloaded_bytes as f64 / total_bytes as f64) * 95.0)
+                        .round()
+                        .clamp(2.0, 95.0) as usize
+                } else {
+                    40
+                };
+                if pct != last_pct && (pct >= last_pct + 3 || total_bytes == 0) {
+                    last_pct = pct;
+                    let mb = downloaded_bytes as f64 / (1024.0 * 1024.0);
+                    let detail = if total_bytes > 0 {
+                        format!(
+                            "{} ({:.1} / {:.1} MB)",
+                            label,
+                            mb,
+                            total_bytes as f64 / (1024.0 * 1024.0)
+                        )
+                    } else {
+                        format!("{} ({:.1} MB)", label, mb)
+                    };
+                    GameEngine::emit_progress(
+                        sink,
+                        "Descargando runtime Horizon Rust",
+                        pct,
+                        100,
+                        &detail,
+                    );
+                }
+            }
         }
         file.flush().map_err(|e| e.to_string())?;
 
@@ -956,70 +1175,19 @@ impl HorizonManager {
             .unwrap_or("")
             .to_ascii_lowercase();
 
+        let limits = crate::security::ArchiveLimits {
+            max_entries: 50_000,
+            max_file_bytes: MAX_HORIZON_EXTRACT_BYTES,
+            max_total_bytes: MAX_HORIZON_EXTRACT_BYTES,
+        };
         if name.ends_with(".tar.gz") || name.ends_with(".tgz") {
-            let f = File::open(archive_path).map_err(|e| e.to_string())?;
-            let gz = GzDecoder::new(f);
-            let mut tar = tar::Archive::new(gz);
-            let mut total_bytes: u64 = 0;
-            for entry_res in tar.entries().map_err(|e| e.to_string())? {
-                let mut entry = entry_res.map_err(|e| e.to_string())?;
-                if entry.header().entry_type().is_symlink() || entry.header().entry_type().is_hard_link() {
-                    continue;
-                }
-                let entry_size = entry.header().size().unwrap_or(0);
-                total_bytes = total_bytes.saturating_add(entry_size);
-                if total_bytes > MAX_HORIZON_EXTRACT_BYTES {
-                    return Err("El paquete Horizon excede el límite seguro de extracción.".to_string());
-                }
-                let rel_path = entry.path().map_err(|e| e.to_string())?.into_owned();
-                if rel_path.to_string_lossy().contains('\\') {
-                    return Err("Entrada tar con separador inseguro.".to_string());
-                }
-                let target = Self::safe_join_rel(extract_dir, &rel_path)?;
-                if entry.header().entry_type().is_dir() {
-                    fs::create_dir_all(&target).map_err(|e| e.to_string())?;
-                } else if entry.header().entry_type().is_file() {
-                    if let Some(parent) = target.parent() {
-                        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-                    }
-                    entry.unpack(&target).map_err(|e| e.to_string())?;
-                }
-            }
-            return Ok(());
+            return crate::security::extract_tar_gz_secure(archive_path, extract_dir, &limits)
+                .map(|_| ());
         }
 
         if name.ends_with(".zip") {
-            let f = File::open(archive_path).map_err(|e| e.to_string())?;
-            let mut zip = ZipArchive::new(f).map_err(|e| e.to_string())?;
-            let mut total_bytes: u64 = 0;
-            for i in 0..zip.len() {
-                let mut entry = zip.by_index(i).map_err(|e| e.to_string())?;
-                if entry.unix_mode().is_some_and(|m| (m & 0o170000) == 0o120000) {
-                    continue;
-                }
-                if entry.name().contains('\\') {
-                    return Err("Entrada ZIP con separador inseguro.".to_string());
-                }
-                let rel = entry
-                    .enclosed_name()
-                    .ok_or("Entrada ZIP insegura detectada")?
-                    .to_path_buf();
-                total_bytes = total_bytes.saturating_add(entry.size());
-                if total_bytes > MAX_HORIZON_EXTRACT_BYTES {
-                    return Err("El archivo ZIP de Horizon excede el límite seguro de extracción.".to_string());
-                }
-                let target = Self::safe_join_rel(extract_dir, &rel)?;
-                if entry.is_dir() {
-                    fs::create_dir_all(&target).map_err(|e| e.to_string())?;
-                } else {
-                    if let Some(parent) = target.parent() {
-                        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-                    }
-                    let mut out = File::create(&target).map_err(|e| e.to_string())?;
-                    std::io::copy(&mut entry, &mut out).map_err(|e| e.to_string())?;
-                }
-            }
-            return Ok(());
+            return crate::security::extract_zip_secure(archive_path, extract_dir, &limits)
+                .map(|_| ());
         }
 
         Err(format!("Formato de archivo Horizon no soportado: {name}"))
@@ -1072,11 +1240,7 @@ impl HorizonManager {
         expected_client_sha1: &str,
         expected_server_sha1: &str,
     ) -> Result<HorizonMojangPaths, String> {
-        let client = reqwest::Client::builder()
-            .user_agent("GhosttyLauncher/0.1.2 (horizon-mojang)")
-            .timeout(std::time::Duration::from_secs(60))
-            .build()
-            .map_err(|e| e.to_string())?;
+        let client = Self::http_client()?;
 
         let manifest = VersionFetcher::fetch_mojang_manifest().await?;
         let ver_entry = manifest
@@ -1085,12 +1249,14 @@ impl HorizonManager {
             .find(|v| v.id == mc_version)
             .ok_or_else(|| format!("Minecraft '{mc_version}' requerido por Horizon no figura en el manifiesto de Mojang"))?;
 
+        let mc_version = crate::security::validate_single_segment(mc_version)?;
         let ver_dir = root_dir.join("versions").join(mc_version);
         fs::create_dir_all(&ver_dir).map_err(|e| e.to_string())?;
         let ver_json_path = ver_dir.join(format!("{mc_version}.json"));
 
         let ver_json_text = client
             .get(&ver_entry.url)
+            .timeout(std::time::Duration::from_secs(60))
             .send()
             .await
             .map_err(|e| format!("Error descargando {mc_version}.json: {e}"))?
@@ -1229,6 +1395,14 @@ impl HorizonManager {
             .spawn()
             .map_err(|e| format!("No se pudo ejecutar horizon-prepare: {e}"))?;
 
+        let stderr_handle = child.stderr.take().map(|mut err_pipe| {
+            std::thread::spawn(move || {
+                let mut buf = String::new();
+                let _ = std::io::Read::read_to_string(&mut err_pipe, &mut buf);
+                buf
+            })
+        });
+
         let mut last_error_msg: Option<String> = None;
         if let Some(stdout) = child.stdout.take() {
             let reader = BufReader::new(stdout);
@@ -1263,15 +1437,17 @@ impl HorizonManager {
             }
         }
 
-        let out = child
-            .wait_with_output()
+        let status = child
+            .wait()
             .map_err(|e| format!("Error esperando a horizon-prepare: {e}"))?;
-        if !out.status.success() {
-            let stderr = String::from_utf8_lossy(&out.stderr);
+        let stderr = stderr_handle
+            .and_then(|h| h.join().ok())
+            .unwrap_or_default();
+        if !status.success() {
             let detail = last_error_msg
                 .filter(|s| !s.is_empty())
                 .unwrap_or_else(|| stderr.trim().to_string());
-            return Err(format!("horizon-prepare falló ({}): {detail}", out.status));
+            return Err(format!("horizon-prepare falló ({}): {detail}", status));
         }
 
         // Si el binario no soportaba `--complete`, ejecutar explícitamente `sounds`.
@@ -1311,6 +1487,77 @@ impl HorizonManager {
         );
         Ok(())
     }
+
+    pub(crate) fn extract_horizon_manifest_url(
+        detail: &str,
+        mc_version: &str,
+    ) -> Option<(String, String)> {
+        if !detail.contains("version file Horizon knows") {
+            return None;
+        }
+        const PREFIX: &str = "https://piston-meta.mojang.com/v1/packages/";
+        let start = detail.find(PREFIX)?;
+        let rest = &detail[start..];
+        let end = rest
+            .find(|c: char| c.is_whitespace() || matches!(c, ',' | ';' | ')' | '"' | '\''))
+            .unwrap_or(rest.len());
+        let url = &rest[..end];
+        let after_prefix = url.strip_prefix(PREFIX)?;
+        let (sha1, filename) = after_prefix.split_once('/')?;
+        let expected_filename = format!("{mc_version}.json");
+        if sha1.len() == 40
+            && sha1.chars().all(|c| c.is_ascii_hexdigit())
+            && filename == expected_filename
+        {
+            Some((url.to_string(), sha1.to_ascii_lowercase()))
+        } else {
+            None
+        }
+    }
+
+    async fn sync_horizon_manifest_fallback(
+        current_dir: &Path,
+        mojang_version_json: &Path,
+        mc_version: &str,
+        url: &str,
+        expected_sha1: &str,
+    ) -> Result<(), String> {
+        let client = Self::http_client()?;
+
+        let bytes = client
+            .get(url)
+            .timeout(std::time::Duration::from_secs(60))
+            .send()
+            .await
+            .map_err(|e| format!("No se pudo descargar el manifiesto Mojang esperado por Horizon: {e}"))?
+            .error_for_status()
+            .map_err(|e| format!("Mojang devolvió error para el manifiesto de Horizon: {e}"))?
+            .bytes()
+            .await
+            .map_err(|e| format!("Error leyendo manifiesto Mojang: {e}"))?;
+
+        let actual_sha1 = format!("{:x}", Sha1::digest(&bytes));
+        if !actual_sha1.eq_ignore_ascii_case(expected_sha1) {
+            return Err(format!(
+                "SHA-1 inconsistente para manifiesto {mc_version}.json (esperado {expected_sha1}, recibido {actual_sha1})"
+            ));
+        }
+
+        let local_manifest = current_dir
+            .join(".local")
+            .join("minecraft")
+            .join(mc_version)
+            .join("manifest.json");
+        if let Some(parent) = local_manifest.parent() {
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        fs::write(&local_manifest, &bytes).map_err(|e| e.to_string())?;
+        if let Some(parent) = mojang_version_json.parent() {
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        fs::write(mojang_version_json, &bytes).map_err(|e| e.to_string())?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -1339,5 +1586,58 @@ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  horizon-window
             HorizonManager::safe_join_rel(base, Path::new("horizon/client")).unwrap(),
             PathBuf::from("/tmp/horizon-test/horizon/client")
         );
+    }
+
+    #[test]
+    fn test_pick_jdk_ignores_jre_and_prefers_exact_major() {
+        let jre25 = crate::models::SystemJavaInfo {
+            path: "/opt/jre-25/bin/java".to_string(),
+            version: "25 (Adoptium)".to_string(),
+            major_version: 25,
+            is_valid: true,
+            has_javac: false,
+        };
+        let jdk25 = crate::models::SystemJavaInfo {
+            path: "/opt/jdk-25/bin/java".to_string(),
+            version: "25 (Adoptium)".to_string(),
+            major_version: 25,
+            is_valid: true,
+            has_javac: true,
+        };
+        let jdk26 = crate::models::SystemJavaInfo {
+            path: "/opt/jdk-26/bin/java".to_string(),
+            version: "26 (Adoptium)".to_string(),
+            major_version: 26,
+            is_valid: true,
+            has_javac: true,
+        };
+        let picked = HorizonManager::pick_jdk_from_list(vec![jre25.clone(), jdk26, jdk25], 25);
+        assert_eq!(picked.as_deref(), Some("/opt/jdk-25/bin/java"));
+
+        let none_when_only_jre = HorizonManager::pick_jdk_from_list(vec![jre25], 25);
+        assert!(none_when_only_jre.is_none());
+    }
+
+    #[test]
+    fn test_extract_horizon_manifest_url_from_prepare_error() {
+        let msg = "horizon-prepare falló (exit status: 1): /home/u/.local/share/GhosttyLauncher/versions/26.3/26.3.json is not a 26.3 version file Horizon knows (sha1 969f7ab0ce024e8dcf95372971bcf291b34ed9f7); your launcher may have rewritten it, or Mojang republished it. Prepare from the Horizon launcher, which downloads Mojang's own, or save https://piston-meta.mojang.com/v1/packages/11f1aefe473eefba0af62e3286c33b692807b2eb/26.3.json as /home/u/.local/share/GhosttyLauncher/horizon/current/.local/minecraft/26.3/manifest.json and prepare again.";
+        let parsed = HorizonManager::extract_horizon_manifest_url(msg, "26.3");
+        assert_eq!(
+            parsed,
+            Some((
+                "https://piston-meta.mojang.com/v1/packages/11f1aefe473eefba0af62e3286c33b692807b2eb/26.3.json".to_string(),
+                "11f1aefe473eefba0af62e3286c33b692807b2eb".to_string(),
+            ))
+        );
+        assert!(HorizonManager::extract_horizon_manifest_url(msg, "26.4").is_none());
+        assert!(HorizonManager::extract_horizon_manifest_url("https://evil.example/a/26.3.json is not a 26.3 version file Horizon knows", "26.3").is_none());
+    }
+
+    #[test]
+    fn test_summarize_release_notes_cleans_markdown() {
+        let md = "![banner](https://example.com/a.png)\n\n## Highlights\n- Improved [`chunk`](https://example.com/pr/1) meshing **speed**\n* Fixed Vulkan swapchain resize\n- Third fix\n";
+        let sum = HorizonManager::summarize_release_notes(Some(md));
+        assert_eq!(sum, "Highlights · Improved chunk meshing speed");
+        assert_eq!(HorizonManager::summarize_release_notes(None), "");
     }
 }

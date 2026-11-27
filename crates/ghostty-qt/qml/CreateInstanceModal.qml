@@ -42,11 +42,11 @@ ModalShell {
             if (versionFilter === "snapshots" && isRel) continue
             out.push({
                 value: v.id || "",
-                label: (v.id || "") + (isRel ? " (release)" : " (" + (vtype || "snapshot") + ")"),
+                label: (v.id || "") + (isRel ? " (" + (root.theme ? root.theme.tr("ver_release_tag") : "release") + ")" : " (" + (vtype || "snapshot") + ")"),
                 badge: isRel ? "RELEASE" : "SNAP"
             })
         }
-        if (out.length === 0) out.push({ value: "1.21.4", label: "1.21.4 (release)", badge: "RELEASE" })
+        if (out.length === 0) out.push({ value: "1.21.4", label: "1.21.4 (" + (root.theme ? root.theme.tr("ver_release_tag") : "release") + ")", badge: "RELEASE" })
         return out
     }
 
@@ -107,12 +107,12 @@ ModalShell {
                     Layout.fillWidth: true; columns: 3; columnSpacing: 8; rowSpacing: 8
                     Repeater {
                         model: [
-                            { id: "fabric",   name: "Fabric",         desc: "Ligero y modular" },
-                            { id: "neoforge", name: "NeoForge",       desc: "Modding moderno" },
-                            { id: "forge",    name: "Forge",          desc: "Clásico compatible" },
-                            { id: "quilt",    name: "Quilt",          desc: "Comunitario" },
-                            { id: "vanilla",  name: "Vanilla",        desc: "Oficial puro" },
-                            { id: "horizon",  name: "Horizon (Rust)", desc: "Cliente nativo Rust" }
+                            { id: "fabric",   name: "Fabric",         desc: root.theme ? root.theme.tr("loader_fabric_desc") : "Ligero y modular" },
+                            { id: "neoforge", name: "NeoForge",       desc: root.theme ? root.theme.tr("loader_neoforge_desc") : "Modding moderno" },
+                            { id: "forge",    name: "Forge",          desc: root.theme ? root.theme.tr("loader_forge_desc") : "Clásico compatible" },
+                            { id: "quilt",    name: "Quilt",          desc: root.theme ? root.theme.tr("loader_quilt_desc") : "Comunitario" },
+                            { id: "vanilla",  name: "Vanilla",        desc: root.theme ? root.theme.tr("loader_vanilla_desc") : "Oficial puro" },
+                            { id: "horizon",  name: "Horizon Rust",   desc: root.theme ? root.theme.tr("loader_horizon_desc") : "Cliente nativo Rust" }
                         ]
                         delegate: Rectangle {
                             id: ldItemCard
@@ -149,26 +149,23 @@ ModalShell {
                     Layout.fillWidth: true
                     Text {
                         Layout.fillWidth: true
-                        text: (root.theme ? root.theme.tr("mc_ver_prefix") : "Versión de Minecraft") + " (" + root.filteredVersions.length + " disponibles)"
+                        text: root.theme ? root.theme.trFmt("create_available_fmt", root.theme.tr("mc_ver_prefix"), root.filteredVersions.length) : ""
                         color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.Medium
                     }
-                    Row {
-                        spacing: 4
-                        Repeater {
-                            model: [
-                                { id: "releases",  label: "Releases" },
-                                { id: "snapshots", label: "Snapshots" },
-                                { id: "all",       label: "Todas" }
-                            ]
-                            delegate: PillFilter {
-                                required property var modelData
-                                theme: root.theme; label: modelData.label; filledAccent: true; pillHeight: 24
-                                active: root.versionFilter === modelData.id
-                                onClicked: {
-                                    root.versionFilter = modelData.id
-                                    if (root.filteredVersions.length > 0) root.selectedVersion = root.filteredVersions[0].value
-                                }
-                            }
+                    SegmentedControl {
+                        theme: root.theme
+                        controlHeight: 28
+                        equalWidths: false
+                        fontPixelSize: 10
+                        currentValue: root.versionFilter
+                        options: [
+                            { id: "releases",  label: root.theme ? root.theme.tr("create_releases") : "" },
+                            { id: "snapshots", label: root.theme ? root.theme.tr("create_snapshots") : "" },
+                            { id: "all",       label: root.theme ? root.theme.tr("create_all_vers") : "" }
+                        ]
+                        onSelected: function(v) {
+                            root.versionFilter = v
+                            if (root.filteredVersions.length > 0) root.selectedVersion = root.filteredVersions[0].value
                         }
                     }
                 }
@@ -192,7 +189,7 @@ ModalShell {
                     Row {
                         spacing: 6; Layout.fillWidth: true
                         Icon { width: 13; height: 13; name: "cpu"; color: root.theme ? root.theme.accent : "#10b981"; anchors.verticalCenter: parent.verticalCenter }
-                        Text { text: root.theme ? root.theme.tr("ram_assigned_caps") : "Memoria RAM Asignada (MB)"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter }
+                        Text { text: root.theme ? root.theme.tr("ram_assigned_caps") : "Memoria RAM Asignada"; color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter }
                     }
                     Text {
                         text: (root.ramMb / 1024).toFixed(1) + " GB"
@@ -218,22 +215,22 @@ ModalShell {
             AccordionSection {
                 visible: root.selectedLoader !== "horizon"
                 theme: root.theme
-                title: "Opciones Avanzadas (Flags JVM y Hook)"
+                title: root.theme ? root.theme.tr("create_adv_title") : ""
                 expanded: false
-                Text { text: "Argumentos JVM"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+                Text { text: root.theme ? root.theme.tr("jvm_args") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
                 GlassInput { Layout.fillWidth: true; theme: root.theme; monospace: true; text: root.jvmArgs; onEdited: function(v) { root.jvmArgs = v } }
-                Text { text: "Comando Pre-Lanzamiento (opcional)"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
-                GlassInput { Layout.fillWidth: true; theme: root.theme; monospace: true; placeholderText: "ej. gamemoderun"; text: root.preLaunch; onEdited: function(v) { root.preLaunch = v } }
+                Text { text: root.theme ? root.theme.tr("create_pre_launch_opt") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11 }
+                GlassInput { Layout.fillWidth: true; theme: root.theme; monospace: true; placeholderText: root.theme ? root.theme.tr("pre_launch_ph") : ""; text: root.preLaunch; onEdited: function(v) { root.preLaunch = v } }
             }
 
             // Horizon Rust note if selected
             RowLayout {
                 visible: root.selectedLoader === "horizon"
                 Layout.fillWidth: true; spacing: 10
-                Text { Layout.fillWidth: true; text: "Instancia nativa Horizon Rust sin necesidad de JVM."; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12 }
+                Text { Layout.fillWidth: true; text: root.theme ? root.theme.tr("create_horizon_note") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12 }
                 GhostButton {
                     theme: root.theme; buttonHeight: 32; iconName: "download"
-                    text: (root.controller && root.controller.is_preparing_horizon) ? "Preparando..." : "Preparar Runtime"
+                    text: (root.controller && root.controller.is_preparing_horizon) ? (root.theme ? root.theme.tr("horizon_preparing") : "") : (root.theme ? root.theme.tr("create_prepare_runtime") : "")
                     onClicked: if (root.controller) root.controller.prepare_horizon_runtime(true, false)
                 }
             }

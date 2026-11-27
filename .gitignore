@@ -1,3 +1,8 @@
+# Environment / Secrets
+.env
+.env.*
+!.env.example
+
 node_modules/
 dist/
 dist-ssr/
@@ -9,6 +14,7 @@ yarn-error.log*
 pnpm-debug.log*
 
 target/
+*.AppImage
 src-tauri/target/
 src-tauri/WixTools/
 src-tauri/gen/

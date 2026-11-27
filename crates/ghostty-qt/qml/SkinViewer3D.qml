@@ -30,6 +30,16 @@ Item {
         return ""
     }
 
+    Image {
+        id: skinProbe
+        visible: false
+        source: root.effectiveSkinUrl
+        onStatusChanged: if (status === Image.Ready) viewerCanvas.requestPaint()
+    }
+
+    readonly property bool isModern64Skin: skinProbe.status === Image.Ready && skinProbe.implicitHeight >= 64
+    readonly property real texScale: (skinProbe.status === Image.Ready && skinProbe.implicitWidth > 64) ? (skinProbe.implicitWidth / 64.0) : 1.0
+
     Component.onCompleted: {
         viewerCanvas.loadImage(steveSkinUrl)
         if (effectiveSkinUrl.length > 0) viewerCanvas.loadImage(effectiveSkinUrl)
@@ -167,25 +177,56 @@ Item {
                 front: [20,20,8,12], back: [32,20,8,12], left: [16,20,4,12], right: [28,20,4,12], top: [20,16,8,4], bottom: [28,16,8,4]
             }, skinImg, { front: "#00a4b4", back: "#0092a2", side: "#008898", top: "#00a4b4", bottom: "#3d459e" }, false)
 
+            // Jacket (outer body 64x64)
+            if (hasRemoteSkin && root.isModern64Skin) {
+                addBoxFaces(faces, 8.5, 12, 4.5, 0, -8, 0, 0, {
+                    front: [20,36,8,12], back: [32,36,8,12], left: [16,36,4,12], right: [28,36,4,12], top: [20,32,8,4], bottom: [28,32,8,4]
+                }, skinImg, { front: "transparent", back: "transparent", side: "transparent", top: "transparent", bottom: "transparent" }, true)
+            }
+
             // Right Arm
             addBoxFaces(faces, armW, 12, 4, -armX, -8, 0, swing, {
                 front: [44,20,armW,12], back: [44+armW+4,20,armW,12], left: [40,20,4,12], right: [44+armW,20,4,12], top: [44,16,armW,4], bottom: [44+armW,16,armW,4]
             }, skinImg, { front: "#c89875", back: "#b88767", side: "#b88767", top: "#00a4b4", bottom: "#c89875" }, false)
+
+            if (hasRemoteSkin && root.isModern64Skin) {
+                addBoxFaces(faces, armW + 0.5, 12, 4.5, -armX, -8, 0, swing, {
+                    front: [44,36,armW,12], back: [44+armW+4,36,armW,12], left: [40,36,4,12], right: [44+armW,36,4,12], top: [44,32,armW,4], bottom: [44+armW,32,armW,4]
+                }, skinImg, { front: "transparent", back: "transparent", side: "transparent", top: "transparent", bottom: "transparent" }, true)
+            }
 
             // Left Arm
             addBoxFaces(faces, armW, 12, 4, armX, -8, 0, -swing, {
                 front: [36,52,armW,12], back: [36+armW+4,52,armW,12], left: [32,52,4,12], right: [36+armW,52,4,12], top: [36,48,armW,4], bottom: [36+armW,48,armW,4]
             }, skinImg, { front: "#c89875", back: "#b88767", side: "#b88767", top: "#00a4b4", bottom: "#c89875" }, false)
 
+            if (hasRemoteSkin && root.isModern64Skin) {
+                addBoxFaces(faces, armW + 0.5, 12, 4.5, armX, -8, 0, -swing, {
+                    front: [52,52,armW,12], back: [52+armW+4,52,armW,12], left: [48,52,4,12], right: [52+armW,52,4,12], top: [52,48,armW,4], bottom: [52+armW,48,armW,4]
+                }, skinImg, { front: "transparent", back: "transparent", side: "transparent", top: "transparent", bottom: "transparent" }, true)
+            }
+
             // Right Leg
             addBoxFaces(faces, 4, 12, 4, -2, 4, 0, -swing * 0.85, {
                 front: [4,20,4,12], back: [12,20,4,12], left: [0,20,4,12], right: [8,20,4,12], top: [4,16,4,4], bottom: [8,16,4,4]
             }, skinImg, { front: "#3d459e", back: "#333a8a", side: "#333a8a", top: "#3d459e", bottom: "#444448" }, false)
 
+            if (hasRemoteSkin && root.isModern64Skin) {
+                addBoxFaces(faces, 4.5, 12, 4.5, -2, 4, 0, -swing * 0.85, {
+                    front: [4,36,4,12], back: [12,36,4,12], left: [0,36,4,12], right: [8,36,4,12], top: [4,32,4,4], bottom: [8,32,4,4]
+                }, skinImg, { front: "transparent", back: "transparent", side: "transparent", top: "transparent", bottom: "transparent" }, true)
+            }
+
             // Left Leg
             addBoxFaces(faces, 4, 12, 4, 2, 4, 0, swing * 0.85, {
                 front: [20,52,4,12], back: [28,52,4,12], left: [16,52,4,12], right: [24,52,4,12], top: [20,48,4,4], bottom: [24,48,4,4]
             }, skinImg, { front: "#3d459e", back: "#333a8a", side: "#333a8a", top: "#3d459e", bottom: "#444448" }, false)
+
+            if (hasRemoteSkin && root.isModern64Skin) {
+                addBoxFaces(faces, 4.5, 12, 4.5, 2, 4, 0, swing * 0.85, {
+                    front: [4,52,4,12], back: [12,52,4,12], left: [0,52,4,12], right: [8,52,4,12], top: [4,48,4,4], bottom: [8,48,4,4]
+                }, skinImg, { front: "transparent", back: "transparent", side: "transparent", top: "transparent", bottom: "transparent" }, true)
+            }
 
             // Cape (if present)
             if (hasCape) {
@@ -204,7 +245,8 @@ Item {
                 var q3 = { x: cx + fc.pts[3].x * scale, y: cy + fc.pts[3].y * scale }
 
                 if (fc.tex.length > 0 && fc.uv) {
-                    var sx = fc.uv[0], sy = fc.uv[1], sw = fc.uv[2], sh = fc.uv[3]
+                    var uvScale = (fc.tex === root.effectiveSkinUrl) ? root.texScale : 1.0
+                    var sx = fc.uv[0] * uvScale, sy = fc.uv[1] * uvScale, sw = fc.uv[2] * uvScale, sh = fc.uv[3] * uvScale
                     ctx.save()
                     ctx.imageSmoothingEnabled = false
                     ctx.beginPath()

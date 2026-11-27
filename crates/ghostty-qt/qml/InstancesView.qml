@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtQuick.Dialogs
 import "atoms"
 
 Item {
@@ -14,7 +13,8 @@ Item {
     signal openInstanceSettings(string initialTab)
     signal openModsTab()
     signal openDiscoverTab()
-    signal openLogsModal()
+    signal openLogsModal(string instanceId)
+    signal heroPlayBoom(real mx, real my)
     signal requestContextMenu(real mx, real my, string kind, string name, string meta, bool fav, bool playing, string extraGroup)
     signal requestDeleteInstance(string instanceId, string instanceName)
 
@@ -33,8 +33,21 @@ Item {
     property bool showNewGroupInput: false
     property bool exportMenuOpen: false
 
-    function triggerImportDialog() { mrpackFileDialog.open() }
+    function triggerImportDialog() { mrpackPickerModal.isOpen = true }
     function resetDragState() { draggingId = ""; dragStartIndex = -1; dragHoverIndex = -1; dragOffsetY = 0 }
+    function syncModelFilter() {
+        if (root.instancesModel) {
+            root.instancesModel.set_filter(root.searchQuery, root.activeGroup)
+        }
+    }
+
+    onSearchQueryChanged: syncModelFilter()
+    onActiveGroupChanged: syncModelFilter()
+    onInstancesModelChanged: syncModelFilter()
+    Component.onCompleted: {
+        syncModelFilter()
+        ensureHorizonStatusLoaded()
+    }
 
     readonly property var allInstances: {
         try { return JSON.parse(instancesModel ? instancesModel.all_instances_json : "[]") }
@@ -100,29 +113,61 @@ Item {
 
     readonly property bool hasSelection: instancesModel ? (instancesModel.selected_id.length > 0) : false
     readonly property bool isHorizon: instancesModel && (instancesModel.selected_loader || "").toLowerCase() === "horizon"
+    readonly property bool isPreparingHorizon: !!(controller && controller.is_preparing_horizon)
+    readonly property bool isWorkingJavaOrHorizon: !!(controller && (controller.is_preparing_horizon || controller.is_downloading_java))
+    readonly property bool isLaunchingSelected: controller && instancesModel && controller.is_launching && controller.launching_instance_id === instancesModel.selected_id
     readonly property bool isPlayingSelected: controller && instancesModel && controller.playing_instance_id === instancesModel.selected_id
-    readonly property bool isLaunchingAny: controller && controller.is_launching && !isPlayingSelected
+    readonly property bool isLaunchingAny: controller && controller.is_launching
+    readonly property bool isBusySelectedHero: root.isLaunchingSelected || root.isLaunchingAny || (root.isHorizon && root.isPreparingHorizon)
+    readonly property int visibleInstanceCount: instancesModel ? instancesModel.filtered_count : filteredInstances.length
     readonly property string selectedGroup: instancesModel ? instancesModel.selected_group : ""
 
     readonly property string selectedResolutionText: instancesModel
         ? ((instancesModel.selected_res_width || 854) + "×" + (instancesModel.selected_res_height || 480) + (instancesModel.selected_fullscreen ? " · Fullscreen" : ""))
         : "854×480"
 
-    onFilteredInstancesChanged: if (draggingId.length > 0) resetDragState()
+    onVisibleInstanceCountChanged: if (draggingId.length > 0) resetDragState()
+
+    readonly property var horizonStatus: {
+        try { return JSON.parse(controller ? controller.horizon_status_json : "null") }
+        catch (e) { return null }
+    }
+    readonly property var horizonReleases: (horizonStatus && horizonStatus.recent_releases) ? horizonStatus.recent_releases : []
+
+    function ensureHorizonStatusLoaded() {
+        if (root.isHorizon && root.controller && (!root.horizonStatus || !root.horizonStatus.recent_releases)) {
+            root.controller.fetch_horizon_status()
+        }
+    }
+
+    onIsHorizonChanged: ensureHorizonStatusLoaded()
+
+    function formatReleaseDate(iso) {
+        if (!iso || iso.length < 10) return ""
+        return iso.substring(0, 10)
+    }
 
     function formatPlaytime(secs) {
         if (!secs || secs <= 0) return "0.0" + (root.theme ? root.theme.tr("hours_played") : " h jugadas")
         return (secs / 3600.0).toFixed(1) + (root.theme ? root.theme.tr("hours_played") : " h jugadas")
     }
 
-    FileDialog {
-        id: mrpackFileDialog
-        title: root.theme ? root.theme.tr("import_mrpack_title") : "Importar Modpack (.mrpack / .zip)"
-        nameFilters: ["Modpacks (*.mrpack *.zip)", "Todos (*)"]
-        onAccepted: {
-            var u = selectedFile.toString()
-            if (root.controller) { root.controller.import_modpack(u); root.showImportBar = false }
-            else { root.selectedMrpackUrl = u; root.showImportBar = true }
+    FilePickerModal {
+        id: mrpackPickerModal
+        theme: root.theme
+        controller: root.controller
+        extensionsCsv: "mrpack,zip"
+        title: root.theme ? root.theme.tr("import_mrpack_title") : "Importar Modpack"
+        subtitle: root.theme ? root.theme.tr("import_mrpack_sub") : "Selecciona un archivo .mrpack o .zip"
+        acceptLabel: root.theme ? root.theme.tr("import_mrpack_accept") : "Importar Modpack"
+        onFileSelected: function(filePath) {
+            if (root.controller) {
+                root.controller.import_mrpack_async(filePath, "")
+                root.showImportBar = false
+            } else {
+                root.selectedMrpackUrl = filePath
+                root.showImportBar = true
+            }
         }
     }
 
@@ -130,12 +175,12 @@ Item {
         anchors.fill: parent
         spacing: 20
 
-        // IZQUIERDA: Sidebar limpia (265..310px adaptable, NUNCA estira al ancho total)
+        // IZQUIERDA: Sidebar limpia (276..336px adaptable para holgura con fuente Minecraft)
         ColumnLayout {
             Layout.fillWidth: false
-            Layout.preferredWidth: Math.min(315, Math.max(258, Math.round(root.width * 0.255)))
-            Layout.minimumWidth: 255
-            Layout.maximumWidth: 320
+            Layout.preferredWidth: Math.min(336, Math.max(276, Math.round(root.width * 0.275)))
+            Layout.minimumWidth: 272
+            Layout.maximumWidth: 340
             Layout.fillHeight: true
             spacing: 11
 
@@ -154,13 +199,14 @@ Item {
 
                 GhostButton {
                     theme: root.theme
-                    variant: "primary"
+                    variant: "ghost"
                     compact: true
                     buttonHeight: 36
                     cornerRadius: 10
                     iconName: "upload"
                     pixelSize: 13
-                    onClicked: mrpackFileDialog.open()
+                    tooltipText: root.theme ? root.theme.tr("import_mrpack_title") : "Importar Modpack"
+                    onClicked: mrpackPickerModal.isOpen = true
                 }
             }
 
@@ -256,24 +302,41 @@ Item {
                 }
             }
 
-            // Lista de Instancias con bleed de 8px para el drag sin barras negras
+            // Lista de Instancias con bleed amplio para sombras de drag sin recortes visibles
             Item {
                 id: instListScope
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.leftMargin: -8
-                Layout.rightMargin: -8
+                Layout.leftMargin: -26
+                Layout.rightMargin: -26
+                Layout.topMargin: -10
+                Layout.bottomMargin: -12
                 clip: true
 
                 ListView {
                     id: instListView
-                    visible: root.filteredInstances.length > 0
+                    visible: root.visibleInstanceCount > 0
                     anchors.fill: parent
+                    topMargin: 10
+                    bottomMargin: 12
                     clip: false
                     spacing: 8
                     interactive: root.draggingId.length === 0
-                    model: root.filteredInstances
-                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                    model: root.instancesModel
+                    ScrollBar.vertical: ScrollBar {
+                        policy: ScrollBar.AsNeeded
+                        anchors.right: parent.right
+                        anchors.rightMargin: 18
+                    }
+
+                    displaced: Transition {
+                        NumberAnimation {
+                            properties: "y"
+                            duration: root.theme ? root.theme.durBase : 180
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0]
+                        }
+                    }
 
                     MouseArea {
                         anchors.fill: parent; z: -1
@@ -285,15 +348,28 @@ Item {
                     }
 
                     delegate: InstanceSidebarCard {
-                        required property var modelData
+                        required property string instanceId
+                        required property string name
+                        required property string mcVersion
+                        required property string loader
+                        required property string icon
+                        required property bool favorite
+                        required property int maxRamMb
                         required property int index
+
                         width: instListView.width
                         dragScopeItem: instListScope
                         theme: root.theme
-                        itemData: modelData
-                        isSelected: root.instancesModel && root.instancesModel.selected_id === modelData.id
-                        isRunning: root.controller && root.controller.playing_instance_id === modelData.id
-                        isDragging: root.draggingId === modelData.id
+                        instId: instanceId
+                        instName: name
+                        instLoader: loader
+                        instVersion: mcVersion
+                        instIcon: icon
+                        instFavorite: favorite
+                        instRamMb: maxRamMb
+                        isSelected: root.instancesModel && root.instancesModel.selected_id === instanceId
+                        isRunning: root.controller && root.controller.playing_instance_id === instanceId
+                        isDragging: root.draggingId === instanceId
                         visualOffsetY: {
                             if (root.draggingId.length === 0) return 0
                             if (isDragging) return root.dragOffsetY
@@ -302,30 +378,32 @@ Item {
                             if (index < root.dragStartIndex && index >= root.dragHoverIndex) return root.dragSlotStride
                             return 0
                         }
-                        onSelectRequested: if (root.instancesModel) root.instancesModel.select_by_id(modelData.id)
-                        onLaunchRequested: if (root.controller) root.controller.launch_instance(modelData.id)
-                        onToggleFavoriteRequested: if (root.instancesModel) root.instancesModel.toggle_favorite_by_id(modelData.id)
+                        onSelectRequested: if (root.instancesModel) root.instancesModel.select_by_id(instanceId)
+                        onLaunchRequested: if (root.controller) root.controller.launch_instance(instanceId)
+                        onToggleFavoriteRequested: if (root.instancesModel) root.instancesModel.toggle_favorite_by_id(instanceId)
                         onContextMenuRequested: function(mx, my) {
                             var pt = mapToItem(root, mx, my)
-                            root.requestContextMenu(pt.x, pt.y, "instance", modelData.name, (modelData.loader || "").toUpperCase() + " " + (modelData.mc_version || ""), !!modelData.favorite, isRunning, "")
+                            root.requestContextMenu(pt.x, pt.y, "instance", name, loader.toUpperCase() + " " + mcVersion, favorite, isRunning, "")
                         }
                         onDragStarted: function(gy) {
-                            root.draggingId = modelData.id
+                            root.draggingId = instanceId
                             root.dragStartIndex = index
                             root.dragHoverIndex = index
                             root.dragStartGlobalY = gy
                             root.dragOffsetY = 0
                         }
                         onDragMoved: function(gy) {
-                            if (root.draggingId !== modelData.id) return
+                            if (root.draggingId !== instanceId) return
                             root.dragOffsetY = gy - root.dragStartGlobalY
                             var delta = Math.round(root.dragOffsetY / root.dragSlotStride)
-                            root.dragHoverIndex = Math.max(0, Math.min(root.filteredInstances.length - 1, root.dragStartIndex + delta))
+                            root.dragHoverIndex = Math.max(0, Math.min(root.visibleInstanceCount - 1, root.dragStartIndex + delta))
                         }
                         onDragEnded: {
-                            if (root.draggingId === modelData.id && root.dragHoverIndex >= 0 && root.dragHoverIndex !== root.dragStartIndex && root.instancesModel) {
-                                var targetId = root.filteredInstances[root.dragHoverIndex].id
-                                root.instancesModel.move_instance_to(modelData.id, targetId)
+                            if (root.draggingId === instanceId && root.dragHoverIndex >= 0 && root.dragHoverIndex !== root.dragStartIndex && root.instancesModel) {
+                                var targetId = root.instancesModel.id_at_row(root.dragHoverIndex)
+                                if (targetId.length > 0) {
+                                    root.instancesModel.move_instance_to(instanceId, targetId)
+                                }
                             }
                             root.resetDragState()
                         }
@@ -334,7 +412,7 @@ Item {
 
                 // Empty State
                 ColumnLayout {
-                    visible: root.filteredInstances.length === 0
+                    visible: root.visibleInstanceCount === 0
                     anchors.centerIn: parent
                     width: parent.width - 36
                     spacing: 10
@@ -371,25 +449,27 @@ Item {
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: 240
+                height: 290
                 theme: root.theme
                 iconSource: root.instancesModel ? root.instancesModel.selected_icon : "minecraft"
-                active: root.visible && !root.heroPaused && !(root.controller && root.controller.playing_instance_id.length > 0)
+                active: root.visible && !root.heroPaused
             }
 
             Flickable {
+                id: heroFlickable
                 visible: root.hasSelection
                 anchors.fill: parent
-                anchors.margins: 28
                 contentWidth: width
-                contentHeight: detailCol.implicitHeight
+                contentHeight: detailCol.implicitHeight + 56
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
                 ColumnLayout {
                     id: detailCol
-                    width: parent.width
+                    x: 28
+                    y: 28
+                    width: Math.max(0, heroFlickable.width - 56)
                     spacing: 20
 
                     // Espaciador superior atmosférico del Hero (matching 01_wk_instances.png)
@@ -445,7 +525,7 @@ Item {
                                 }
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: root.formatPlaytime(root.instancesModel ? root.instancesModel.selected_play_time_seconds : 0)
+                                    text: root.formatPlaytime(root.instancesModel ? root.instancesModel.selected_playtime * 60 : 0)
                                     color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                     font.features: root.theme ? root.theme.tnumFeatures : ({}); font.pixelSize: 11
                                 }
@@ -488,6 +568,7 @@ Item {
 
                         // Botón Hero Principal (en desktop a la derecha; si el ancho baja, lo mostramos en la fila inferior)
                         GhostButton {
+                            id: desktopHeroPlayBtn
                             visible: detailCol.width >= 630
                             theme: root.theme
                             variant: "primary"
@@ -495,18 +576,24 @@ Item {
                             cornerRadius: 12
                             pixelSize: 14
                             horizontalPadding: 26
-                            iconName: root.isPlayingSelected ? "loader" : (root.isLaunchingAny ? "loader" : "play")
-                            iconFilled: !root.isPlayingSelected && !root.isLaunchingAny
-                            text: root.isPlayingSelected ? "EN PARTIDA" : (root.isLaunchingAny ? (root.theme ? root.theme.tr("starting_game") : "INICIANDO...") : (root.theme ? root.theme.tr("play_now") : "JUGAR AHORA"))
+                            iconName: (root.isBusySelectedHero || root.isPlayingSelected) ? "loader" : "play"
+                            iconFilled: !root.isPlayingSelected && !root.isBusySelectedHero
+                            spinning: root.isBusySelectedHero || root.isPlayingSelected
+                            text: root.isPlayingSelected ? (root.theme ? root.theme.tr("in_game_caps") : "EN PARTIDA") : ((root.isHorizon && root.isPreparingHorizon) ? (root.theme ? root.theme.tr("preparing_caps") : "PREPARANDO...") : ((root.isLaunchingSelected || root.isLaunchingAny) ? (root.theme ? root.theme.tr("starting_game") : "INICIANDO...") : (root.theme ? root.theme.tr("play_now") : "JUGAR AHORA")))
                             onClicked: {
                                 if (!root.controller || !root.instancesModel) return
-                                if (!root.isPlayingSelected && !root.isLaunchingAny) root.controller.launch_instance(root.instancesModel.selected_id)
+                                if (!root.isPlayingSelected && !root.isBusySelectedHero) {
+                                    var c = desktopHeroPlayBtn.mapToItem(root, desktopHeroPlayBtn.width * 0.5, desktopHeroPlayBtn.height * 0.5)
+                                    root.heroPlayBoom(c.x, c.y)
+                                    root.controller.launch_instance(root.instancesModel.selected_id)
+                                }
                             }
                         }
                     }
 
                     // Versión compacta del botón Hero a 115% / ventana angosta (matching 10_wk_scale115.png!)
                     GhostButton {
+                        id: compactHeroPlayBtn
                         visible: detailCol.width < 630
                         theme: root.theme
                         variant: "primary"
@@ -514,18 +601,23 @@ Item {
                         cornerRadius: 12
                         pixelSize: 14
                         horizontalPadding: 24
-                        iconName: root.isPlayingSelected ? "loader" : (root.isLaunchingAny ? "loader" : "play")
-                        iconFilled: !root.isPlayingSelected && !root.isLaunchingAny
-                        text: root.isPlayingSelected ? "EN PARTIDA" : (root.isLaunchingAny ? (root.theme ? root.theme.tr("starting_game") : "INICIANDO...") : (root.theme ? root.theme.tr("play_now") : "JUGAR AHORA"))
+                        iconName: (root.isBusySelectedHero || root.isPlayingSelected) ? "loader" : "play"
+                        iconFilled: !root.isPlayingSelected && !root.isBusySelectedHero
+                        spinning: root.isBusySelectedHero || root.isPlayingSelected
+                        text: root.isPlayingSelected ? (root.theme ? root.theme.tr("in_game_caps") : "EN PARTIDA") : ((root.isHorizon && root.isPreparingHorizon) ? (root.theme ? root.theme.tr("preparing_caps") : "PREPARANDO...") : ((root.isLaunchingSelected || root.isLaunchingAny) ? (root.theme ? root.theme.tr("starting_game") : "INICIANDO...") : (root.theme ? root.theme.tr("play_now") : "JUGAR AHORA")))
                         onClicked: {
                             if (!root.controller || !root.instancesModel) return
-                            if (!root.isPlayingSelected && !root.isLaunchingAny) root.controller.launch_instance(root.instancesModel.selected_id)
+                            if (!root.isPlayingSelected && !root.isBusySelectedHero) {
+                                var c = compactHeroPlayBtn.mapToItem(root, compactHeroPlayBtn.width * 0.5, compactHeroPlayBtn.height * 0.5)
+                                root.heroPlayBoom(c.x, c.y)
+                                root.controller.launch_instance(root.instancesModel.selected_id)
+                            }
                         }
                     }
 
-                    // Barra de lanzamiento / instalación limpia (visible solo durante launch)
+                    // Barra de lanzamiento / descarga JDK / preparación Horizon
                     Rectangle {
-                        visible: root.isLaunchingAny
+                        visible: root.isLaunchingAny || root.isWorkingJavaOrHorizon
                         Layout.fillWidth: true
                         Layout.preferredHeight: 54
                         radius: 12
@@ -555,60 +647,51 @@ Item {
                         }
                     }
 
-                    // Botones secundarios limpios: Gestor de Mods / Ajustes / Carpeta + Consola/Exportar/Eliminar solo iconos
+                    // Barra secundaria limpia: Mods / Ajustes / Consola + Menú unificado [···] (sin fila de 6 botones compitiendo)
                     Flow {
                         Layout.fillWidth: true
                         spacing: 8
 
                         GhostButton { theme: root.theme; iconName: "package"; text: root.theme ? root.theme.tr("mods_manager") : "Gestor de Mods"; onClicked: root.openModsTab() }
                         GhostButton { theme: root.theme; iconName: "sliders"; text: root.theme ? root.theme.tr("instance_settings") : "Ajustes de la Instancia"; onClicked: root.openInstanceSettings("general") }
-                        GhostButton { theme: root.theme; iconName: "folder"; text: root.theme ? root.theme.tr("open_folder") : "Abrir Carpeta"; onClicked: if (root.controller && root.instancesModel) root.controller.open_instance_folder(root.instancesModel.selected_id) }
-
-                        GhostButton {
-                            theme: root.theme
-                            compact: true
-                            iconName: "terminal"
-                            tooltipText: root.theme ? root.theme.tr("console") : "Consola / Logs"
-                            onClicked: root.openLogsModal()
-                        }
+                        GhostButton { theme: root.theme; iconName: "terminal"; text: root.theme ? root.theme.tr("console") : "Consola"; onClicked: root.openLogsModal("") }
 
                         Item {
-                            width: exportBtn.implicitWidth; height: 36
+                            width: moreActionsBtn.implicitWidth; height: 36
                             GhostButton {
-                                id: exportBtn
+                                id: moreActionsBtn
                                 theme: root.theme
                                 compact: true
-                                iconName: "share"
-                                tooltipText: root.theme ? root.theme.tr("export_label") : "Exportar"
+                                iconName: "more"
+                                tooltipText: root.theme ? root.theme.tr("inst_more_actions") : ""
                                 onClicked: root.exportMenuOpen = !root.exportMenuOpen
                             }
                             Popup {
                                 visible: root.exportMenuOpen
                                 onClosed: root.exportMenuOpen = false
-                                y: 42; width: 195; padding: 5
+                                width: Math.max(236, Math.ceil(heroMoreCol.implicitWidth) + 22)
+                                y: 42; padding: 6
                                 enter: Transition {
                                     ParallelAnimation {
                                         NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: root.theme ? root.theme.durFast : 140; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] }
                                         NumberAnimation { property: "scale"; from: 0.95; to: 1.0; duration: root.theme ? root.theme.durFast : 140; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] }
                                     }
                                 }
-                                background: Rectangle { radius: 11; color: root.theme ? root.theme.bgElevated : "#1d222c"; border.width: 1; border.color: root.theme ? root.theme.borderStrong : "#1fffffff" }
+                                background: Rectangle { radius: 12; color: root.theme ? root.theme.bgElevated : "#1d222c"; border.width: 1; border.color: root.theme ? root.theme.borderStrong : "#1fffffff" }
                                 contentItem: ColumnLayout {
+                                    id: heroMoreCol
                                     spacing: 2
-                                    GhostButton { theme: root.theme; fillWidth: true; variant: "subtle"; buttonHeight: 30; text: "Modrinth (.mrpack)"; onClicked: { root.exportMenuOpen = false; if (root.controller && root.instancesModel) root.controller.export_instance(root.instancesModel.selected_id, "mrpack") } }
-                                    GhostButton { theme: root.theme; fillWidth: true; variant: "subtle"; buttonHeight: 30; text: "Prism / MultiMC (.zip)"; onClicked: { root.exportMenuOpen = false; if (root.controller && root.instancesModel) root.controller.export_instance(root.instancesModel.selected_id, "prism") } }
-                                    GhostButton { theme: root.theme; fillWidth: true; variant: "subtle"; buttonHeight: 30; text: "CurseForge (.zip)"; onClicked: { root.exportMenuOpen = false; if (root.controller && root.instancesModel) root.controller.export_instance(root.instancesModel.selected_id, "curseforge") } }
+                                    GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 30; iconName: "folder"; text: root.theme ? root.theme.tr("open_folder") : ""; onClicked: { root.exportMenuOpen = false; if (root.controller && root.instancesModel) root.controller.open_instance_folder(root.instancesModel.selected_id) } }
+                                    GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 30; iconName: "copy"; text: root.theme ? root.theme.tr("duplicate_label") : ""; onClicked: { root.exportMenuOpen = false; if (root.controller && root.instancesModel) root.controller.duplicate_instance_by_id(root.instancesModel.selected_id) } }
+                                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; Layout.topMargin: 3; Layout.bottomMargin: 3; color: "#18ffffff" }
+                                    Text { Layout.leftMargin: 10; Layout.bottomMargin: 2; text: root.theme ? root.theme.tr("export_submenu_label") : ""; color: "#6b7280"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: Font.Bold }
+                                    GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 28; iconName: "share"; text: root.theme ? root.theme.tr("export_mrpack") : ""; onClicked: { root.exportMenuOpen = false; if (root.controller && root.instancesModel) root.controller.export_instance_async(root.instancesModel.selected_id, "mrpack") } }
+                                    GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 28; iconName: "share"; text: root.theme ? root.theme.tr("export_prism") : ""; onClicked: { root.exportMenuOpen = false; if (root.controller && root.instancesModel) root.controller.export_instance_async(root.instancesModel.selected_id, "prism") } }
+                                    GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 28; iconName: "share"; text: root.theme ? root.theme.tr("export_curseforge") : ""; onClicked: { root.exportMenuOpen = false; if (root.controller && root.instancesModel) root.controller.export_instance_async(root.instancesModel.selected_id, "curseforge") } }
+                                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; Layout.topMargin: 3; Layout.bottomMargin: 3; color: "#18ffffff" }
+                                    GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "danger"; buttonHeight: 30; iconName: "trash"; text: root.theme ? root.theme.tr("delete_label") : ""; onClicked: { root.exportMenuOpen = false; if (root.instancesModel) root.requestDeleteInstance(root.instancesModel.selected_id, root.instancesModel.selected_name) } }
                                 }
                             }
-                        }
-
-                        GhostButton {
-                            theme: root.theme
-                            variant: "danger"
-                            compact: true
-                            iconName: "trash"
-                            tooltipText: root.theme ? root.theme.tr("delete_label") : "Eliminar"
-                            onClicked: if (root.instancesModel) root.requestDeleteInstance(root.instancesModel.selected_id, root.instancesModel.selected_name)
                         }
                     }
 
@@ -650,7 +733,7 @@ Item {
                         iconName: "terminal"
                         title: root.theme ? root.theme.tr("hooks_env_title") : "Comandos Pre / Post Hooks"
                         subtitle: root.theme ? root.theme.tr("hooks_env_sub") : "Comandos previos al inicio y posteriores al cierre"
-                        badge: (root.instancesModel && (root.instancesModel.selected_pre_launch.length > 0 || root.instancesModel.selected_post_exit.length > 0)) ? "Activos" : "0 vars"
+                        badge: (root.instancesModel && (root.instancesModel.selected_pre_launch.length > 0 || root.instancesModel.selected_post_exit.length > 0)) ? (root.theme ? root.theme.tr("hooks_active") : "Activos") : (root.theme ? root.theme.tr("hooks_zero") : "0 vars")
                         expanded: false
 
                         RowLayout {
@@ -664,6 +747,213 @@ Item {
                                 Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 4
                                 Text { text: root.theme ? root.theme.tr("post_exit_caps") : "POST-CIERRE"; color: "#6b7280"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: Font.Bold }
                                 Text { Layout.fillWidth: true; text: (root.instancesModel && root.instancesModel.selected_post_exit.length > 0) ? root.instancesModel.selected_post_exit : (root.theme ? root.theme.tr("none_label") : "Ninguno"); color: "#e2e7ef"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 11; elide: Text.ElideRight }
+                            }
+                        }
+                    }
+
+                    // Horizon Rust: sección editorial unificada (métricas + últimas 3 releases en lista limpia sin cajas)
+                    AccordionSection {
+                        visible: root.isHorizon
+                        theme: root.theme
+                        iconName: "cpu"
+                        title: root.theme ? root.theme.tr("horizon_hero_title") : "Motor Nativo Horizon Rust"
+                        subtitle: root.theme ? root.theme.tr("horizon_hero_sub") : "Runtime nativo compilado en Rust para Minecraft sin máquina virtual Java"
+                        badge: {
+                            if (!root.horizonStatus) return "..."
+                            if (root.horizonStatus.ready_state === "ready" && !root.horizonStatus.update_available)
+                                return root.theme ? root.theme.tr("horizon_ready") : "Listo"
+                            if (root.horizonStatus.update_available)
+                                return root.theme ? root.theme.tr("horizon_update_avail") : "Actualización disponible"
+                            return root.theme ? root.theme.tr("horizon_setup") : "Configurar"
+                        }
+                        expanded: true
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 14
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 18
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 4
+                                    Text { text: root.theme ? root.theme.tr("horizon_target_mc") : "MINECRAFT OBJETIVO"; color: "#6b7280"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: Font.Bold }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: root.horizonStatus ? ("Minecraft " + (root.horizonStatus.target_mc_version || "26.3")) : "—"
+                                        color: "#e2e7ef"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 11; elide: Text.ElideRight
+                                    }
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 4
+                                    Text { text: root.theme ? root.theme.tr("horizon_release_label") : "RELEASE ACTIVO"; color: "#6b7280"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: Font.Bold }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: root.horizonStatus ? (root.horizonStatus.release_tag + (root.horizonStatus.published_at ? (" · " + root.formatReleaseDate(root.horizonStatus.published_at)) : "")) : "—"
+                                        color: "#e2e7ef"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 11; elide: Text.ElideRight
+                                    }
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 4
+                                    Text { text: root.theme ? root.theme.tr("horizon_jdk_label") : "JDK REQUERIDO"; color: "#6b7280"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: Font.Bold }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: {
+                                            if (!root.horizonStatus) return "JDK 25+"
+                                            if (root.horizonStatus.java_installed_path) return root.horizonStatus.java_installed_path
+                                            return root.theme ? root.theme.trFmt("horizon_jdk_missing", root.horizonStatus.required_java_major || 25) : ("JDK " + (root.horizonStatus.required_java_major || 25) + "+")
+                                        }
+                                        color: (root.horizonStatus && root.horizonStatus.java_installed_path) ? "#e2e7ef" : "#fbbf24"
+                                        font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 11; elide: Text.ElideMiddle
+                                    }
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 8
+                                GhostButton {
+                                    theme: root.theme
+                                    buttonHeight: 30
+                                    cornerRadius: 8
+                                    pixelSize: 11
+                                    iconName: "refresh"
+                                    text: root.theme ? root.theme.tr("horizon_check_github") : "Actualizar estado"
+                                    onClicked: if (root.controller) root.controller.fetch_horizon_status()
+                                }
+                                GhostButton {
+                                    theme: root.theme
+                                    variant: "accent_subtle"
+                                    buttonHeight: 30
+                                    cornerRadius: 8
+                                    pixelSize: 11
+                                    iconName: "download"
+                                    enabledButton: !root.isPreparingHorizon
+                                    text: root.theme ? root.theme.tr("adv_horizon_reinstall") : "Actualizar / Reparar Horizon"
+                                    onClicked: if (root.controller) root.controller.prepare_horizon_runtime(true, true)
+                                }
+                                Item { Layout.fillWidth: true }
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 1
+                                color: root.theme ? root.theme.borderHairline : "#12ffffff"
+                            }
+
+                            Text {
+                                text: (root.theme ? root.theme.tr("horizon_releases_title") : "ÚLTIMOS RELEASES EN GITHUB").toUpperCase()
+                                color: "#6b7280"
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                                font.pixelSize: 10
+                                font.weight: Font.Bold
+                            }
+
+                            Text {
+                                visible: root.horizonReleases.length === 0
+                                Layout.fillWidth: true
+                                text: root.theme ? root.theme.tr("horizon_releases_empty") : "Consultando releases recientes de horizon-rust/horizon..."
+                                color: "#9ca3af"
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                                font.pixelSize: 11
+                            }
+
+                            ColumnLayout {
+                                visible: root.horizonReleases.length > 0
+                                Layout.fillWidth: true
+                                spacing: 0
+
+                                Repeater {
+                                    model: root.horizonReleases.slice(0, 3)
+                                    delegate: Item {
+                                        required property var modelData
+                                        required property int index
+                                        Layout.fillWidth: true
+                                        implicitHeight: relRowCol.implicitHeight + 14
+
+                                        Rectangle {
+                                            visible: index > 0
+                                            anchors.top: parent.top
+                                            anchors.left: parent.left
+                                            anchors.right: parent.right
+                                            height: 1
+                                            color: "#0fffffff"
+                                        }
+
+                                        ColumnLayout {
+                                            id: relRowCol
+                                            anchors.left: parent.left
+                                            anchors.right: parent.right
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            spacing: 3
+
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 8
+
+                                                Text {
+                                                    text: modelData.tag_name || ""
+                                                    color: root.theme ? root.theme.accentHover : "#34d399"
+                                                    font.family: root.theme ? root.theme.monoFont : "Monospace"
+                                                    font.pixelSize: 11
+                                                    font.weight: Font.Bold
+                                                }
+
+                                                Text {
+                                                    visible: !!(modelData.title && modelData.title !== modelData.tag_name)
+                                                    Layout.fillWidth: true
+                                                    Layout.minimumWidth: 0
+                                                    text: "·  " + (modelData.title || "")
+                                                    color: "#e2e7ef"
+                                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                                                    font.pixelSize: 11
+                                                    font.weight: Font.Medium
+                                                    elide: Text.ElideRight
+                                                }
+
+                                                Item {
+                                                    visible: !(modelData.title && modelData.title !== modelData.tag_name)
+                                                    Layout.fillWidth: true
+                                                }
+
+                                                Text {
+                                                    visible: !!(modelData.published_at && modelData.published_at.length >= 10)
+                                                    text: root.formatReleaseDate(modelData.published_at)
+                                                    color: "#6b7280"
+                                                    font.family: root.theme ? root.theme.monoFont : "Monospace"
+                                                    font.features: root.theme ? root.theme.tnumFeatures : ({})
+                                                    font.pixelSize: 10
+                                                }
+
+                                                GhostButton {
+                                                    visible: !!(modelData.html_url && modelData.html_url.length > 0)
+                                                    theme: root.theme
+                                                    variant: "subtle"
+                                                    compact: true
+                                                    buttonHeight: 22
+                                                    cornerRadius: 6
+                                                    pixelSize: 10
+                                                    iconName: "external-link"
+                                                    tooltipText: root.theme ? root.theme.tr("horizon_open_release") : "Ver release"
+                                                    onClicked: if (root.controller) root.controller.open_external_url(modelData.html_url)
+                                                }
+                                            }
+
+                                            Text {
+                                                visible: !!(modelData.summary && modelData.summary.length > 0)
+                                                Layout.fillWidth: true
+                                                text: modelData.summary || ""
+                                                color: "#9ca3af"
+                                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                                                font.pixelSize: 11
+                                                wrapMode: Text.WordWrap
+                                                maximumLineCount: 2
+                                                elide: Text.ElideRight
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

@@ -6,12 +6,14 @@ pub struct VersionFetcher;
 impl VersionFetcher {
     pub async fn fetch_mojang_manifest() -> Result<MojangManifest, String> {
         let url = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
-        let client = reqwest::Client::builder()
-            .timeout(std::time::Duration::from_secs(10))
-            .build()
-            .map_err(|e| e.to_string())?;
+        let client = crate::shared_http_client()?;
 
-        match client.get(url).send().await {
+        match client
+            .get(url)
+            .timeout(std::time::Duration::from_secs(10))
+            .send()
+            .await
+        {
             Ok(resp) if resp.status().is_success() => {
                 match resp.json::<MojangManifest>().await {
                     Ok(mut manifest) => {

@@ -147,8 +147,12 @@ QtObject {
         return i18n.tr(language, key)
     }
 
-    function trFmt(key, arg1) {
-        return tr(key).replace("%1", arg1 || "")
+    function trFmt(key, arg1, arg2) {
+        var a1 = (arg1 !== undefined && arg1 !== null) ? ("" + arg1) : ""
+        var a2 = (arg2 !== undefined && arg2 !== null) ? ("" + arg2) : ""
+        return tr(key).replace(/%([12])(?![0-9])/g, function(_, idx) {
+            return idx === "1" ? a1 : a2
+        })
     }
 
     function rgba(hexOrColor, alpha) {

@@ -1,5 +1,6 @@
 import QtQuick
 
+// Fondo animado GPU 100% declarativo (cero repintados Canvas en CPU cada 34 ms)
 Item {
     id: root
     property var theme
@@ -33,158 +34,121 @@ Item {
         return "qrc:/qt/qml/com/ghostty/launcher/assets/minecraft-icon.png"
     }
 
+    readonly property bool ambientOn: !root.theme || root.theme.ambientArtworkEnabled
+    readonly property bool isGpuRhi: GraphicsInfo.api === GraphicsInfo.OpenGL
+        || GraphicsInfo.api === GraphicsInfo.Vulkan
+        || GraphicsInfo.api === GraphicsInfo.Metal
+        || GraphicsInfo.api === GraphicsInfo.Direct3D11
+    readonly property bool animRunning: root.visible && root.active && ambientOn && (!root.theme || !root.theme.isReducedMotion)
+
     readonly property var orbs: [
-        { bx: 0.14, by: 0.25, vx:  0.012, vy:  0.008, size: 64, alpha: 0.09, phase: 0.2, vrot:  0.009 },
-        { bx: 0.34, by: 0.62, vx: -0.009, vy:  0.011, size: 86, alpha: 0.11, phase: 1.4, vrot: -0.007 },
-        { bx: 0.52, by: 0.28, vx:  0.010, vy: -0.009, size: 58, alpha: 0.08, phase: 2.7, vrot:  0.012 },
-        { bx: 0.68, by: 0.72, vx: -0.011, vy: -0.008, size: 92, alpha: 0.12, phase: 3.9, vrot: -0.008 },
-        { bx: 0.85, by: 0.22, vx: -0.008, vy:  0.010, size: 70, alpha: 0.09, phase: 5.1, vrot:  0.010 },
-        { bx: 0.24, by: 0.78, vx:  0.013, vy: -0.007, size: 74, alpha: 0.10, phase: 6.2, vrot: -0.011 }
+        { bx: 0.14, by: 0.25, vx:  0.026, vy:  0.017, size: 66, alpha: 0.12, phase: 0.2, vrot:  0.022 },
+        { bx: 0.34, by: 0.62, vx: -0.021, vy:  0.024, size: 88, alpha: 0.15, phase: 1.4, vrot: -0.019 },
+        { bx: 0.52, by: 0.28, vx:  0.023, vy: -0.020, size: 60, alpha: 0.11, phase: 2.7, vrot:  0.026 },
+        { bx: 0.68, by: 0.72, vx: -0.025, vy: -0.018, size: 94, alpha: 0.16, phase: 3.9, vrot: -0.020 },
+        { bx: 0.85, by: 0.22, vx: -0.019, vy:  0.022, size: 72, alpha: 0.13, phase: 5.1, vrot:  0.024 },
+        { bx: 0.24, by: 0.78, vx:  0.028, vy: -0.016, size: 76, alpha: 0.14, phase: 6.2, vrot: -0.025 }
     ]
 
-    onResolvedIconUrlChanged: {
-        heroCanvas.loadImage(resolvedIconUrl)
-        heroCanvas.requestPaint()
-    }
-
-    Connections {
-        target: root.theme
-        function onAccentChanged() { heroCanvas.requestPaint() }
-        function onPresetChanged() { heroCanvas.requestPaint() }
-        function onAmbientArtworkEnabledChanged() { heroCanvas.requestPaint() }
+    FrameAnimation {
+        running: root.animRunning && root.isGpuRhi
+        onTriggered: root.phase += frameTime * 1.15
     }
 
     Timer {
         interval: 34
-        running: root.visible && root.active && (!root.theme || (root.theme.ambientArtworkEnabled && !root.theme.isReducedMotion))
+        running: root.animRunning && !root.isGpuRhi
         repeat: true
-        onTriggered: {
-            root.phase += 0.032
-            heroCanvas.requestPaint()
+        onTriggered: root.phase += 0.039
+    }
+
+    // Fondo base redondeado en top
+    Rectangle {
+        anchors.fill: parent
+        radius: 14
+        color: root.theme ? root.theme.bgSurface : "#12151b"
+    }
+
+    // Dos glows suaves puramente GPU contenidos dentro del alto del banner (cero cortes horizontales)
+    Rectangle {
+        readonly property real t: root.phase * 0.85
+        width: Math.min(root.width * 0.72, root.height * 0.96)
+        height: width
+        radius: width * 0.5
+        x: root.width * (0.24 + Math.sin(t * 0.7) * 0.07) - width * 0.5
+        y: root.height * (0.28 + Math.cos(t * 0.5) * 0.07) - height * 0.5
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: root.theme ? root.theme.rgba(root.theme.accent, 0.25) : "#4010b981" }
+            GradientStop { position: 0.52; color: root.theme ? root.theme.rgba(root.theme.accent, 0.07) : "#1210b981" }
+            GradientStop { position: 0.92; color: "transparent" }
+            GradientStop { position: 1.0; color: "transparent" }
         }
     }
 
-    Canvas {
-        id: heroCanvas
+    Rectangle {
+        readonly property real t: root.phase * 0.85
+        width: Math.min(260, root.height * 0.88)
+        height: width
+        radius: width * 0.5
+        x: root.width * (0.78 + Math.cos(t * 0.6) * 0.06) - width * 0.5
+        y: root.height * (0.38 + Math.sin(t * 0.8) * 0.06) - height * 0.5
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: root.theme ? root.theme.rgba(root.theme.accent, 0.19) : "#3010b981" }
+            GradientStop { position: 0.55; color: root.theme ? root.theme.rgba(root.theme.accent, 0.05) : "#0d10b981" }
+            GradientStop { position: 0.92; color: "transparent" }
+            GradientStop { position: 1.0; color: "transparent" }
+        }
+    }
+
+    // 6 copias flotantes de icono gestionadas directamente por SceneGraph GPU
+    Repeater {
+        model: root.orbs
+        delegate: Image {
+            required property var modelData
+            visible: root.ambientOn && status === Image.Ready
+            source: root.resolvedIconUrl
+            width: modelData.size
+            height: modelData.size
+            fillMode: Image.PreserveAspectFit
+            smooth: true
+            asynchronous: true
+            cache: true
+            opacity: modelData.alpha
+            readonly property real t: root.phase * 0.85
+            readonly property real ox: ((modelData.bx + t * modelData.vx + Math.sin(t + modelData.phase) * 0.06) % 1.08 + 1.08) % 1.08 - 0.04
+            readonly property real oy: ((modelData.by + t * modelData.vy + Math.cos(t * 0.85 + modelData.phase) * 0.07) % 1.12 + 1.12) % 1.12 - 0.06
+            x: ox * root.width - width * 0.5
+            y: oy * root.height - height * 0.5
+            rotation: (modelData.phase * 0.4 + root.phase * modelData.vrot * 16) * 57.29578
+        }
+    }
+
+    // Artwork focal grande a la derecha
+    Image {
+        visible: root.ambientOn && status === Image.Ready
+        source: root.resolvedIconUrl
+        readonly property real heroSize: Math.min(240, Math.max(170, root.height * 0.94))
+        readonly property real t: root.phase * 0.85
+        width: heroSize
+        height: heroSize
+        fillMode: Image.PreserveAspectFit
+        smooth: true
+        asynchronous: true
+        cache: true
+        opacity: 0.16
+        x: root.width * 0.82 - width * 0.5
+        y: root.height * 0.48 + Math.sin(t * 1.15) * 9 - height * 0.5
+        rotation: Math.sin(t * 0.75) * 4.2
+    }
+
+    // Degradado vertical final hacia bgSurface 100% opaco antes del borde inferior
+    Rectangle {
         anchors.fill: parent
-        Component.onCompleted: loadImage(root.resolvedIconUrl)
-        onImageLoaded: requestPaint()
-        onWidthChanged: requestPaint()
-        onHeightChanged: requestPaint()
-
-        onPaint: {
-            var ctx = getContext("2d")
-            ctx.reset()
-            var w = width
-            var h = height
-            if (w <= 0 || h <= 0) return
-
-            // Clip drawing strictly to the hero card's top rounded corners (radius 14)
-            var cr = Math.min(14, w * 0.5, h * 0.5)
-            ctx.beginPath()
-            ctx.moveTo(0, h)
-            ctx.lineTo(0, cr)
-            ctx.arcTo(0, 0, cr, 0, cr)
-            ctx.lineTo(w - cr, 0)
-            ctx.arcTo(w, 0, w, cr, cr)
-            ctx.lineTo(w, h)
-            ctx.closePath()
-            ctx.clip()
-
-            var bgSurface = root.theme ? root.theme.bgSurface : "#12151b"
-            var accent = root.theme ? Qt.color(root.theme.accent) : Qt.color("#10b981")
-
-            ctx.fillStyle = bgSurface
-            ctx.fillRect(0, 0, w, h)
-
-            // Primary theme-accent ambient glow (matching WebKit HeroMovingCanvas 1:1)
-            var t = root.phase * 0.45
-            var gx1 = w * (0.24 + Math.sin(t * 0.7) * 0.06)
-            var gy1 = h * (0.30 + Math.cos(t * 0.5) * 0.08)
-            var gr1 = Math.max(w, h) * 0.72
-            var grad1 = ctx.createRadialGradient(gx1, gy1, 8, gx1, gy1, gr1)
-            grad1.addColorStop(0.0, Qt.rgba(accent.r, accent.g, accent.b, 0.25))
-            grad1.addColorStop(0.5, Qt.rgba(accent.r, accent.g, accent.b, 0.08))
-            grad1.addColorStop(1.0, "rgba(0,0,0,0)")
-            ctx.fillStyle = grad1
-            ctx.fillRect(0, 0, w, h)
-
-            // Secondary theme-accent glow on the right
-            var gx2 = w * (0.78 + Math.cos(t * 0.6) * 0.05)
-            var gy2 = h * (0.58 + Math.sin(t * 0.8) * 0.07)
-            var gr2 = h * 0.88
-            var grad2 = ctx.createRadialGradient(gx2, gy2, 6, gx2, gy2, gr2)
-            grad2.addColorStop(0.0, Qt.rgba(accent.r, accent.g, accent.b, 0.18))
-            grad2.addColorStop(0.55, Qt.rgba(accent.r, accent.g, accent.b, 0.05))
-            grad2.addColorStop(1.0, "rgba(0,0,0,0)")
-            ctx.fillStyle = grad2
-            ctx.fillRect(0, 0, w, h)
-
-            var hasImg = isImageLoaded(root.resolvedIconUrl)
-            var ambientOn = !root.theme || root.theme.ambientArtworkEnabled
-
-            // 6 Floating, Slowly Rotating Instance Icon Copies
-            if (ambientOn) {
-                for (var i = 0; i < root.orbs.length; i++) {
-                    var o = root.orbs[i]
-                    var ox = ((o.bx + t * o.vx + Math.sin(t + o.phase) * 0.04) % 1.08 + 1.08) % 1.08 - 0.04
-                    var oy = ((o.by + t * o.vy + Math.cos(t * 0.8 + o.phase) * 0.05) % 1.12 + 1.12) % 1.12 - 0.06
-                    var px = ox * w
-                    var py = oy * h
-                    var rot = o.phase * 0.4 + root.phase * o.vrot * 12
-
-                    ctx.save()
-                    ctx.translate(px, py)
-                    ctx.rotate(rot)
-                    if (hasImg) {
-                        ctx.globalAlpha = o.alpha
-                        ctx.drawImage(root.resolvedIconUrl, -o.size * 0.5, -o.size * 0.5, o.size, o.size)
-                    } else {
-                        var cg = ctx.createRadialGradient(0, 0, 0, 0, 0, o.size * 0.5)
-                        cg.addColorStop(0, Qt.rgba(accent.r, accent.g, accent.b, 0.22))
-                        cg.addColorStop(1, "rgba(0,0,0,0)")
-                        ctx.fillStyle = cg
-                        ctx.beginPath()
-                        ctx.arc(0, 0, o.size * 0.5, 0, Math.PI * 2)
-                        ctx.fill()
-                    }
-                    ctx.restore()
-                }
-
-                // Large Focal Swaying Instance Artwork on the Right (matching Cherry Blossom WebKit)
-                if (hasImg) {
-                    var heroW = Math.min(250, Math.max(175, h * 0.96))
-                    var bobY = Math.sin(t * 1.1) * 6
-                    ctx.save()
-                    ctx.translate(w * 0.82, h * 0.48 + bobY)
-                    ctx.rotate(Math.sin(t * 0.7) * 0.06)
-                    ctx.globalAlpha = 0.14
-                    ctx.drawImage(root.resolvedIconUrl, -heroW * 0.5, -heroW * 0.5, heroW, heroW)
-                    ctx.restore()
-                }
-            }
-
-            // Subtle Accent Wave Horizon Line
-            ctx.save()
-            ctx.strokeStyle = Qt.rgba(accent.r, accent.g, accent.b, 0.12)
-            ctx.lineWidth = 1
-            ctx.beginPath()
-            for (var x = 0; x <= w; x += 28) {
-                var wy = h * 0.72 + Math.sin(x * 0.012 + t * 1.5) * 9 + Math.cos(x * 0.006 - t) * 5
-                if (x === 0) ctx.moveTo(x, wy)
-                else ctx.lineTo(x, wy)
-            }
-            ctx.stroke()
-            ctx.restore()
-
-            // Vertical Gradient Fade into bgSurface
-            var sCol = Qt.color(bgSurface)
-            var scrim = ctx.createLinearGradient(0, 0, 0, h)
-            scrim.addColorStop(0.0, Qt.rgba(sCol.r, sCol.g, sCol.b, 0.08))
-            scrim.addColorStop(0.62, Qt.rgba(sCol.r, sCol.g, sCol.b, 0.56))
-            scrim.addColorStop(1.0, Qt.rgba(sCol.r, sCol.g, sCol.b, 0.98))
-            ctx.fillStyle = scrim
-            ctx.fillRect(0, 0, w, h)
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: root.theme ? root.theme.rgba(root.theme.bgSurface, 0.06) : "#0f12151b" }
+            GradientStop { position: 0.52; color: root.theme ? root.theme.rgba(root.theme.bgSurface, 0.50) : "#8012151b" }
+            GradientStop { position: 0.84; color: root.theme ? root.theme.rgba(root.theme.bgSurface, 0.90) : "#e612151b" }
+            GradientStop { position: 1.0; color: root.theme ? root.theme.bgSurface : "#12151b" }
         }
     }
 }

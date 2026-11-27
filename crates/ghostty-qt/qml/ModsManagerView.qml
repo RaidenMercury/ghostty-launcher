@@ -1,7 +1,7 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtQuick.Dialogs
 import "atoms"
 
 Rectangle {
@@ -23,6 +23,7 @@ Rectangle {
     property string searchQuery: ""
     property string filterState: "all" // "all" | "enabled" | "disabled"
     property bool showAuditPanel: false
+    property bool moreMenuOpen: false
 
     readonly property var modsList: {
         try {
@@ -56,6 +57,19 @@ Rectangle {
         }
     }
 
+    readonly property var missingDepIds: {
+        var ids = []
+        if (auditReport && auditReport.issues) {
+            for (var i = 0; i < auditReport.issues.length; i++) {
+                var iss = auditReport.issues[i]
+                if (iss && iss.kind === "missing_dependency" && iss.mod_id && ids.indexOf(iss.mod_id) < 0) {
+                    ids.push(iss.mod_id)
+                }
+            }
+        }
+        return ids
+    }
+
     readonly property var updatesByFilename: {
         var map = {}
         if (updatesReport && updatesReport.updates) {
@@ -66,6 +80,8 @@ Rectangle {
         }
         return map
     }
+
+    readonly property int updatesCount: (updatesReport && updatesReport.updates) ? updatesReport.updates.length : 0
 
     readonly property var filteredMods: {
         var q = searchQuery.trim().toLowerCase()
@@ -110,13 +126,17 @@ Rectangle {
         }
     }
 
-    FileDialog {
-        id: localModDialog
-        title: "Importar archivos locales (.jar / .zip)"
-        nameFilters: ["Contenido Minecraft (*.jar *.zip)", "Todos (*)"]
-        onAccepted: {
+    FilePickerModal {
+        id: localModPicker
+        theme: root.theme
+        controller: root.controller
+        extensionsCsv: "jar,zip"
+        title: root.theme ? root.theme.tr("mods_import_title") : ""
+        subtitle: root.theme ? root.theme.tr("mods_import_sub") : ""
+        acceptLabel: root.theme ? root.theme.tr("mods_import_accept") : ""
+        onFileSelected: function(filePath) {
             if (root.controller && root.instancesModel) {
-                root.controller.import_local_mods(root.instancesModel.selected_id, selectedFile.toString(), root.kind)
+                root.controller.import_local_mods(root.instancesModel.selected_id, filePath, root.kind)
             }
         }
     }
@@ -129,7 +149,6 @@ Rectangle {
         Item {
             Layout.fillWidth: true
             Layout.preferredHeight: 158
-            height: 158
 
             ColumnLayout {
                 anchors.fill: parent
@@ -144,7 +163,6 @@ Rectangle {
                     InstanceIcon {
                         Layout.preferredWidth: 36
                         Layout.preferredHeight: 36
-                        width: 36; height: 36
                         iconSource: root.instancesModel ? root.instancesModel.selected_icon : "minecraft"
                     }
 
@@ -177,13 +195,20 @@ Rectangle {
                         ColumnLayout {
                             spacing: 1
                             Text { Layout.alignment: Qt.AlignRight; text: root.theme ? root.theme.tr("mods_active_caps") : "ACTIVOS"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 9; font.bold: true }
-                            Text { Layout.alignment: Qt.AlignRight; text: "" + root.enabledCount; color: "#10b981"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 14; font.bold: true }
+                            Text { Layout.alignment: Qt.AlignRight; text: "" + root.enabledCount; color: root.theme ? root.theme.accent : "#10b981"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 14; font.bold: true }
                         }
                         Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 26; color: "#1affffff" }
                         ColumnLayout {
                             spacing: 1
                             Text { Layout.alignment: Qt.AlignRight; text: root.theme ? root.theme.tr("mods_inactive_caps") : "INACTIVOS"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 9; font.bold: true }
                             Text { Layout.alignment: Qt.AlignRight; text: "" + (root.modsList.length - root.enabledCount); color: "#d1d5db"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 14; font.bold: true }
+                        }
+                        Rectangle { visible: root.updatesCount > 0; Layout.preferredWidth: 1; Layout.preferredHeight: 26; color: "#1affffff" }
+                        ColumnLayout {
+                            visible: root.updatesCount > 0
+                            spacing: 1
+                            Text { Layout.alignment: Qt.AlignRight; text: root.theme ? root.theme.tr("mods_updates_count_caps") : "UPDATES"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 9; font.bold: true }
+                            Text { Layout.alignment: Qt.AlignRight; text: "" + root.updatesCount; color: root.theme ? root.theme.accentHover : "#6ee7b7"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 14; font.bold: true }
                         }
                         Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 26; color: "#1affffff" }
                         ColumnLayout {
@@ -199,335 +224,164 @@ Rectangle {
                     Layout.fillWidth: true
                     spacing: 10
 
-                    Rectangle {
-                        Layout.preferredHeight: 32
-                        Layout.preferredWidth: kindRow.implicitWidth + 8
-                        height: 32
-                        width: kindRow.implicitWidth + 8
-                        radius: 8
-                        color: "#0dffffff"
-                        border.width: 1
-                        border.color: "#1fffffff"
-
-                        Row {
-                            id: kindRow
-                            anchors.centerIn: parent
-                            spacing: 4
-                            Repeater {
-                                model: [
-                                    { id: "mods", key: "mods_tab_mods" },
-                                    { id: "resourcepacks", key: "mods_tab_res" },
-                                    { id: "shaderpacks", key: "mods_tab_shaders" }
-                                ]
-                                delegate: Rectangle {
-                                    id: modKindBtn
-                                    height: 24
-                                    width: kTxt.implicitWidth + 16
-                                    radius: 6
-                                    readonly property bool active: root.kind === modelData.id
-                                    color: active ? (root.theme ? root.theme.accent : "#10b981") : (mkArea.containsMouse ? "#14ffffff" : "transparent")
-                                    scale: mkArea.pressed ? 0.97 : 1.0
-                                    Behavior on scale { NumberAnimation { duration: root.theme ? root.theme.durPress : 110; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] } }
-                                    Behavior on color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
-                                    PointerGlow {
-                                        theme: root.theme; enabledGlow: !modKindBtn.active; cornerRadius: 6; glowRadius: 52; maxOpacity: 0.22
-                                        activeOverride: mkArea.containsMouse; manualX: mkArea.containsMouse ? mkArea.mouseX : -1; manualY: mkArea.containsMouse ? mkArea.mouseY : -1
-                                    }
-                                    Text {
-                                        id: kTxt
-                                        anchors.centerIn: parent
-                                        text: root.theme ? root.theme.tr(modelData.key) : modelData.id
-                                        color: parent.active ? "#ffffff" : (mkArea.containsMouse ? "#f4f6f9" : "#d1d5db")
-                                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                        font.pixelSize: 11
-                                        font.bold: parent.active
-                                    }
-                                    MouseArea {
-                                        id: mkArea
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: root.kind = modelData.id
-                                    }
-                                }
-                            }
-                        }
+                    SegmentedControl {
+                        theme: root.theme
+                        controlHeight: 32
+                        cornerRadius: 8
+                        equalWidths: false
+                        currentValue: root.kind
+                        options: [
+                            { id: "mods",          label: root.theme ? root.theme.tr("mods_tab_mods") : "Mods" },
+                            { id: "resourcepacks", label: root.theme ? root.theme.tr("mods_tab_res") : "Texturas" },
+                            { id: "shaderpacks",   label: root.theme ? root.theme.tr("mods_tab_shaders") : "Shaders" }
+                        ]
+                        onSelected: function(v) { root.kind = v }
                     }
 
                     // Search
-                    Rectangle {
+                    GlassInput {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 32
-                        height: 32
-                        radius: 8
-                        color: "#0dffffff"
-                        border.width: 1
-                        border.color: "#1fffffff"
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 10
-                            anchors.rightMargin: 8
-                            spacing: 6
-                            Icon { Layout.preferredWidth: 13; Layout.preferredHeight: 13; width: 13; height: 13; name: "search"; color: "#9ca3af" }
-                            TextField {
-                                Layout.fillWidth: true
-                                placeholderText: root.theme ? root.theme.tr("mods_filter_placeholder") : "Filtrar archivos..."
-                                placeholderTextColor: "#6b7280"
-                                color: "#f3f4f6"
-                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                font.pixelSize: 11
-                                background: Item {}
-                                onTextChanged: root.searchQuery = text
-                            }
-                        }
+                        theme: root.theme
+                        boxHeight: 32
+                        cornerRadius: 8
+                        leftIcon: "search"
+                        placeholderText: root.theme ? root.theme.tr("mods_filter_placeholder") : "Filtrar archivos..."
+                        text: root.searchQuery
+                        onEdited: function(v) { root.searchQuery = v }
                     }
 
                     // Filter All/Enabled/Disabled
-                    Rectangle {
+                    SegmentedControl {
                         visible: root.kind === "mods"
-                        Layout.preferredHeight: 32
-                        Layout.preferredWidth: stFilterRow.implicitWidth + 8
-                        height: 32; width: stFilterRow.implicitWidth + 8
-                        radius: 8
-                        color: "#0dffffff"
-                        border.width: 1
-                        border.color: "#1fffffff"
-
-                        Row {
-                            id: stFilterRow
-                            anchors.centerIn: parent
-                            spacing: 4
-                            Repeater {
-                                model: [
-                                    { id: "all", key: "all" },
-                                    { id: "enabled", key: "mods_filter_enabled" },
-                                    { id: "disabled", key: "mods_filter_disabled" }
-                                ]
-                                delegate: Rectangle {
-                                    height: 24
-                                    width: fTxt.implicitWidth + 14
-                                    radius: 6
-                                    readonly property bool active: root.filterState === modelData.id
-                                    color: active ? "#1fffffff" : "transparent"
-                                    Text {
-                                        id: fTxt
-                                        anchors.centerIn: parent
-                                        text: root.theme ? root.theme.tr(modelData.key) : modelData.id
-                                        color: parent.active ? "#ffffff" : "#9ca3af"
-                                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                        font.pixelSize: 11
-                                        font.bold: parent.active
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: root.filterState = modelData.id
-                                    }
-                                }
-                            }
-                        }
+                        theme: root.theme
+                        controlHeight: 32
+                        cornerRadius: 8
+                        equalWidths: false
+                        currentValue: root.filterState
+                        options: [
+                            { id: "all",      label: root.theme ? root.theme.tr("all") : "Todos" },
+                            { id: "enabled",  label: root.theme ? root.theme.tr("mods_filter_enabled") : "Activos" },
+                            { id: "disabled", label: root.theme ? root.theme.tr("mods_filter_disabled") : "Inactivos" }
+                        ]
+                        onSelected: function(v) { root.filterState = v }
                     }
                 }
 
-                // Row 3: Action Buttons Toolbar (Auditar, Buscar Actualizaciones, Importar, Añadir recursos, Carpeta)
+                // Row 3: Action Toolbar consistente (solo 1 CTA primario + utilidades ghost + batch update + menú overflow ancho dinámico)
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 8
 
-                    Rectangle {
+                    GhostButton {
+                        theme: root.theme
+                        variant: "ghost"
+                        buttonHeight: 32
+                        cornerRadius: 8
+                        pixelSize: 11
+                        horizontalPadding: 11
+                        iconName: (root.controller && root.controller.is_checking_updates) ? "loader" : "refresh"
+                        spinning: !!(root.controller && root.controller.is_checking_updates)
+                        text: (root.controller && root.controller.is_checking_updates)
+                            ? (root.theme ? root.theme.tr("mods_checking") : "Revisando...")
+                            : (root.theme ? root.theme.tr("mods_check_updates") : "Buscar Actualizaciones")
+                        onClicked: {
+                            if (root.controller && root.instancesModel) {
+                                root.controller.check_content_updates(root.instancesModel.selected_id, root.kind)
+                            }
+                        }
+                    }
+
+                    GhostButton {
                         visible: root.kind === "mods"
-                        Layout.preferredHeight: 32
-                        Layout.preferredWidth: audRow.implicitWidth + 18
-                        height: 32
-                        width: audRow.implicitWidth + 18
-                        radius: 8
-                        color: audArea.containsMouse ? "#1affffff" : "#0bffffff"
-                        border.width: 1
-                        border.color: "#1fffffff"
-
-                        Row {
-                            id: audRow
-                            anchors.centerIn: parent
-                            spacing: 6
-                            Icon { width: 13; height: 13; name: "shield"; color: "#f59e0b"; anchors.verticalCenter: parent.verticalCenter }
-                            Text {
-                                text: (root.controller && root.controller.is_auditing_mods)
-                                    ? (root.theme ? root.theme.tr("mods_auditing") : "Auditando...")
-                                    : (root.theme ? root.theme.tr("mods_audit_btn") : "Auditar Mods")
-                                color: "#e5e7eb"
-                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                font.pixelSize: 11
-                                font.bold: true
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-                        }
-
-                        MouseArea {
-                            id: audArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                root.showAuditPanel = true
-                                if (root.controller && root.instancesModel) {
-                                    root.controller.audit_instance_mods(root.instancesModel.selected_id)
-                                }
+                        theme: root.theme
+                        variant: "ghost"
+                        buttonHeight: 32
+                        cornerRadius: 8
+                        pixelSize: 11
+                        horizontalPadding: 11
+                        iconName: (root.controller && root.controller.is_auditing_mods) ? "loader" : "layers"
+                        spinning: !!(root.controller && root.controller.is_auditing_mods)
+                        text: (root.controller && root.controller.is_auditing_mods)
+                            ? (root.theme ? root.theme.tr("mods_auditing") : "Verificando...")
+                            : (root.theme ? root.theme.tr("mods_audit_btn") : "Verificar dependencias")
+                        onClicked: {
+                            root.showAuditPanel = true
+                            if (root.controller && root.instancesModel) {
+                                root.controller.audit_instance_mods(root.instancesModel.selected_id)
                             }
                         }
                     }
 
-                    Rectangle {
-                        Layout.preferredHeight: 32
-                        Layout.preferredWidth: chkRow.implicitWidth + 18
-                        height: 32
-                        width: chkRow.implicitWidth + 18
-                        radius: 8
-                        color: chkArea.containsMouse ? "#1affffff" : "#0bffffff"
-                        border.width: 1
-                        border.color: "#1fffffff"
-
-                        Row {
-                            id: chkRow
-                            anchors.centerIn: parent
-                            spacing: 6
-                            Icon { width: 13; height: 13; name: "refresh"; color: root.theme ? root.theme.accent : "#10b981"; anchors.verticalCenter: parent.verticalCenter }
-                            Text {
-                                text: (root.controller && root.controller.is_checking_updates)
-                                    ? (root.theme ? root.theme.tr("mods_checking") : "Revisando...")
-                                    : (root.theme ? root.theme.tr("mods_check_updates") : "Buscar Actualizaciones")
-                                color: "#e5e7eb"
-                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                font.pixelSize: 11
-                                font.bold: true
-                                anchors.verticalCenter: parent.verticalCenter
+                    GhostButton {
+                        visible: root.updatesCount > 0
+                        theme: root.theme
+                        variant: "accent_subtle"
+                        buttonHeight: 32
+                        cornerRadius: 8
+                        pixelSize: 11
+                        horizontalPadding: 11
+                        iconName: (root.controller && root.controller.is_checking_updates) ? "loader" : "download"
+                        spinning: !!(root.controller && root.controller.is_checking_updates)
+                        enabledButton: !(root.controller && root.controller.is_checking_updates)
+                        text: root.theme ? root.theme.trFmt("mods_update_all_fmt", root.updatesCount) : ""
+                        onClicked: {
+                            if (root.controller && root.instancesModel && root.updatesReport && root.updatesReport.updates) {
+                                root.controller.update_all_content(
+                                    root.instancesModel.selected_id,
+                                    root.kind,
+                                    JSON.stringify(root.updatesReport.updates)
+                                )
                             }
-                        }
-
-                        MouseArea {
-                            id: chkArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                if (root.controller && root.instancesModel) {
-                                    root.controller.check_content_updates(root.instancesModel.selected_id, root.kind)
-                                }
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.preferredHeight: 32
-                        Layout.preferredWidth: impRow.implicitWidth + 18
-                        height: 32
-                        width: impRow.implicitWidth + 18
-                        radius: 8
-                        color: impArea.containsMouse ? "#1affffff" : "#0bffffff"
-                        border.width: 1
-                        border.color: "#1fffffff"
-
-                        Row {
-                            id: impRow
-                            anchors.centerIn: parent
-                            spacing: 6
-                            Icon { width: 13; height: 13; name: "upload"; color: "#e5e7eb"; anchors.verticalCenter: parent.verticalCenter }
-                            Text {
-                                text: root.theme ? root.theme.tr("import_btn") : "Importar"
-                                color: "#e5e7eb"
-                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                font.pixelSize: 11
-                                font.bold: true
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-                        }
-
-                        MouseArea {
-                            id: impArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: localModDialog.open()
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.preferredHeight: 32
-                        Layout.preferredWidth: addCatRow.implicitWidth + 20
-                        height: 32
-                        width: addCatRow.implicitWidth + 20
-                        radius: 8
-                        color: addCatArea.containsMouse ? (root.theme ? root.theme.accentHover : "#34d399") : (root.theme ? root.theme.accent : "#10b981")
-
-                        SoftGlow {
-                            anchors.fill: parent
-                            z: -1
-                            radius: 8
-                            spread: 1
-                            blurMax: 20
-                            blurAmount: 0.85
-                            glowColor: root.theme ? root.theme.accent : "#10b981"
-                            glowOpacity: addCatArea.containsMouse ? 0.56 : 0.28
-                        }
-
-                        Row {
-                            id: addCatRow
-                            anchors.centerIn: parent
-                            spacing: 6
-                            Icon { width: 13; height: 13; name: "plus"; color: "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
-                            Text {
-                                text: root.theme ? root.theme.tr("mods_add_resources") : "Añadir recursos"
-                                color: "#ffffff"
-                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                font.pixelSize: 11
-                                font.bold: true
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-                        }
-
-                        MouseArea {
-                            id: addCatArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.openDiscoverTab()
                         }
                     }
 
                     Item { Layout.fillWidth: true }
 
-                    Rectangle {
-                        Layout.preferredHeight: 32
-                        Layout.preferredWidth: openFolderModsRow.implicitWidth + 18
-                        height: 32
-                        width: openFolderModsRow.implicitWidth + 18
-                        radius: 8
-                        color: openFolderModsArea.containsMouse ? "#1affffff" : "#0bffffff"
-                        border.width: 1
-                        border.color: "#1fffffff"
-
-                        Row {
-                            id: openFolderModsRow
-                            anchors.centerIn: parent
-                            spacing: 6
-                            Icon { width: 13; height: 13; name: "folder"; color: "#d1d5db"; anchors.verticalCenter: parent.verticalCenter }
-                            Text {
-                                text: root.theme ? root.theme.tr("mods_folder_btn") : "Carpeta"
-                                color: "#d1d5db"
-                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                font.pixelSize: 11
-                                font.bold: true
-                                anchors.verticalCenter: parent.verticalCenter
+                    Item {
+                        width: modsMoreBtn.implicitWidth; height: 32
+                        GhostButton {
+                            id: modsMoreBtn
+                            theme: root.theme
+                            compact: true
+                            buttonHeight: 32
+                            cornerRadius: 8
+                            iconName: "more"
+                            tooltipText: root.theme ? root.theme.tr("mods_more_actions") : ""
+                            onClicked: root.moreMenuOpen = !root.moreMenuOpen
+                        }
+                        Popup {
+                            visible: root.moreMenuOpen
+                            onClosed: root.moreMenuOpen = false
+                            width: Math.max(225, Math.ceil(modsMoreMenuCol.implicitWidth) + 22)
+                            x: modsMoreBtn.width - width
+                            y: 38
+                            padding: 6
+                            enter: Transition {
+                                ParallelAnimation {
+                                    NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: root.theme ? root.theme.durFast : 140; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] }
+                                    NumberAnimation { property: "scale"; from: 0.95; to: 1.0; duration: root.theme ? root.theme.durFast : 140; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] }
+                                }
+                            }
+                            background: Rectangle { radius: 11; color: root.theme ? root.theme.bgElevated : "#1d222c"; border.width: 1; border.color: root.theme ? root.theme.borderStrong : "#1fffffff" }
+                            contentItem: ColumnLayout {
+                                id: modsMoreMenuCol
+                                spacing: 2
+                                GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 32; iconName: "upload"; text: root.theme ? root.theme.tr("mods_import_jar") : ""; onClicked: { root.moreMenuOpen = false; localModPicker.isOpen = true } }
+                                GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 32; iconName: "folder"; text: root.theme ? root.theme.tr("open_folder") : ""; onClicked: { root.moreMenuOpen = false; if (root.controller && root.instancesModel) root.controller.open_instance_folder(root.instancesModel.selected_id) } }
                             }
                         }
+                    }
 
-                        MouseArea {
-                            id: openFolderModsArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: if (root.controller && root.instancesModel) root.controller.open_instance_folder(root.instancesModel.selected_id)
-                        }
+                    GhostButton {
+                        theme: root.theme
+                        variant: "primary"
+                        buttonHeight: 32
+                        cornerRadius: 8
+                        pixelSize: 11
+                        horizontalPadding: 13
+                        iconName: "plus"
+                        text: root.theme ? root.theme.tr("mods_add_resources") : "Añadir recursos"
+                        onClicked: root.openDiscoverTab()
                     }
                 }
             }
@@ -535,33 +389,58 @@ Rectangle {
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#1affffff" }
         }
 
-        // Audit Report Banner
+        // Audit / Dependencies Report Banner
         Rectangle {
             visible: root.showAuditPanel && root.auditReport !== null
             Layout.fillWidth: true
-            height: auditCol.implicitHeight + 20
-            color: "#14f59e0b"
+            Layout.preferredHeight: auditCol.implicitHeight + 22
+            color: (root.auditReport && root.auditReport.issues && root.auditReport.issues.length === 0) ? "#1610b981" : "#18f59e0b"
 
             ColumnLayout {
                 id: auditCol
                 anchors.fill: parent
                 anchors.margins: 10
-                spacing: 4
+                spacing: 6
 
                 RowLayout {
                     Layout.fillWidth: true
+                    spacing: 10
                     Text {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        elide: Text.ElideRight
                         text: root.auditReport && root.auditReport.issues && root.auditReport.issues.length === 0
-                            ? (root.theme ? root.theme.tr("mods_audit_ok") : "Auditoría completada.")
+                            ? (root.theme ? root.theme.tr("mods_audit_ok") : "Dependencias verificadas.")
                             : (root.theme ? root.theme.trFmt("mods_audit_warn", "" + (root.auditReport && root.auditReport.issues ? root.auditReport.issues.length : 0)) : "")
-                        color: "#fef3c7"
+                        color: (root.auditReport && root.auditReport.issues && root.auditReport.issues.length === 0) ? "#a7f3d0" : "#fef3c7"
                         font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                         font.pixelSize: 11
                         font.bold: true
                     }
+                    GhostButton {
+                        visible: root.missingDepIds.length > 0
+                        theme: root.theme
+                        variant: "accent_subtle"
+                        buttonHeight: 26
+                        cornerRadius: 7
+                        pixelSize: 10
+                        horizontalPadding: 10
+                        iconName: (root.controller && root.controller.is_auditing_mods) ? "loader" : "download"
+                        spinning: !!(root.controller && root.controller.is_auditing_mods)
+                        enabledButton: !(root.controller && root.controller.is_auditing_mods)
+                        text: root.theme ? root.theme.trFmt("mods_install_missing_fmt", root.missingDepIds.length) : ""
+                        onClicked: {
+                            if (root.controller && root.instancesModel) {
+                                root.controller.install_missing_dependencies(
+                                    root.instancesModel.selected_id,
+                                    JSON.stringify(root.missingDepIds)
+                                )
+                            }
+                        }
+                    }
                     MouseArea {
-                        width: 20; height: 20
+                        Layout.preferredWidth: 20
+                        Layout.preferredHeight: 20
                         cursorShape: Qt.PointingHandCursor
                         onClicked: root.showAuditPanel = false
                         Icon { anchors.centerIn: parent; width: 12; height: 12; name: "x"; color: "#fde68a" }
@@ -569,13 +448,44 @@ Rectangle {
                 }
 
                 Repeater {
-                    model: root.auditReport && root.auditReport.issues ? root.auditReport.issues.slice(0, 3) : []
-                    delegate: Text {
+                    model: root.auditReport && root.auditReport.issues ? root.auditReport.issues.slice(0, 5) : []
+                    delegate: RowLayout {
+                        id: issRow
+                        required property var modelData
                         Layout.fillWidth: true
-                        text: "• " + modelData.filename + ": " + modelData.detail + " (" + modelData.suggestion + ")"
-                        color: "#fde68a"
-                        font.pixelSize: 11
-                        elide: Text.ElideRight
+                        spacing: 8
+
+                        Text {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            text: "• " + issRow.modelData.filename + ": " + issRow.modelData.detail
+                            color: "#fde68a"
+                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                            font.pixelSize: 11
+                            wrapMode: Text.WordWrap
+                        }
+
+                        GhostButton {
+                            visible: issRow.modelData.kind === "missing_dependency" && !!issRow.modelData.mod_id
+                            theme: root.theme
+                            variant: "accent_subtle"
+                            buttonHeight: 24
+                            cornerRadius: 6
+                            pixelSize: 10
+                            horizontalPadding: 8
+                            iconName: (root.controller && root.controller.is_auditing_mods) ? "loader" : "download"
+                            spinning: !!(root.controller && root.controller.is_auditing_mods)
+                            enabledButton: !(root.controller && root.controller.is_auditing_mods)
+                            text: issRow.modelData.mod_id ? (root.theme ? root.theme.trFmt("mods_download_dep_fmt", issRow.modelData.mod_id) : "") : (root.theme ? root.theme.tr("mods_download_short") : "")
+                            onClicked: {
+                                if (root.controller && root.instancesModel && issRow.modelData.mod_id) {
+                                    root.controller.install_mod_dependency(
+                                        root.instancesModel.selected_id,
+                                        issRow.modelData.mod_id
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -613,8 +523,11 @@ Rectangle {
                 spacing: 6
                 clip: true
                 model: root.filteredMods
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
                 delegate: Rectangle {
+                    id: modCard
+                    required property var modelData
                     width: modsListView.width
                     height: 52
                     radius: 12
@@ -622,9 +535,9 @@ Rectangle {
                     border.width: 1
                     border.color: modArea.containsMouse ? "#24ffffff" : "transparent"
 
-                    readonly property string cleanName: (modelData.filename || "").replace(/(\.disabled)+$/, "")
+                    readonly property string cleanName: (modCard.modelData.filename || "").replace(/(\.disabled)+$/, "")
                     readonly property bool isPinned: root.pinnedList.indexOf(cleanName) >= 0
-                    readonly property var updateInfo: root.updatesByFilename[modelData.filename]
+                    readonly property var updateInfo: root.updatesByFilename[modCard.modelData.filename]
 
                     RowLayout {
                         anchors.fill: parent
@@ -635,19 +548,19 @@ Rectangle {
                         // Toggle Switch
                         Rectangle {
                             visible: root.kind === "mods"
-                            width: 36
-                            height: 20
+                            Layout.preferredWidth: 36
+                            Layout.preferredHeight: 20
                             radius: 10
-                            color: modelData.enabled ? (root.theme ? root.theme.accent : "#10b981") : "#66000000"
+                            color: modCard.modelData.enabled ? (root.theme ? root.theme.accent : "#10b981") : "#66000000"
                             border.width: 1
-                            border.color: modelData.enabled ? "transparent" : "#29ffffff"
+                            border.color: modCard.modelData.enabled ? "transparent" : "#29ffffff"
 
                             Rectangle {
                                 width: 14
                                 height: 14
                                 radius: 7
                                 y: 2
-                                x: modelData.enabled ? 19 : 3
+                                x: modCard.modelData.enabled ? 19 : 3
                                 color: "#ffffff"
                                 Behavior on x { NumberAnimation { duration: 110 } }
                             }
@@ -657,7 +570,7 @@ Rectangle {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
                                     if (root.controller && root.instancesModel) {
-                                        root.controller.toggle_instance_mod(root.instancesModel.selected_id, modelData.filename, root.kind)
+                                        root.controller.toggle_instance_mod(root.instancesModel.selected_id, modCard.modelData.filename, root.kind)
                                     }
                                 }
                             }
@@ -665,127 +578,128 @@ Rectangle {
 
                         // Mod Icon
                         Rectangle {
-                            width: 32
-                            height: 32
+                            Layout.preferredWidth: 32
+                            Layout.preferredHeight: 32
                             radius: 6
                             color: "#33000000"
                             border.width: 1
                             border.color: "#1fffffff"
 
                             Image {
-                                visible: (modelData.icon || "").length > 0
+                                visible: (modCard.modelData.icon || "").length > 0
                                 anchors.fill: parent
                                 anchors.margins: 2
-                                source: modelData.icon || ""
+                                source: modCard.modelData.icon || ""
                                 fillMode: Image.PreserveAspectFit
                             }
                             Icon {
-                                visible: !(modelData.icon || "").length
+                                visible: !(modCard.modelData.icon || "").length
                                 anchors.centerIn: parent
                                 width: 15; height: 15; name: "package"; color: "#9ca3af"
                             }
                         }
 
-                        // Filename + Pin + Update Badge
-                        Row {
+                        // Filename + Pin
+                        RowLayout {
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             spacing: 8
 
                             Text {
-                                text: cleanName
-                                color: modelData.enabled ? "#f3f4f6" : "#9ca3af"
-                                font.strikeout: !modelData.enabled
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                elide: Text.ElideRight
+                                text: modCard.cleanName
+                                color: modCard.modelData.enabled ? "#f3f4f6" : "#9ca3af"
+                                font.strikeout: !modCard.modelData.enabled
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                                 font.pixelSize: 12
-                                font.bold: modelData.enabled
+                                font.bold: modCard.modelData.enabled
                             }
 
                             Rectangle {
-                                visible: isPinned
-                                height: 18
-                                width: 52
+                                visible: modCard.isPinned
+                                Layout.preferredHeight: 18
+                                Layout.preferredWidth: pinnedTxt.implicitWidth + 12
                                 radius: 5
                                 color: "#26f59e0b"
                                 border.width: 1
                                 border.color: "#59f59e0b"
-                                anchors.verticalCenter: parent.verticalCenter
                                 Text {
+                                    id: pinnedTxt
                                     anchors.centerIn: parent
-                                    text: "FIJADO"
+                                    text: root.theme ? root.theme.tr("mods_pinned_caps") : ""
                                     color: "#fcd34d"
                                     font.pixelSize: 9
                                     font.bold: true
                                 }
                             }
+                        }
 
-                            Rectangle {
-                                visible: !!updateInfo
-                                height: 20
-                                width: updText.implicitWidth + 16
-                                radius: 6
-                                color: root.theme ? root.theme.accent : "#10b981"
-                                anchors.verticalCenter: parent.verticalCenter
-
-                                Text {
-                                    id: updText
-                                    anchors.centerIn: parent
-                                    text: updateInfo ? ("Actualizar a " + updateInfo.latest_version_number) : ""
-                                    color: "#ffffff"
-                                    font.pixelSize: 10
-                                    font.bold: true
-                                }
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        if (root.controller && root.instancesModel && updateInfo) {
-                                            root.controller.update_single_content(
-                                                root.instancesModel.selected_id,
-                                                root.kind,
-                                                modelData.filename,
-                                                updateInfo.latest_version_id
-                                            )
-                                        }
-                                    }
+                        // Compact subtle-accent update button placed immediately left of file size
+                        GhostButton {
+                            visible: !!modCard.updateInfo
+                            theme: root.theme
+                            variant: "accent_subtle"
+                            buttonHeight: 26
+                            cornerRadius: 7
+                            pixelSize: 10
+                            horizontalPadding: 9
+                            iconName: "download"
+                            text: root.theme ? root.theme.tr("mods_update_short") : ""
+                            tooltipText: modCard.updateInfo ? (root.theme ? root.theme.trFmt("mods_update_to_fmt", modCard.updateInfo.latest_version_number) : "") : ""
+                            onClicked: {
+                                if (root.controller && root.instancesModel && modCard.updateInfo) {
+                                    root.controller.update_single_content(
+                                        root.instancesModel.selected_id,
+                                        root.kind,
+                                        modCard.modelData.filename,
+                                        modCard.updateInfo.latest_version_id
+                                    )
                                 }
                             }
                         }
 
                         Text {
-                            text: ((modelData.size || 0) / (1024 * 1024)).toFixed(2) + " MB"
+                            Layout.preferredWidth: 64
+                            horizontalAlignment: Text.AlignRight
+                            text: ((modCard.modelData.size || 0) / (1024 * 1024)).toFixed(2) + " MB"
                             color: "#9ca3af"
-                            font.family: (typeof theme !== "undefined" && theme) ? theme.monoFont : (root.theme ? root.theme.monoFont : "Monospace")
+                            font.family: root.theme ? root.theme.monoFont : "Monospace"
                             font.pixelSize: 11
                         }
 
                         // Pin button
-                        MouseArea {
-                            width: 26; height: 26
-                            cursorShape: Qt.PointingHandCursor
+                        GhostButton {
+                            theme: root.theme
+                            compact: true
+                            variant: modCard.isPinned ? "accent_subtle" : "subtle"
+                            buttonHeight: 26
+                            cornerRadius: 7
+                            pixelSize: 11
+                            iconName: "pin"
+                            tooltipText: modCard.isPinned ? (root.theme ? root.theme.tr("mods_unpin_tip") : "") : (root.theme ? root.theme.tr("mods_pin_tip") : "")
                             onClicked: {
                                 if (root.controller && root.instancesModel) {
-                                    root.controller.toggle_mod_pin(root.instancesModel.selected_id, modelData.filename, root.kind)
+                                    root.controller.toggle_mod_pin(root.instancesModel.selected_id, modCard.modelData.filename, root.kind)
                                 }
-                            }
-                            Icon {
-                                anchors.centerIn: parent
-                                width: 13; height: 13; name: "pin"
-                                color: isPinned ? "#f59e0b" : "#6b7280"
                             }
                         }
 
                         // Delete button
-                        MouseArea {
-                            width: 26; height: 26
-                            cursorShape: Qt.PointingHandCursor
+                        GhostButton {
+                            theme: root.theme
+                            compact: true
+                            variant: "danger"
+                            buttonHeight: 26
+                            cornerRadius: 7
+                            pixelSize: 11
+                            iconName: "trash"
+                            tooltipText: root.theme ? root.theme.tr("delete_label") : ""
                             onClicked: {
                                 if (root.controller && root.instancesModel) {
-                                    root.controller.delete_instance_mod(root.instancesModel.selected_id, modelData.filename, root.kind)
+                                    root.controller.delete_instance_mod(root.instancesModel.selected_id, modCard.modelData.filename, root.kind)
                                 }
-                            }
-                            Icon {
-                                anchors.centerIn: parent
-                                width: 13; height: 13; name: "trash"; color: "#f87171"
                             }
                         }
                     }
@@ -802,10 +716,10 @@ Rectangle {
                                 root.requestContentMenu(
                                     pt.x,
                                     pt.y,
-                                    modelData.filename,
-                                    !!modelData.enabled,
-                                    isPinned,
-                                    updateInfo ? updateInfo.latest_version_number : ""
+                                    modCard.modelData.filename,
+                                    !!modCard.modelData.enabled,
+                                    modCard.isPinned,
+                                    modCard.updateInfo ? modCard.updateInfo.latest_version_number : ""
                                 )
                             }
                         }

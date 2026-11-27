@@ -1,4 +1,6 @@
+mod bridge;
 mod controller;
+mod handlers;
 mod instances_model;
 
 use cxx_qt_lib::{QGuiApplication, QQmlApplicationEngine, QQuickStyle, QString, QUrl};
@@ -9,7 +11,8 @@ fn register_extra_qt_plugins() {
         if let Some(dir) = exe.parent() {
             candidates.push(dir.join("../plugins"));
             candidates.push(dir.join("../qt6-extra-plugins/usr/lib/x86_64-linux-gnu/qt6/plugins"));
-            candidates.push(dir.join("../../qt6-extra-plugins/usr/lib/x86_64-linux-gnu/qt6/plugins"));
+            candidates
+                .push(dir.join("../../qt6-extra-plugins/usr/lib/x86_64-linux-gnu/qt6/plugins"));
         }
         let existing = std::env::var("QT_PLUGIN_PATH").unwrap_or_default();
         let mut paths: Vec<String> = existing

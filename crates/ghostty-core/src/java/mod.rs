@@ -11,6 +11,7 @@ use crate::launcher::LauncherManager;
 use crate::models::SystemJavaInfo;
 
 pub mod adoptium;
+pub mod disco;
 pub mod zulu;
 
 /// Java mínimo que exige una versión de Minecraft.
@@ -22,6 +23,7 @@ pub fn required_major(mc_version: &str) -> u32 {
     match parts.as_slice() {
         [major, ..] if *major >= 24 => 25,
         [1, minor, ..] if *minor >= 21 => 21,
+        [1, 20, patch, ..] if *patch >= 5 => 21,
         [1, minor, ..] if *minor >= 17 => 17,
         [1, 16, ..] => 16,
         _ => {
@@ -56,13 +58,12 @@ pub fn pick_for_major(needed: u32) -> Option<String> {
         return Some(exact.path.clone());
     }
 
-    // 2. Menor runtime compatible >= needed
+    // 2. Menor runtime compatible >= needed (nunca caer a una JVM más vieja incompatible)
     let mut sorted = runtimes.clone();
     sorted.sort_by_key(|r| r.major_version);
     sorted
         .iter()
         .find(|r| r.major_version >= needed)
-        .or_else(|| sorted.last())
         .map(|r| r.path.clone())
 }
 
@@ -131,20 +132,30 @@ impl JavaDetector {
             }
         }
 
-        let roots: &[&str] = if cfg!(windows) {
-            &[
-                r"C:\Program Files\Java",
-                r"C:\Program Files\Eclipse Adoptium",
-                r"C:\Program Files\Microsoft",
+        let mut roots: Vec<PathBuf> = if cfg!(windows) {
+            vec![
+                PathBuf::from(r"C:\Program Files\Java"),
+                PathBuf::from(r"C:\Program Files\Eclipse Adoptium"),
+                PathBuf::from(r"C:\Program Files\Microsoft"),
             ]
         } else if cfg!(target_os = "macos") {
-            &["/Library/Java/JavaVirtualMachines"]
+            vec![PathBuf::from("/Library/Java/JavaVirtualMachines")]
         } else {
-            &["/usr/lib/jvm", "/usr/java", "/opt/java"]
+            vec![
+                PathBuf::from("/usr/lib/jvm"),
+                PathBuf::from("/usr/java"),
+                PathBuf::from("/opt/java"),
+                PathBuf::from("/usr/local/java"),
+            ]
         };
 
+        if let Some(home_dir) = dirs::home_dir() {
+            roots.push(home_dir.join(".jdks"));
+            roots.push(home_dir.join(".sdkman").join("candidates").join("java"));
+        }
+
         for root in roots {
-            let Ok(entries) = std::fs::read_dir(root) else {
+            let Ok(entries) = std::fs::read_dir(&root) else {
                 continue;
             };
             for entry in entries.flatten() {
@@ -156,6 +167,16 @@ impl JavaDetector {
         }
 
         list
+    }
+
+    pub fn has_javac_for_java(java_path: &Path) -> bool {
+        let javac_name = if cfg!(windows) { "javac.exe" } else { "javac" };
+        if java_path.with_file_name(javac_name).is_file() {
+            return true;
+        }
+        std::fs::canonicalize(java_path)
+            .ok()
+            .is_some_and(|resolved| resolved.with_file_name(javac_name).is_file())
     }
 
     pub fn probe(path: &Path) -> Option<SystemJavaInfo> {
@@ -181,6 +202,7 @@ impl JavaDetector {
             },
             major_version: major_version(&version)?,
             is_valid: true,
+            has_javac: Self::has_javac_for_java(path),
         })
     }
 }
@@ -234,5 +256,21 @@ mod tests {
         assert_eq!(property(block, "java.version").as_deref(), Some("21.0.6"));
         assert_eq!(property(block, "java.vendor").as_deref(), Some("Eclipse Adoptium"));
         assert_eq!(property(block, "java.home"), None);
+    }
+
+    #[test]
+    fn detects_sibling_javac_binary() {
+        let dir = std::env::temp_dir().join(format!("ghostty_javac_test_{}", uuid::Uuid::new_v4()));
+        let bin_dir = dir.join("bin");
+        std::fs::create_dir_all(&bin_dir).unwrap();
+        let java_bin = bin_dir.join(if cfg!(windows) { "java.exe" } else { "java" });
+        std::fs::write(&java_bin, "").unwrap();
+        assert!(!super::JavaDetector::has_javac_for_java(&java_bin));
+
+        let javac_bin = bin_dir.join(if cfg!(windows) { "javac.exe" } else { "javac" });
+        std::fs::write(&javac_bin, "").unwrap();
+        assert!(super::JavaDetector::has_javac_for_java(&java_bin));
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

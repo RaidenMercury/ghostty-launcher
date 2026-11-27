@@ -72,28 +72,22 @@ const MINECRAFT_ICON_FILES: &[&str] = &[
 
 fn main() {
     let mut files = vec![
-        QResourceFile::new("../../public/ghostty.png").alias("assets/ghostty.png"),
-        QResourceFile::new("../../public/ghostty-96.png").alias("assets/ghostty-96.png"),
-        QResourceFile::new("../../public/ghostty-160.png").alias("assets/ghostty-160.png"),
-        QResourceFile::new("../../public/ghostty-256.png").alias("assets/ghostty-256.png"),
-        QResourceFile::new("../../public/minecraft-icon.png")
-            .alias("assets/minecraft-icon.png"),
-        QResourceFile::new("assets/steve.png")
-            .alias("assets/steve.png"),
-        QResourceFile::new("../../src/assets/fonts/Minecraft.otf")
-            .alias("fonts/Minecraft.otf"),
-        QResourceFile::new("../../src/assets/fonts/Minecraft-Bold.otf")
-            .alias("fonts/Minecraft-Bold.otf"),
-        QResourceFile::new("assets/fonts/Inter-Regular.otf")
-            .alias("fonts/Inter-Regular.otf"),
-        QResourceFile::new("assets/fonts/Inter-Medium.otf")
-            .alias("fonts/Inter-Medium.otf"),
-        QResourceFile::new("assets/fonts/Inter-SemiBold.otf")
-            .alias("fonts/Inter-SemiBold.otf"),
-        QResourceFile::new("assets/fonts/Inter-Bold.otf")
-            .alias("fonts/Inter-Bold.otf"),
-        QResourceFile::new("assets/fonts/Inter-ExtraBold.otf")
-            .alias("fonts/Inter-ExtraBold.otf"),
+        QResourceFile::new("assets/ghostty.png").alias("assets/ghostty.png"),
+        QResourceFile::new("assets/ghostty-96.png").alias("assets/ghostty-96.png"),
+        QResourceFile::new("assets/ghostty-160.png").alias("assets/ghostty-160.png"),
+        QResourceFile::new("assets/ghostty-256.png").alias("assets/ghostty-256.png"),
+        QResourceFile::new("assets/minecraft-icon.png").alias("assets/minecraft-icon.png"),
+        QResourceFile::new("assets/steve.png").alias("assets/steve.png"),
+        QResourceFile::new("assets/shaders/pointer_glow.frag.qsb")
+            .alias("shaders/pointer_glow.frag.qsb"),
+        QResourceFile::new("assets/shaders/soft_glow.frag.qsb").alias("shaders/soft_glow.frag.qsb"),
+        QResourceFile::new("assets/fonts/Minecraft.otf").alias("fonts/Minecraft.otf"),
+        QResourceFile::new("assets/fonts/Minecraft-Bold.otf").alias("fonts/Minecraft-Bold.otf"),
+        QResourceFile::new("assets/fonts/Inter-Regular.otf").alias("fonts/Inter-Regular.otf"),
+        QResourceFile::new("assets/fonts/Inter-Medium.otf").alias("fonts/Inter-Medium.otf"),
+        QResourceFile::new("assets/fonts/Inter-SemiBold.otf").alias("fonts/Inter-SemiBold.otf"),
+        QResourceFile::new("assets/fonts/Inter-Bold.otf").alias("fonts/Inter-Bold.otf"),
+        QResourceFile::new("assets/fonts/Inter-ExtraBold.otf").alias("fonts/Inter-ExtraBold.otf"),
         QResourceFile::new("assets/fonts/JetBrainsMono-Regular.ttf")
             .alias("fonts/JetBrainsMono-Regular.ttf"),
         QResourceFile::new("assets/fonts/JetBrainsMono-Medium.ttf")
@@ -102,18 +96,17 @@ fn main() {
             .alias("fonts/JetBrainsMono-Bold.ttf"),
         QResourceFile::new("assets/fonts/Silkscreen-Regular.ttf")
             .alias("fonts/Silkscreen-Regular.ttf"),
-        QResourceFile::new("assets/fonts/Silkscreen-Bold.ttf")
-            .alias("fonts/Silkscreen-Bold.ttf"),
+        QResourceFile::new("assets/fonts/Silkscreen-Bold.ttf").alias("fonts/Silkscreen-Bold.ttf"),
     ];
 
     for p in PARTICLE_FILES {
-        let src = format!("../../src/assets/particles/{p}");
+        let src = format!("assets/particles/{p}");
         let alias = format!("particles/{p}");
         files.push(QResourceFile::new(&src).alias(&alias));
     }
 
     for icon in MINECRAFT_ICON_FILES {
-        let src = format!("../../public/icons/minecraft/{icon}");
+        let src = format!("assets/icons/minecraft/{icon}");
         let alias = format!("icons/minecraft/{icon}");
         files.push(QResourceFile::new(&src).alias(&alias));
     }
@@ -131,6 +124,8 @@ fn main() {
                 "qml/atoms/GlassInput.qml",
                 "qml/atoms/GlassSelect.qml",
                 "qml/atoms/PillFilter.qml",
+                "qml/atoms/SegmentedControl.qml",
+                "qml/atoms/FilePickerModal.qml",
                 "qml/atoms/AccordionSection.qml",
                 "qml/atoms/ModalShell.qml",
                 "qml/atoms/AccountQuickPopover.qml",
@@ -151,6 +146,7 @@ fn main() {
                 "qml/DiscoverView.qml",
                 "qml/ModsManagerView.qml",
                 "qml/SettingsView.qml",
+                "qml/JavaManagerModal.qml",
                 "qml/CreateInstanceModal.qml",
                 "qml/InstanceSettingsModal.qml",
                 "qml/AccountModal.qml",

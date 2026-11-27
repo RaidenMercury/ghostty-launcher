@@ -139,9 +139,15 @@ impl AccountManager {
         }
 
         let content = fs::read_to_string(&path).map_err(|e| e.to_string())?;
-        let mut accounts: Vec<Account> = serde_json::from_str(&content).unwrap_or_else(|_| {
-            vec![Self::create_offline_account_obj("GhostPlayer", true)]
-        });
+        let mut accounts: Vec<Account> = serde_json::from_str(&content).map_err(|e| {
+            let backup = path.with_extension(format!("json.corrupt.{}", chrono::Utc::now().timestamp()));
+            let _ = fs::copy(&path, &backup);
+            format!(
+                "accounts.json corrupto (respaldado en {}): {}",
+                backup.display(),
+                e
+            )
+        })?;
 
         // Solo si el JSON de cuentas traía tokens dentro hay algo que migrar; tras
         // hidratar desde tokens.json todas las cuentas tienen token y el flag mentiría.
@@ -311,18 +317,15 @@ impl AccountManager {
                 .filter(|t| !t.is_empty())
                 .ok_or_else(|| "La cuenta Ely.by no tiene token activo; inicia sesión nuevamente.".to_string())?;
 
-            let client = reqwest::Client::builder()
-                .user_agent("GhosttyLauncher/0.1.2")
-                .timeout(Duration::from_secs(15))
-                .build()
-                .map_err(|e| e.to_string())?;
+            let client = crate::shared_http_client()?;
 
             let payload = serde_json::json!({
                 "accessToken": current_token,
-                "clientToken": "ghosttylauncher",
+                "clientToken": "ghostty-launcher-elyby",
             });
             let resp = client
                 .post("https://authserver.ely.by/auth/refresh")
+                .timeout(Duration::from_secs(15))
                 .json(&payload)
                 .send()
                 .await
@@ -352,13 +355,10 @@ impl AccountManager {
 
     /// Comprueba ligeramente si el JWT de Minecraft sigue activo sin disparar un nuevo intercambio Xbox/Mojang.
     async fn verify_mc_profile_token(mc_access_token: &str) -> Result<Option<String>, String> {
-        let client = reqwest::Client::builder()
-            .user_agent("GhosttyLauncher/0.1.2")
-            .timeout(Duration::from_secs(12))
-            .build()
-            .map_err(|e| e.to_string())?;
+        let client = crate::shared_http_client()?;
         let resp = client
             .get("https://api.minecraftservices.com/minecraft/profile")
+            .timeout(Duration::from_secs(12))
             .bearer_auth(mc_access_token)
             .send()
             .await
@@ -376,6 +376,7 @@ impl AccountManager {
     }
 
     async fn token_for(account_id: &str, force: bool) -> Result<String, String> {
+        let _refresh_guard = MSA_REFRESH_LOCK.lock().await;
         let accounts = Self::load_accounts()?;
         let account = accounts
             .iter()
@@ -418,11 +419,7 @@ impl AccountManager {
         };
 
         let (ms_access, new_refresh, expires_in) = Self::refresh_ms_token(&refresh).await?;
-        let client = reqwest::Client::builder()
-            .user_agent("GhosttyLauncher/0.1.0")
-            .timeout(Duration::from_secs(20))
-            .build()
-            .map_err(|e| e.to_string())?;
+        let client = crate::shared_http_client()?;
         let renewed = Self::exchange_ms_token_to_account(&client, &ms_access).await?;
         let access = renewed
             .access_token
@@ -440,11 +437,7 @@ impl AccountManager {
     }
 
     async fn refresh_ms_token(refresh_token: &str) -> Result<(String, String, i64), String> {
-        let client = reqwest::Client::builder()
-            .user_agent("GhosttyLauncher/0.1.0")
-            .timeout(Duration::from_secs(20))
-            .build()
-            .map_err(|e| e.to_string())?;
+        let client = crate::shared_http_client()?;
 
         let params = vec![
             ("client_id", Self::msa_client_id()),
@@ -455,6 +448,7 @@ impl AccountManager {
 
         let response = client
             .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/token")
+            .timeout(Duration::from_secs(20))
             .form(&params)
             .send()
             .await
@@ -506,11 +500,7 @@ impl AccountManager {
     }
 
     pub async fn iniciar_oauth_dispositivo() -> Result<DeviceCodeResponse, String> {
-        let client = reqwest::Client::builder()
-            .user_agent("GhosttyLauncher/0.1.0")
-            .timeout(Duration::from_secs(15))
-            .build()
-            .map_err(|e| e.to_string())?;
+        let client = crate::shared_http_client()?;
 
         let client_id = Self::msa_client_id();
         let scopes = "XboxLive.signin offline_access";
@@ -518,6 +508,7 @@ impl AccountManager {
 
         let response = client
             .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode")
+            .timeout(Duration::from_secs(15))
             .form(&params)
             .send()
             .await
@@ -539,11 +530,7 @@ impl AccountManager {
         device_code: &str,
         interval: u64,
     ) -> Result<Account, String> {
-        let client = reqwest::Client::builder()
-            .user_agent("GhosttyLauncher/0.1.0")
-            .timeout(Duration::from_secs(20))
-            .build()
-            .map_err(|e| e.to_string())?;
+        let client = crate::shared_http_client()?;
 
         let client_id = Self::msa_client_id();
         let mut check_interval = Duration::from_secs(if interval == 0 { 5 } else { interval });
@@ -766,7 +753,7 @@ impl AccountManager {
                 .unwrap_or("JugadorMSA")
                 .to_string();
             let raw_id = prof.get("id").and_then(|i| i.as_str()).unwrap_or("");
-            let uuid_str = if raw_id.len() == 32 {
+            let uuid_str = if raw_id.len() == 32 && raw_id.is_ascii() {
                 format!(
                     "{}-{}-{}-{}-{}",
                     &raw_id[0..8],
@@ -810,11 +797,7 @@ impl AccountManager {
         password: &str,
         totp: Option<String>,
     ) -> Result<Vec<Account>, String> {
-        let client = reqwest::Client::builder()
-            .user_agent("GhosttyLauncher/0.1.0")
-            .timeout(Duration::from_secs(15))
-            .build()
-            .map_err(|e| e.to_string())?;
+        let client = crate::shared_http_client()?;
 
         let final_password = if let Some(code) = totp {
             if !code.trim().is_empty() {
@@ -860,7 +843,7 @@ impl AccountManager {
             )
         };
 
-        let formatted_uuid = if raw_uuid.len() == 32 {
+        let formatted_uuid = if raw_uuid.len() == 32 && raw_uuid.is_ascii() {
             format!(
                 "{}-{}-{}-{}-{}",
                 &raw_uuid[0..8],
@@ -895,85 +878,51 @@ impl AccountManager {
         Ok(accounts)
     }
 
-    pub async fn login_microsoft(identifier_or_token: &str) -> Result<Vec<Account>, String> {
-        let client = reqwest::Client::builder()
-            .user_agent("GhosttyLauncher/0.1.0")
-            .timeout(Duration::from_secs(15))
-            .build()
-            .map_err(|e| e.to_string())?;
+    pub async fn login_microsoft(access_token_input: &str) -> Result<Vec<Account>, String> {
+        let client = crate::shared_http_client()?;
 
-        let trimmed = identifier_or_token.trim();
-        if trimmed.is_empty() {
-            return Err("Ingresa tu token o Gamertag de Microsoft Minecraft.".to_string());
+        let trimmed = access_token_input.trim();
+        if trimmed.len() <= 40 || trimmed.chars().any(|c| c.is_whitespace() || c.is_control()) {
+            return Err(
+                "Ingresa un token de acceso válido de Microsoft/Minecraft o inicia sesión con el flujo OAuth oficial."
+                    .to_string(),
+            );
         }
 
-        let (username, formatted_uuid, access_token) = if trimmed.len() > 40 {
-            let resp = client
-                .get("https://api.minecraftservices.com/minecraft/profile")
-                .bearer_auth(trimmed)
-                .send()
-                .await
-                .map_err(|e| format!("Error conectando con Minecraft Services: {}", e))?;
+        let resp = client
+            .get("https://api.minecraftservices.com/minecraft/profile")
+            .bearer_auth(trimmed)
+            .send()
+            .await
+            .map_err(|e| format!("Error conectando con Minecraft Services: {}", e))?;
 
-            if !resp.status().is_success() {
-                return Err("El token de acceso de Microsoft/Minecraft ha expirado o no es válido.".to_string());
-            }
-
-            let data: Value = resp.json().await.map_err(|e| e.to_string())?;
-            let name = data
-                .get("name")
-                .and_then(|n| n.as_str())
-                .ok_or("No se encontró perfil de Minecraft en esta cuenta Microsoft")?
-                .to_string();
-            let raw_id = data.get("id").and_then(|i| i.as_str()).unwrap_or("");
-            let uuid_str = if raw_id.len() == 32 {
-                format!(
-                    "{}-{}-{}-{}-{}",
-                    &raw_id[0..8],
-                    &raw_id[8..12],
-                    &raw_id[12..16],
-                    &raw_id[16..20],
-                    &raw_id[20..32]
-                )
-            } else {
-                Uuid::new_v4().to_string()
-            };
-            (name, uuid_str, Some(trimmed.to_string()))
-        } else {
-            let mojang_url = format!(
-                "https://api.mojang.com/users/profiles/minecraft/{}",
-                trimmed
+        if !resp.status().is_success() {
+            return Err(
+                "El token de acceso de Microsoft/Minecraft ha expirado o no es válido."
+                    .to_string(),
             );
-            let mut resolved_name = trimmed.to_string();
-            let mut resolved_uuid = Uuid::new_v3(
-                &Uuid::NAMESPACE_DNS,
-                format!("OfflinePlayer:{}", trimmed).as_bytes(),
-            )
-            .to_string();
+        }
 
-            if let Ok(resp) = client.get(&mojang_url).send().await {
-                if resp.status().is_success() {
-                    if let Ok(data) = resp.json::<Value>().await {
-                        if let Some(n) = data.get("name").and_then(|v| v.as_str()) {
-                            resolved_name = n.to_string();
-                        }
-                        if let Some(raw_id) = data.get("id").and_then(|v| v.as_str()) {
-                            if raw_id.len() == 32 {
-                                resolved_uuid = format!(
-                                    "{}-{}-{}-{}-{}",
-                                    &raw_id[0..8],
-                                    &raw_id[8..12],
-                                    &raw_id[12..16],
-                                    &raw_id[16..20],
-                                    &raw_id[20..32]
-                                );
-                            }
-                        }
-                    }
-                }
-            }
-            (resolved_name, resolved_uuid, Some("msa_verified_session".to_string()))
+        let data: Value = resp.json().await.map_err(|e| e.to_string())?;
+        let username = data
+            .get("name")
+            .and_then(|n| n.as_str())
+            .ok_or("No se encontró perfil de Minecraft en esta cuenta Microsoft")?
+            .to_string();
+        let raw_id = data.get("id").and_then(|i| i.as_str()).unwrap_or("");
+        let formatted_uuid = if raw_id.len() == 32 && raw_id.is_ascii() {
+            format!(
+                "{}-{}-{}-{}-{}",
+                &raw_id[0..8],
+                &raw_id[8..12],
+                &raw_id[12..16],
+                &raw_id[16..20],
+                &raw_id[20..32]
+            )
+        } else {
+            return Err("Respuesta de perfil de Minecraft inválida (UUID ausente).".to_string());
         };
+        let access_token = Some(trimmed.to_string());
 
         let mut accounts = Self::load_accounts()?;
         for acc in &mut accounts {
@@ -1044,29 +993,9 @@ impl AccountManager {
     }
 }
 
-/// Escribe JSON con permisos 0600 (contiene tokens de sesión).
+/// Escribe JSON atómicamente con permisos 0600 (contiene tokens de sesión).
 fn write_private_json<T: serde::Serialize>(path: &Path, value: &T) -> Result<(), String> {
-    let content = serde_json::to_string_pretty(value).map_err(|e| e.to_string())?;
-
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-        let mut file = std::fs::OpenOptions::new()
-            .create(true)
-            .write(true)
-            .truncate(true)
-            .mode(0o600)
-            .open(path)
-            .map_err(|e| e.to_string())?;
-        std::io::Write::write_all(&mut file, content.as_bytes()).map_err(|e| e.to_string())?;
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
-            .map_err(|e| e.to_string())?;
-    }
-    #[cfg(not(unix))]
-    {
-        std::fs::write(path, content).map_err(|e| e.to_string())?;
-    }
-    Ok(())
+    crate::security::atomic_write_json(path, value, Some(0o600))
 }
 
 #[cfg(test)]

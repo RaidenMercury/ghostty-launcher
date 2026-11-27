@@ -11,6 +11,7 @@ use std::sync::Arc;
 pub enum CoreEvent {
     LaunchProgress(LaunchProgressEvent),
     GameLog(GameLogEvent),
+    GameStarted { instance_id: String },
     GameExited,
     ModpackProgress(ModpackProgress),
 }
@@ -20,6 +21,7 @@ impl CoreEvent {
         match self {
             Self::LaunchProgress(_) => "launch-progress",
             Self::GameLog(_) => "game-log",
+            Self::GameStarted { .. } => "game-started",
             Self::GameExited => "game-exited",
             Self::ModpackProgress(_) => "modpack-progress",
         }

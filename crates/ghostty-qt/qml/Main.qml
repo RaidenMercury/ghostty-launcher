@@ -42,11 +42,23 @@ ApplicationWindow {
         || instanceSettingsModal.isOpen
         || logsModal.isOpen
         || confirmModal.isOpen
+        || javaManagerModal.isOpen
+        || modalFilePicker.isOpen
     readonly property bool hardwareBlurSupported: appSceneRoot.GraphicsInfo.api === GraphicsInfo.OpenGL
         || appSceneRoot.GraphicsInfo.api === GraphicsInfo.Vulkan
         || appSceneRoot.GraphicsInfo.api === GraphicsInfo.Metal
     // Do NOT include contextMenu.isOpen so right-click menus keep the background crisp without full-screen blur
     readonly property bool isAnyOverlayOpen: isExpandedIslandActive || isAnyModalOpen
+    // Track actual modal fade opacity so background blur opens and closes 1:1 with the modal card
+    readonly property real modalBlurFactor: Math.max(
+        accountModal.opacity,
+        createModal.opacity,
+        instanceSettingsModal.opacity,
+        logsModal.opacity,
+        javaManagerModal.opacity,
+        modalFilePicker.opacity,
+        confirmModal.opacity
+    )
 
     function switchTab(tabId) {
         controller.active_tab = tabId
@@ -131,29 +143,57 @@ ApplicationWindow {
             } else if (step === 38) {
                 windowBg.grabToImage(function(res) { res.saveToFile(dir + "/07_qt_instance_settings.png") })
             } else if (step === 39) {
-                instanceSettingsModal.isOpen = false
-                logsModal.isOpen = true
+                instanceSettingsModal.activeTab = "display"
             } else if (step === 41) {
-                windowBg.grabToImage(function(res) { res.saveToFile(dir + "/08_qt_logs_modal.png") })
+                windowBg.grabToImage(function(res) { res.saveToFile(dir + "/07b_qt_instance_settings_display.png") })
             } else if (step === 42) {
+                instanceSettingsModal.isOpen = false
+                javaManagerModal.isOpen = true
+            } else if (step === 45) {
+                windowBg.grabToImage(function(res) { res.saveToFile(dir + "/12_qt_java_manager.png") })
+            } else if (step === 46) {
+                javaManagerModal.isOpen = false
+                logsModal.isOpen = true
+            } else if (step === 48) {
+                windowBg.grabToImage(function(res) { res.saveToFile(dir + "/08_qt_logs_modal.png") })
+            } else if (step === 49) {
                 logsModal.isOpen = false
                 contextMenu.openAt(180, 210, "instance", instancesModel.selected_name, instancesModel.selected_loader.toUpperCase() + " · " + instancesModel.selected_version, instancesModel.selected_favorite, false)
-            } else if (step === 44) {
+            } else if (step === 51) {
                 windowBg.grabToImage(function(res) { res.saveToFile(dir + "/09_qt_context_menu.png") })
-            } else if (step === 45) {
+            } else if (step === 52) {
                 contextMenu.isOpen = false
                 window.switchTab("instances")
                 theme.uiScale = 1.15
-            } else if (step === 48) {
+            } else if (step === 55) {
                 windowBg.grabToImage(function(res) { res.saveToFile(dir + "/10_qt_scale115.png") })
-            } else if (step === 49) {
+            } else if (step === 56) {
                 headerBar.debugForcePlaying = true
-            } else if (step === 51) {
+            } else if (step === 58) {
                 windowBg.grabToImage(function(res) { res.saveToFile(dir + "/11_qt_playing_115.png") })
-            } else if (step === 52) {
+            } else if (step === 59) {
                 headerBar.debugForcePlaying = false
                 theme.uiScale = 1.0
-            } else if (step >= 54) {
+                confirmModal.openConfirm(
+                    theme.trFmt("horizon_jdk_req_title", 25),
+                    theme.trFmt("horizon_jdk_req_body", "Horizon necesita Java JDK 25 (con javac) para preparar Minecraft 26.3.", 25),
+                    theme.trFmt("horizon_jdk_req_btn", 25),
+                    false,
+                    null
+                )
+            } else if (step === 61) {
+                windowBg.grabToImage(function(res) { res.saveToFile(dir + "/13_qt_confirm_modal.png") })
+            } else if (step === 62) {
+                confirmModal.isOpen = false
+                theme.language = "en"
+                window.switchTab("instances")
+            } else if (step === 65) {
+                windowBg.grabToImage(function(res) { res.saveToFile(dir + "/14_qt_english_instances.png") })
+            } else if (step === 66) {
+                window.switchTab("settings")
+            } else if (step === 69) {
+                windowBg.grabToImage(function(res) { res.saveToFile(dir + "/15_qt_english_settings.png") })
+            } else if (step >= 71) {
                 controller.exit_app(0)
             }
             step = step + 1
@@ -167,6 +207,25 @@ ApplicationWindow {
             if (controller.last_created_instance_id.length > 0) {
                 instancesModel.select_by_id(controller.last_created_instance_id)
             }
+        }
+        function onHorizon_java_required_seqChanged() {
+            var reqMajor = controller.horizon_java_required_major || 25
+            var reqInstId = controller.horizon_java_required_instance_id
+            confirmModal.openConfirm(
+                theme.trFmt("horizon_jdk_req_title", reqMajor),
+                theme.trFmt("horizon_jdk_req_body", controller.horizon_java_required_message, reqMajor),
+                theme.trFmt("horizon_jdk_req_btn", reqMajor),
+                false,
+                function() {
+                    window.switchTab("instances")
+                    controller.show_toast(
+                        "info",
+                        theme.trFmt("horizon_jdk_toast_title", reqMajor),
+                        theme.tr("horizon_jdk_toast_msg")
+                    )
+                    controller.prepare_horizon_for_instance(reqInstId || "", true)
+                }
+            )
         }
     }
 
@@ -188,8 +247,10 @@ ApplicationWindow {
     // Keyboard Shortcuts
     Shortcut { sequence: "Escape"; onActivated: {
         if (contextMenu.isOpen) contextMenu.isOpen = false
+        else if (modalFilePicker.isOpen) modalFilePicker.isOpen = false
         else if (confirmModal.isOpen) confirmModal.isOpen = false
         else if (logsModal.isOpen) logsModal.isOpen = false
+        else if (javaManagerModal.isOpen) javaManagerModal.isOpen = false
         else if (instanceSettingsModal.isOpen) instanceSettingsModal.isOpen = false
         else if (createModal.isOpen) createModal.isOpen = false
         else if (accountModal.isOpen) accountModal.isOpen = false
@@ -207,13 +268,13 @@ ApplicationWindow {
         clip: true
         color: theme.bgVoid
 
-        // LAYER 1 (z: 1): Native 1:1 Global Minecraft Particles (zero scale transform overhead)
+        // LAYER 1 (z: 1): Flujo continuo en reposo en el fondo (1:1 nativo)
         MinecraftParticlesCanvas {
+            id: particlesCanvas
             anchors.fill: parent
             z: 1
+            renderRole: "ambient"
             theme: theme
-            burstSeq: controller.burst_seq
-            burstKind: controller.burst_kind
             paused: window.isAnyOverlayOpen || !window.active
         }
 
@@ -226,21 +287,20 @@ ApplicationWindow {
             transformOrigin: Item.TopLeft
             z: 5
 
-    // Escena completa 1:1 (Header + Main + Footer): recibe desenfoque uniforme al abrir modales sin copias fantasma
+    // Escena completa 1:1 (Header + Main + Footer): sincronizada frame-a-frame con modalBlurFactor
     Item {
         id: appSceneRoot
         anchors.fill: parent
         z: 10
-        opacity: (window.isAnyModalOpen && (!window.hardwareBlurSupported || theme.backdropMode === "translucent")) ? 0.36 : 1.0
-        Behavior on opacity { NumberAnimation { duration: theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.easeOut } }
-        layer.enabled: window.isAnyModalOpen && window.hardwareBlurSupported && theme && theme.backdropMode !== "translucent"
+        opacity: (window.modalBlurFactor > 0.01 && (!window.hardwareBlurSupported || theme.backdropMode === "translucent"))
+            ? (1.0 - window.modalBlurFactor * 0.64)
+            : 1.0
+        layer.enabled: window.modalBlurFactor > 0.01 && window.hardwareBlurSupported && theme && theme.backdropMode !== "translucent"
         layer.effect: MultiEffect {
             autoPaddingEnabled: false
             blurEnabled: true
-            blurMax: 28
-            blur: window.isAnyModalOpen ? 0.62 : 0.0
-            saturation: window.isAnyModalOpen ? -0.05 : 0.0
-            Behavior on blur { NumberAnimation { duration: theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.easeOut } }
+            blurMax: 20
+            blur: window.modalBlurFactor * 0.54
         }
 
     // LAYER 2 (z: 40): Top Dynamic Island Header
@@ -266,7 +326,11 @@ ApplicationWindow {
         onCloseIsland: window.switchTab("instances")
         onOpenCreateInstance: createModal.isOpen = true
         onOpenAccountModal: accountModal.isOpen = true
-        onOpenLogsModal: logsModal.isOpen = true
+        onOpenLogsModal: function(instId) {
+            logsModal.targetInstanceId = (instId && instId.length > 0) ? instId : (instancesModel ? instancesModel.selected_id : "")
+            logsModal.isOpen = true
+        }
+        onMascotClicked: burstParticles.burst("mascot")
     }
 
     // LAYER 3 (z: 10): Base Main Content (InstancesView always rendered underneath)
@@ -291,17 +355,16 @@ ApplicationWindow {
             controller: controller
             instancesModel: instancesModel
 
-            opacity: (window.isExpandedIslandActive && !window.isAnyModalOpen && (!window.hardwareBlurSupported || theme.backdropMode === "translucent")) ? 0.34 : 1.0
-            Behavior on opacity { NumberAnimation { duration: theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.easeOut } }
+            opacity: (islandScrim.visible && window.modalBlurFactor <= 0.01 && (!window.hardwareBlurSupported || theme.backdropMode === "translucent"))
+                ? (1.0 - islandScrim.opacity * 0.66)
+                : 1.0
 
-            layer.enabled: window.isExpandedIslandActive && !window.isAnyModalOpen && window.hardwareBlurSupported && theme && theme.backdropMode !== "translucent"
+            layer.enabled: islandScrim.visible && window.modalBlurFactor <= 0.01 && window.hardwareBlurSupported && theme && theme.backdropMode !== "translucent"
             layer.effect: MultiEffect {
                 autoPaddingEnabled: false
                 blurEnabled: true
-                blurMax: 28
-                blur: (window.isExpandedIslandActive && !window.isAnyModalOpen) ? 0.65 : 0.0
-                saturation: (window.isExpandedIslandActive && !window.isAnyModalOpen) ? -0.06 : 0.0
-                Behavior on blur { NumberAnimation { duration: theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.easeOut } }
+                blurMax: 20
+                blur: islandScrim.opacity * 0.56
             }
 
             onOpenCreateInstance: createModal.isOpen = true
@@ -311,7 +374,14 @@ ApplicationWindow {
             }
             onOpenModsTab: window.switchTab("mods")
             onOpenDiscoverTab: window.switchTab("discover")
-            onOpenLogsModal: logsModal.isOpen = true
+            onOpenLogsModal: function(instId) {
+                logsModal.targetInstanceId = (instId && instId.length > 0) ? instId : (instancesModel ? instancesModel.selected_id : "")
+                logsModal.isOpen = true
+            }
+            onHeroPlayBoom: function(mx, my) {
+                var pt = instancesView.mapToItem(windowBg, mx, my)
+                burstParticles.burstAt("launch", pt.x, pt.y)
+            }
             onRequestContextMenu: function(mx, my, kind, name, meta, fav, playing, extraGroup) {
                 window.activeGroupTarget = extraGroup || ""
                 var pt = instancesView.mapToItem(rootViewport, mx, my)
@@ -350,19 +420,6 @@ ApplicationWindow {
                 onClicked: window.switchTab("instances")
             }
 
-            // Sombra suave estilo .workbench-drawer sin aureolas de neón grandes
-            SoftGlow {
-                x: floatingIslandBox.x
-                y: floatingIslandBox.y
-                width: floatingIslandBox.width
-                height: floatingIslandBox.height
-                shadowOnly: true
-                radius: 14
-                shadowBlur: 0.78
-                shadowColor: "#d6000000"
-                shadowOffsetY: 12
-            }
-
             Item {
                 id: floatingIslandBox
                 width: Math.min(parent.width - 36, Math.max(660, window.islandCustomWidth))
@@ -371,6 +428,26 @@ ApplicationWindow {
                 y: window.isExpandedIslandActive ? 8 : -8
                 transformOrigin: Item.Top
                 scale: window.isExpandedIslandActive ? 1.0 : 0.955
+
+                // Sombra acoplada directamente a floatingIslandBox + base sólida para que jamás exista agujero transparente
+                SoftGlow {
+                    anchors.fill: parent
+                    z: -2
+                    shadowOnly: true
+                    radius: 14
+                    shadowBlur: 0.78
+                    shadowColor: "#d6000000"
+                    shadowOffsetY: 12
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    z: -1
+                    radius: 14
+                    color: theme.bgSurface
+                    border.width: 1
+                    border.color: theme.borderStrong
+                }
 
                 Behavior on scale {
                     NumberAnimation { duration: theme.durDrawer; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.easeDrawer }
@@ -392,10 +469,6 @@ ApplicationWindow {
                 DiscoverView {
                     anchors.fill: parent
                     visible: controller.active_tab === "discover"
-                    opacity: visible ? 1.0 : 0.0
-                    y: visible ? 0 : 6
-                    Behavior on opacity { NumberAnimation { duration: theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.easeOut } }
-                    Behavior on y { NumberAnimation { duration: theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.easeOut } }
                     theme: theme
                     controller: controller
                     instancesModel: instancesModel
@@ -405,10 +478,6 @@ ApplicationWindow {
                     id: modsView
                     anchors.fill: parent
                     visible: controller.active_tab === "mods"
-                    opacity: visible ? 1.0 : 0.0
-                    y: visible ? 0 : 6
-                    Behavior on opacity { NumberAnimation { duration: theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.easeOut } }
-                    Behavior on y { NumberAnimation { duration: theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.easeOut } }
                     theme: theme
                     controller: controller
                     instancesModel: instancesModel
@@ -428,14 +497,20 @@ ApplicationWindow {
                     id: settingsView
                     anchors.fill: parent
                     visible: controller.active_tab === "settings"
-                    opacity: visible ? 1.0 : 0.0
-                    y: visible ? 0 : 6
-                    Behavior on opacity { NumberAnimation { duration: theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.easeOut } }
-                    Behavior on y { NumberAnimation { duration: theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.easeOut } }
                     theme: theme
                     controller: controller
                     instancesModel: instancesModel
                     onCloseRequested: window.switchTab("instances")
+                    onOpenJavaManagerRequested: javaManagerModal.isOpen = true
+                    onBrowseJavaRequested: {
+                        modalFilePicker.pickerMode = "java_bin"
+                        modalFilePicker.initialKind = "java_bin"
+                        modalFilePicker.extensionsCsv = ""
+                        modalFilePicker.title = theme.tr("java_picker_title")
+                        modalFilePicker.subtitle = theme.tr("java_picker_sub")
+                        modalFilePicker.acceptLabel = theme.tr("java_picker_accept")
+                        modalFilePicker.isOpen = true
+                    }
                 }
 
                 // Interactive Resize Handles (Right, Bottom, Bottom-Right Corner)
@@ -520,7 +595,10 @@ ApplicationWindow {
         theme: theme
         controller: controller
         instancesModel: instancesModel
-        onOpenLogsModal: logsModal.isOpen = true
+        onOpenLogsModal: function(instId) {
+            logsModal.targetInstanceId = (instId && instId.length > 0) ? instId : (instancesModel ? instancesModel.selected_id : "")
+            logsModal.isOpen = true
+        }
         onOpenAccountModal: accountModal.isOpen = true
     }
     } // appSceneRoot
@@ -531,6 +609,15 @@ ApplicationWindow {
         theme: theme
         controller: controller
         blurSource: mainBodyArea
+        onRequestSkinPicker: {
+            modalFilePicker.pickerMode = "skin"
+            modalFilePicker.initialKind = "skin"
+            modalFilePicker.extensionsCsv = "png"
+            modalFilePicker.title = theme.tr("skin_picker_title")
+            modalFilePicker.subtitle = theme.tr("skin_picker_sub")
+            modalFilePicker.acceptLabel = theme.tr("skin_picker_accept")
+            modalFilePicker.isOpen = true
+        }
     }
 
     CreateInstanceModal {
@@ -546,6 +633,15 @@ ApplicationWindow {
         controller: controller
         instancesModel: instancesModel
         blurSource: mainBodyArea
+        onRequestIconPicker: {
+            modalFilePicker.pickerMode = "icon"
+            modalFilePicker.initialKind = "icon"
+            modalFilePicker.extensionsCsv = "png,jpg,jpeg,webp"
+            modalFilePicker.title = theme.tr("icon_picker_title")
+            modalFilePicker.subtitle = theme.tr("icon_picker_sub")
+            modalFilePicker.acceptLabel = theme.tr("icon_picker_accept")
+            modalFilePicker.isOpen = true
+        }
         onRequestDelete: function(instId, instName) {
             confirmModal.openConfirm(
                 theme.tr("delete_instance_title"),
@@ -563,6 +659,36 @@ ApplicationWindow {
         controller: controller
         instancesModel: instancesModel
         blurSource: mainBodyArea
+    }
+
+    JavaManagerModal {
+        id: javaManagerModal
+        theme: theme
+        controller: controller
+        blurSource: mainBodyArea
+    }
+
+    FilePickerModal {
+        id: modalFilePicker
+        property string pickerMode: ""
+        theme: theme
+        controller: controller
+        blurSource: mainBodyArea
+        z: 140
+        onFileSelected: function(filePath) {
+            if (pickerMode === "skin") {
+                if (controller && controller.active_account_id.length > 0) {
+                    controller.upload_local_skin_file(controller.active_account_id, filePath, controller.active_account_model)
+                }
+            } else if (pickerMode === "icon") {
+                if (controller) {
+                    var d = controller.read_local_image_data_url(filePath)
+                    if (d && d.length > 0) instanceSettingsModal.editIcon = d
+                }
+            } else if (pickerMode === "java_bin") {
+                settingsView.selectedJavaPath = filePath
+            }
+        }
     }
 
     ConfirmModal {
@@ -623,7 +749,10 @@ ApplicationWindow {
                 instanceSettingsModal.isOpen = true
             } else if (actionId === "open_folder") controller.open_instance_folder(instancesModel.selected_id)
             else if (actionId === "open_accounts") accountModal.isOpen = true
-            else if (actionId === "open_logs") logsModal.isOpen = true
+            else if (actionId === "open_logs") {
+                logsModal.targetInstanceId = instancesModel ? instancesModel.selected_id : ""
+                logsModal.isOpen = true
+            }
             else if (actionId === "cycle_theme") {
                 theme.cyclePreset()
                 controller.save_theme_settings_json(theme.toJson())
@@ -642,6 +771,19 @@ ApplicationWindow {
             theme: theme
             controller: controller
         }
+    }
+
+    // LAYER TOP (z: 200): Explosiones radiales en primer plano sobre tarjetas, modales e isla (click-through)
+    MinecraftParticlesCanvas {
+        id: burstParticles
+        anchors.fill: parent
+        z: 200
+        enabled: false
+        renderRole: "burst"
+        theme: theme
+        burstSeq: controller.burst_seq
+        burstKind: controller.burst_kind
+        paused: !window.active
     }
     }
 }

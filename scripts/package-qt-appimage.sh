@@ -68,10 +68,11 @@ find "$APPDIR/usr/plugins/platforms" -type f -name '*.so' \
   ! -name 'libqminimal.so' \
   -delete
 
-# Módulos QML usados por Ghostty Launcher (sin herramientas de diseño QtQuick/tooling)
-for qmlmod in QtQml QtQuick QtCore; do
+# Módulos QML usados por Ghostty Launcher (incluyendo Qt/labs/folderlistmodel para diálogos)
+for qmlmod in QtQml QtQuick QtCore Qt/labs/folderlistmodel; do
   if [[ -d "$QT_QML/$qmlmod" ]]; then
-    cp -r "$QT_QML/$qmlmod" "$APPDIR/usr/qml/"
+    mkdir -p "$APPDIR/usr/qml/$(dirname "$qmlmod")"
+    cp -r "$QT_QML/$qmlmod" "$APPDIR/usr/qml/$(dirname "$qmlmod")/"
   fi
 done
 rm -rf "$APPDIR/usr/qml/QtQuick/tooling" "$APPDIR/usr/qml/QtQuick/Particles" "$APPDIR/usr/qml/QtQuick/Scene2D" "$APPDIR/usr/qml/QtQuick/Scene3D"
@@ -113,7 +114,7 @@ LD_LIBRARY_PATH="/usr/lib/x86_64-linux-gnu:/lib/x86_64-linux-gnu" \
   --appdir "$APPDIR" \
   -e "$APPDIR/usr/bin/ghostty-qt" \
   -d "$DESKTOP_FILE" \
-  -i "$ROOT_DIR/src-tauri/icons/128x128@2x.png" \
+  -i "$ROOT_DIR/crates/ghostty-qt/assets/icons/appimage.png" \
   --icon-filename="ghostty-launcher-qt" \
   "${DEPLOY_ARGS[@]}" \
   --custom-apprun="$APPRUN_CUSTOM"

@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ghostty-curseforge-proxy",
+  "main": "worker.js",
+  "compatibility_date": "2025-10-01",
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true
+    },
+    "traces": {
+      "enabled": true
+    }
+  },
+  "routes": [
+    {
+      "pattern": "cf-api.raiden-network.us.ci",
+      "custom_domain": true
+    }
+  ]
+}

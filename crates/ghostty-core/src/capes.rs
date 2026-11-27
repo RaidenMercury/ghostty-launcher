@@ -118,11 +118,7 @@ fn session_expired() -> String {
 }
 
 fn http_client() -> Result<reqwest::Client, String> {
-    reqwest::Client::builder()
-        .user_agent("GhosttyLauncher/0.1.0 (capes)")
-        .timeout(std::time::Duration::from_secs(20))
-        .build()
-        .map_err(|e| e.to_string())
+    crate::shared_http_client()
 }
 
 fn parse_capes(profile: &Value) -> Vec<Cape> {

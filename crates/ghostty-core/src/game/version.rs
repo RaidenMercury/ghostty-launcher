@@ -21,8 +21,9 @@ fn resolve_inner(versions_dir: &Path, id: &str, depth: usize) -> Result<Value, S
             "Herencia de versiones demasiado profunda o cíclica en '{id}'"
         ));
     }
+    let clean_id = crate::security::validate_single_segment(id)?;
 
-    let path = versions_dir.join(id).join(format!("{id}.json"));
+    let path = versions_dir.join(clean_id).join(format!("{clean_id}.json"));
     let raw = std::fs::read_to_string(&path)
         .map_err(|e| format!("No se pudo leer {}: {e}", path.display()))?;
     let child: Value = serde_json::from_str(&raw)

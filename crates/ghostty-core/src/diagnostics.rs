@@ -75,6 +75,15 @@ struct ParsedJarInfo {
 }
 
 pub fn analyze_instance_crash(instance_id: &str) -> Result<CrashAnalysisResult, String> {
+    analyze_instance_crash_with_live(instance_id, &[])
+}
+
+/// Analiza crash-reports/latest.log y, si no hay diagnósticos o el log en disco está vacío,
+/// evalúa también el buffer en vivo de `stdout`/`stderr` capturado durante la sesión.
+pub fn analyze_instance_crash_with_live(
+    instance_id: &str,
+    live_lines: &[String],
+) -> Result<CrashAnalysisResult, String> {
     let instances = LauncherManager::load_instances()?;
     let instance = instances
         .into_iter()
@@ -96,22 +105,39 @@ pub fn analyze_instance_crash(instance_id: &str) -> Result<CrashAnalysisResult, 
     }
 
     let inst_dir = InstanceManager::get_instance_dir(instance_id)?;
-    let (source_file, log_text) = load_latest_crash_or_log(&inst_dir);
+    let (mut source_file, disk_text) = load_latest_crash_or_log(&inst_dir);
     let system_ram_mb = detect_system_ram_mb();
     let cfg = LauncherManager::load_config().unwrap_or_default();
     let current_ram_mb = instance.max_ram_mb.unwrap_or(cfg.max_ram_mb);
 
-    let diagnoses = if log_text.trim().is_empty() {
+    let mut diagnoses = if disk_text.trim().is_empty() {
         Vec::new()
     } else {
         evaluate_crash_signatures(
-            &log_text,
+            &disk_text,
             &instance.mc_version,
             &instance.loader,
             current_ram_mb as u32,
             system_ram_mb,
         )
     };
+
+    if diagnoses.is_empty() && !live_lines.is_empty() {
+        let live_text = live_lines.join("\n");
+        let live_diags = evaluate_crash_signatures(
+            &live_text,
+            &instance.mc_version,
+            &instance.loader,
+            current_ram_mb as u32,
+            system_ram_mb,
+        );
+        if !live_diags.is_empty() {
+            diagnoses = live_diags;
+            source_file = Some("consola en vivo (stdout/stderr)".to_string());
+        } else if source_file.is_none() {
+            source_file = Some("consola en vivo (stdout/stderr)".to_string());
+        }
+    }
 
     Ok(CrashAnalysisResult {
         supported: true,
@@ -121,6 +147,38 @@ pub fn analyze_instance_crash(instance_id: &str) -> Result<CrashAnalysisResult, 
         loader: instance.loader,
         diagnoses,
     })
+}
+
+/// Evalúa texto de consola/stderr arbitrario sin depender de archivos persistidos en disco.
+pub fn analyze_crash_text(
+    mc_version: &str,
+    loader: &str,
+    current_ram_mb: u32,
+    log_text: &str,
+    source_name: &str,
+) -> CrashAnalysisResult {
+    let system_ram_mb = detect_system_ram_mb();
+    let diagnoses = if log_text.trim().is_empty() {
+        Vec::new()
+    } else {
+        evaluate_crash_signatures(log_text, mc_version, loader, current_ram_mb, system_ram_mb)
+    };
+    CrashAnalysisResult {
+        supported: !loader.eq_ignore_ascii_case("horizon"),
+        reason_if_unsupported: if loader.eq_ignore_ascii_case("horizon") {
+            Some("Horizon utiliza un cliente nativo en Rust; el analizador JVM no aplica.".to_string())
+        } else {
+            None
+        },
+        source_file: if log_text.trim().is_empty() {
+            None
+        } else {
+            Some(source_name.to_string())
+        },
+        mc_version: mc_version.to_string(),
+        loader: loader.to_string(),
+        diagnoses,
+    }
 }
 
 pub fn audit_instance_mods(instance_id: &str) -> Result<ModAuditResult, String> {
@@ -253,10 +311,7 @@ fn extract_evidence_line(text: &str, patterns: &[&str]) -> String {
 fn class_version_to_java_major(class_ver: u32) -> u32 {
     match class_ver {
         0..=52 => 8,
-        53..=60 => 16,
-        61..=64 => 17,
-        65..=68 => 21,
-        _ => 25,
+        v => v.saturating_sub(44),
     }
 }
 
@@ -889,5 +944,15 @@ mod tests {
         assert!(report.issues.iter().any(|i| i.kind == "missing_dependency" && i.mod_id.as_deref() == Some("missing-lib")));
         // fabric-api-base was provided, so no false positive for my-mod-a
         assert!(!report.issues.iter().any(|i| i.mod_id.as_deref() == Some("fabric-api-base")));
+    }
+
+    #[test]
+    fn test_analyze_crash_text_live_stderr() {
+        let stderr = "Error: A JNI error has occurred\njava.lang.UnsupportedClassVersionError: net/minecraft/client/main/Main has been compiled by a more recent version of the Java Runtime (class file version 69.0)";
+        let res = analyze_crash_text("26.1", "fabric", 4096, stderr, "consola en vivo (stdout/stderr)");
+        assert!(res.supported);
+        assert_eq!(res.source_file.as_deref(), Some("consola en vivo (stdout/stderr)"));
+        assert!(!res.diagnoses.is_empty());
+        assert_eq!(res.diagnoses[0].id, "java_version_mismatch");
     }
 }

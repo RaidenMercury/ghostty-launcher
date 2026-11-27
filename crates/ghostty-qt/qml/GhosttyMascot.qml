@@ -8,6 +8,7 @@ Item {
     property string caption: ""
     property bool interactive: true
     property bool showFrame: true
+    property string bubblePosition: "top" // "top" | "bottom" | "right"
 
     signal mascotTapped()
 
@@ -48,30 +49,17 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
 
-        // Ambient soft circular aura behind mascot (radial falloff sin borde duro)
-        Canvas {
+        // Aura circular GPU sin Canvas Cairo (0 FBOs extra)
+        Rectangle {
             id: haloRing
             anchors.centerIn: parent
-            width: root.boxSize + 24
-            height: root.boxSize + 24
-            property color tint: root.auraColor
-            property bool busy: root.isBusyMood
-            onTintChanged: requestPaint()
-            onBusyChanged: requestPaint()
-            Component.onCompleted: requestPaint()
-            onPaint: {
-                var ctx = getContext("2d")
-                ctx.reset()
-                var cx = width * 0.5
-                var cy = height * 0.5
-                var g = ctx.createRadialGradient(cx, cy, 2, cx, cy, cx)
-                var c = Qt.color(root.auraColor)
-                var topA = root.isBusyMood ? 0.34 : 0.24
-                g.addColorStop(0.0, Qt.rgba(c.r, c.g, c.b, topA))
-                g.addColorStop(0.5, Qt.rgba(c.r, c.g, c.b, topA * 0.32))
-                g.addColorStop(1.0, "transparent")
-                ctx.fillStyle = g
-                ctx.fillRect(0, 0, width, height)
+            width: root.boxSize + 20
+            height: root.boxSize + 20
+            radius: width * 0.5
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: root.theme ? root.theme.rgba(root.auraColor, root.isBusyMood ? 0.30 : 0.22) : "#3810b981" }
+                GradientStop { position: 0.55; color: root.theme ? root.theme.rgba(root.auraColor, 0.08) : "#1410b981" }
+                GradientStop { position: 1.0; color: "transparent" }
             }
 
             SequentialAnimation on scale {
@@ -217,24 +205,25 @@ Item {
 
     Rectangle {
         visible: reactionTimer.running && root.reactionText.length > 0
-        anchors.horizontalCenter: card.horizontalCenter
-        anchors.bottom: card.top
-        anchors.bottomMargin: 4
-        height: 19
-        width: reactLabel.implicitWidth + 14
-        radius: 9.5
-        color: "#e60c0e12"
+        x: root.bubblePosition === "right" ? (card.width + 6) : (card.x + (card.width - width) * 0.5)
+        y: root.bubblePosition === "bottom"
+            ? (card.y + card.height + 6)
+            : (root.bubblePosition === "right" ? (card.y + (card.height - height) * 0.5) : (card.y - height - 5))
+        height: 21
+        width: reactLabel.implicitWidth + 16
+        radius: 10.5
+        color: root.theme ? root.theme.bgElevated : "#e61d222c"
         border.width: 1
-        border.color: root.theme ? root.theme.rgba(root.theme.accent, 0.55) : "#10b981"
-        z: 20
+        border.color: root.theme ? root.theme.accentBorder : "#5510b981"
+        z: 200
 
         Text {
             id: reactLabel
             anchors.centerIn: parent
             text: root.reactionText
-            color: root.theme ? root.theme.accent : "#10b981"
+            color: root.theme ? root.theme.accentHover : "#34d399"
             font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-            font.pixelSize: 9
+            font.pixelSize: 10
             font.bold: true
         }
     }

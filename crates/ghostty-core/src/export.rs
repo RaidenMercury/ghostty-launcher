@@ -237,14 +237,12 @@ async fn modrinth_lookup(hashes: &[String]) -> Result<HashMap<String, Value>, St
     if hashes.is_empty() {
         return Ok(HashMap::new());
     }
-    let client = reqwest::Client::builder()
-        .user_agent("GhosttyLauncher/0.1.0 (export)")
-        .timeout(std::time::Duration::from_secs(30))
-        .build()
-        .map_err(|e| e.to_string())?;
+    let client = crate::shared_http_client()?;
 
     let response = client
         .post("https://api.modrinth.com/v2/version_files")
+        .timeout(std::time::Duration::from_secs(30))
+        .json(&json!({ "hashes": hashes, "algorithm": "sha1" }))
         .json(&json!({ "hashes": hashes, "algorithm": "sha1" }))
         .send()
         .await
