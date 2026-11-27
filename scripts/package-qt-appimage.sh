@@ -19,8 +19,9 @@ if [[ ! -x "$LINUXDEPLOY" ]] || [[ ! -x "$APPIMAGE_PLUGIN" ]]; then
   exit 1
 fi
 
-QT_PLUGINS="$(qmake6 -query QT_INSTALL_PLUGINS)"
-QT_QML="$(qmake6 -query QT_INSTALL_QML)"
+QMAKE_BIN="$(command -v qmake6 || command -v qmake)"
+QT_PLUGINS="$("$QMAKE_BIN" -query QT_INSTALL_PLUGINS)"
+QT_QML="$("$QMAKE_BIN" -query QT_INSTALL_QML)"
 
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib" "$APPDIR/usr/plugins" "$APPDIR/usr/qml" "$OUT_DIR"

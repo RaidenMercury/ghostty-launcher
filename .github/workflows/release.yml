@@ -48,12 +48,14 @@ jobs:
         uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.*'
-          modules: 'qtdeclarative qtwayland qtimageformats'
+          modules: 'qtimageformats'
+          cache: true
 
       - name: Check i18n & QML lint
         run: |
           python3 scripts/check-qml-i18n.py
-          QML_LINT="$(qmake6 -query QT_INSTALL_BINS)/qmllint"
+          QMAKE_BIN="$(command -v qmake6 || command -v qmake)"
+          QML_LINT="$("$QMAKE_BIN" -query QT_INSTALL_BINS)/qmllint"
           "$QML_LINT" crates/ghostty-qt/qml/*.qml crates/ghostty-qt/qml/atoms/*.qml crates/ghostty-qt/qml/settings/*.qml
 
       - name: Formatting, Clippy & Tests
@@ -258,7 +260,8 @@ jobs:
         with:
           version: '6.8.*'
           arch: 'win64_msvc2022_64'
-          modules: 'qtdeclarative qtimageformats'
+          modules: 'qtimageformats'
+          cache: true
 
       - name: Build release binary
         env:
@@ -329,7 +332,8 @@ jobs:
         uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.*'
-          modules: 'qtdeclarative qtimageformats'
+          modules: 'qtimageformats'
+          cache: true
 
       - name: Build release binary
         env:
