@@ -240,6 +240,27 @@ pub mod qobject {
         #[qinvokable]
         fn check_for_updates(self: Pin<&mut LauncherController>);
         #[qinvokable]
+        fn import_dropped_files(
+            self: Pin<&mut LauncherController>,
+            instance_id: &QString,
+            urls_json: &QString,
+            preferred_kind: &QString,
+        );
+        #[qinvokable]
+        fn transfer_content_between_instances(
+            self: Pin<&mut LauncherController>,
+            src_id: &QString,
+            dst_id: &QString,
+            kind: &QString,
+            item_name: &QString,
+            move_item: bool,
+        );
+        #[qinvokable]
+        fn instance_supports_schematics(
+            self: Pin<&mut LauncherController>,
+            instance_id: &QString,
+        ) -> bool;
+        #[qinvokable]
         fn open_launcher_folder(self: Pin<&mut LauncherController>);
         #[qinvokable]
         fn open_runtimes_folder(self: Pin<&mut LauncherController>);
@@ -1556,6 +1577,222 @@ impl qobject::LauncherController {
                             "GhosttyLauncher v{} -> v{}",
                             info.current_version, info.latest_version
                         ),
+                    });
+                }
+            }
+        });
+    }
+
+    pub fn instance_supports_schematics(self: Pin<&mut Self>, instance_id: &QString) -> bool {
+        let id = instance_id.to_string();
+        !id.is_empty() && ghostty_core::worlds::has_schematics_support(&id)
+    }
+
+    pub fn import_dropped_files(
+        mut self: Pin<&mut Self>,
+        instance_id: &QString,
+        urls_json: &QString,
+        preferred_kind: &QString,
+    ) {
+        let id = instance_id.to_string();
+        if id.is_empty() {
+            return;
+        }
+        let raw_urls: Vec<String> =
+            serde_json::from_str(&urls_json.to_string()).unwrap_or_default();
+        if raw_urls.is_empty() {
+            return;
+        }
+        let paths: Vec<std::path::PathBuf> =
+            raw_urls.iter().map(|u| util::clean_file_url(u)).collect();
+        let pref = preferred_kind.to_string();
+        let worlds_seq = self.rust().worlds_req_seq.wrapping_add(1);
+        let shots_seq = self.rust().shots_req_seq.wrapping_add(1);
+        let schem_seq = self.rust().schem_req_seq.wrapping_add(1);
+        self.as_mut().rust_mut().worlds_req_seq = worlds_seq;
+        self.as_mut().rust_mut().shots_req_seq = shots_seq;
+        self.as_mut().rust_mut().schem_req_seq = schem_seq;
+        let queue = self.rust().queue.clone();
+
+        util::shared_runtime().spawn(async move {
+            match ghostty_core::worlds::import_dropped_paths(&id, paths, &pref).await {
+                Ok(res) => {
+                    let count = res.imported.len();
+                    let skipped = res.skipped.len();
+                    if count > 0 {
+                        let kinds: Vec<String> =
+                            res.imported.iter().map(|i| i.kind.clone()).collect();
+                        if kinds
+                            .iter()
+                            .any(|k| k == "mods" || k == "resourcepacks" || k == "shaderpacks")
+                        {
+                            let reload_k = if kinds.contains(&pref) {
+                                pref.as_str()
+                            } else {
+                                kinds
+                                    .iter()
+                                    .find(|k| {
+                                        *k == "mods" || *k == "resourcepacks" || *k == "shaderpacks"
+                                    })
+                                    .map(|s| s.as_str())
+                                    .unwrap_or("mods")
+                            };
+                            content::load_instance_mods(queue.clone(), id.clone(), reload_k);
+                        }
+                        if kinds.iter().any(|k| k == "worlds") {
+                            let id_w = id.clone();
+                            let list = tokio::task::spawn_blocking(move || {
+                                ghostty_core::worlds::list_worlds(&id_w).unwrap_or_default()
+                            })
+                            .await
+                            .unwrap_or_default();
+                            let json =
+                                serde_json::to_string(&list).unwrap_or_else(|_| "[]".to_string());
+                            queue.push_ui(AsyncUiUpdate::WorldsLoaded {
+                                req_id: worlds_seq,
+                                json,
+                            });
+                        }
+                        if kinds.iter().any(|k| k == "screenshots") {
+                            let id_s = id.clone();
+                            let list = tokio::task::spawn_blocking(move || {
+                                ghostty_core::worlds::list_screenshots(&id_s).unwrap_or_default()
+                            })
+                            .await
+                            .unwrap_or_default();
+                            let json =
+                                serde_json::to_string(&list).unwrap_or_else(|_| "[]".to_string());
+                            queue.push_ui(AsyncUiUpdate::ScreenshotsLoaded {
+                                req_id: shots_seq,
+                                json,
+                            });
+                        }
+                        if kinds.iter().any(|k| k == "schematics") {
+                            let id_sc = id.clone();
+                            let list = tokio::task::spawn_blocking(move || {
+                                ghostty_core::worlds::list_schematics(&id_sc).unwrap_or_default()
+                            })
+                            .await
+                            .unwrap_or_default();
+                            let json =
+                                serde_json::to_string(&list).unwrap_or_else(|_| "[]".to_string());
+                            queue.push_ui(AsyncUiUpdate::SchematicsSupport(true));
+                            queue.push_ui(AsyncUiUpdate::SchematicsLoaded {
+                                req_id: schem_seq,
+                                json,
+                            });
+                        }
+                        let msg = if skipped > 0 {
+                            format!("{count} importado(s), {skipped} omitido(s).")
+                        } else {
+                            format!("{count} archivo(s) detectado(s) e importado(s).")
+                        };
+                        queue.push_ui(AsyncUiUpdate::Toast {
+                            kind: "success".to_string(),
+                            title: tr_bi("Importación inteligente", "Smart import").to_string(),
+                            message: msg,
+                        });
+                    } else if let Some(first_skip) = res.skipped.first() {
+                        queue.push_ui(AsyncUiUpdate::Toast {
+                            kind: "info".to_string(),
+                            title: tr_bi("Sin archivos importados", "Nothing imported").to_string(),
+                            message: format!("{}: {}", first_skip.name, first_skip.kind),
+                        });
+                    }
+                }
+                Err(e) => {
+                    queue.push_ui(AsyncUiUpdate::Toast {
+                        kind: "error".to_string(),
+                        title: tr_bi("Error al importar", "Import failed").to_string(),
+                        message: e,
+                    });
+                }
+            }
+        });
+    }
+
+    pub fn transfer_content_between_instances(
+        mut self: Pin<&mut Self>,
+        src_id: &QString,
+        dst_id: &QString,
+        kind: &QString,
+        item_name: &QString,
+        move_item: bool,
+    ) {
+        let s_id = src_id.to_string();
+        let d_id = dst_id.to_string();
+        let k = kind.to_string();
+        let item = item_name.to_string();
+        if s_id.is_empty() || d_id.is_empty() || item.is_empty() {
+            return;
+        }
+        let playing = self.playing_instance_id().to_string();
+        if playing == s_id || playing == d_id {
+            self.as_mut().show_toast(
+                &QString::from("error"),
+                &QString::from(tr_bi("Instancia en ejecución", "Instance running")),
+                &QString::from(tr_bi(
+                    "Cierra Minecraft antes de transferir archivos entre instancias.",
+                    "Close Minecraft before transferring files between instances.",
+                )),
+            );
+            return;
+        }
+        let worlds_seq = self.rust().worlds_req_seq.wrapping_add(1);
+        let schem_seq = self.rust().schem_req_seq.wrapping_add(1);
+        self.as_mut().rust_mut().worlds_req_seq = worlds_seq;
+        self.as_mut().rust_mut().schem_req_seq = schem_seq;
+        let queue = self.rust().queue.clone();
+
+        util::shared_runtime().spawn(async move {
+            match ghostty_core::worlds::transfer_content(&s_id, &d_id, &k, &item, move_item).await {
+                Ok(dest_name) => {
+                    if move_item {
+                        if k == "worlds" {
+                            let sid = s_id.clone();
+                            let list = tokio::task::spawn_blocking(move || {
+                                ghostty_core::worlds::list_worlds(&sid).unwrap_or_default()
+                            })
+                            .await
+                            .unwrap_or_default();
+                            let json =
+                                serde_json::to_string(&list).unwrap_or_else(|_| "[]".to_string());
+                            queue.push_ui(AsyncUiUpdate::WorldsLoaded {
+                                req_id: worlds_seq,
+                                json,
+                            });
+                        } else if k == "schematics" {
+                            let sid = s_id.clone();
+                            let list = tokio::task::spawn_blocking(move || {
+                                ghostty_core::worlds::list_schematics(&sid).unwrap_or_default()
+                            })
+                            .await
+                            .unwrap_or_default();
+                            let json =
+                                serde_json::to_string(&list).unwrap_or_else(|_| "[]".to_string());
+                            queue.push_ui(AsyncUiUpdate::SchematicsLoaded {
+                                req_id: schem_seq,
+                                json,
+                            });
+                        } else {
+                            content::load_instance_mods(queue.clone(), s_id.clone(), &k);
+                        }
+                    }
+                    queue.push_ui(AsyncUiUpdate::Toast {
+                        kind: "success".to_string(),
+                        title: if move_item {
+                            tr_bi("Movido a instancia", "Moved to instance").to_string()
+                        } else {
+                            tr_bi("Copiado a instancia", "Copied to instance").to_string()
+                        },
+                        message: dest_name,
+                    });
+                }
+                Err(e) => {
+                    queue.push_ui(AsyncUiUpdate::Toast {
+                        kind: "error".to_string(),
+                        title: tr_bi("Error al transferir", "Transfer failed").to_string(),
+                        message: e,
                     });
                 }
             }

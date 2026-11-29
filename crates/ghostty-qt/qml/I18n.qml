@@ -588,7 +588,15 @@ QtObject {
         cf_section_desc: "Por defecto usa el proxy público integrado. Opcionalmente pega tu propia API Key de CurseForge o un proxy personalizado.",
         cf_proxy_ph: "Proxy URL (vacío = integrado, 'off' = desactivar)",
         cf_key_ph: "API Key personal de CurseForge (opcional)",
-        cf_save_btn: "Guardar CurseForge"
+        cf_save_btn: "Guardar CurseForge",
+        drop_overlay_title: "Suelta archivos para importar",
+        drop_overlay_sub: "Detecta automáticamente mods (.jar), texturas, shaders (.zip), mundos, capturas y schematics",
+        xfer_btn_tip: "Copiar o mover a otra instancia",
+        xfer_modal_title: "Transferir a otra instancia",
+        xfer_modal_sub: "Selecciona la instancia destino:",
+        xfer_mode_copy: "Copiar",
+        xfer_mode_move: "Mover",
+        xfer_no_targets: "No hay otras instancias compatibles disponibles."
     })
 
     readonly property var _en: ({
@@ -1161,7 +1169,15 @@ QtObject {
         cf_section_desc: "Uses the built-in public proxy by default. Optionally paste your own CurseForge API Key or custom proxy URL.",
         cf_proxy_ph: "Proxy URL (empty = built-in, 'off' = disable)",
         cf_key_ph: "Personal CurseForge API Key (optional)",
-        cf_save_btn: "Save CurseForge"
+        cf_save_btn: "Save CurseForge",
+        drop_overlay_title: "Drop files to import",
+        drop_overlay_sub: "Auto-detects mods (.jar), resource packs, shaders (.zip), worlds, screenshots, and schematics",
+        xfer_btn_tip: "Copy or move to another instance",
+        xfer_modal_title: "Transfer to another instance",
+        xfer_modal_sub: "Select a destination instance:",
+        xfer_mode_copy: "Copy",
+        xfer_mode_move: "Move",
+        xfer_no_targets: "No other compatible instances available."
     })
 
     function tr(lang, key) {

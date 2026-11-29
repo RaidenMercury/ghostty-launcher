@@ -27,6 +27,32 @@ Rectangle {
     property bool moreMenuOpen: false
     property string previewShotUrl: ""
     property string previewShotName: ""
+    property string transferItemName: ""
+    property string transferItemKind: ""
+    property bool transferMoveMode: false
+    readonly property var transferTargets: {
+        if (!instancesModel || !instancesModel.all_instances_json) return []
+        var curId = instancesModel.selected_id || ""
+        try {
+            var arr = JSON.parse(instancesModel.all_instances_json)
+            var out = []
+            for (var i = 0; i < arr.length; i++) {
+                var inst = arr[i]
+                if (!inst || inst.id === curId) continue
+                if (transferItemKind === "schematics" && controller && !controller.instance_supports_schematics(inst.id)) continue
+                out.push(inst)
+            }
+            return out
+        } catch (e) {
+            return []
+        }
+    }
+    function openTransferModal(itemName, itemKind) {
+        root.transferItemName = itemName
+        root.transferItemKind = itemKind
+        root.transferMoveMode = false
+        transferModal.isOpen = true
+    }
     property var packCache: ({})
     property string activePackKey: ""
     property string requestedPackKey: ""
@@ -812,6 +838,17 @@ Rectangle {
                         GhostButton {
                             theme: root.theme
                             compact: true
+                            variant: "subtle"
+                            buttonHeight: 26
+                            cornerRadius: 7
+                            iconName: "share"
+                            tooltipText: root.theme ? root.theme.tr("xfer_btn_tip") : "Copiar o mover a otra instancia"
+                            onClicked: root.openTransferModal(schemCard.modelData.filename, "schematics")
+                        }
+
+                        GhostButton {
+                            theme: root.theme
+                            compact: true
                             variant: "danger"
                             buttonHeight: 26
                             cornerRadius: 7
@@ -902,6 +939,17 @@ Rectangle {
                                 font.family: root.theme ? root.theme.monoFont : "Monospace"
                                 font.pixelSize: 10
                             }
+                        }
+
+                        GhostButton {
+                            theme: root.theme
+                            compact: true
+                            variant: "ghost"
+                            buttonHeight: 30
+                            cornerRadius: 8
+                            iconName: "share"
+                            tooltipText: root.theme ? root.theme.tr("xfer_btn_tip") : "Copiar o mover a otra instancia"
+                            onClicked: root.openTransferModal(worldCard.modelData.folder_name, "worlds")
                         }
 
                         GhostButton {
@@ -1200,6 +1248,20 @@ Rectangle {
                             font.pixelSize: 11
                         }
 
+                        // Transfer button (resourcepacks / shaderpacks)
+                        GhostButton {
+                            visible: root.kind === "resourcepacks" || root.kind === "shaderpacks"
+                            theme: root.theme
+                            compact: true
+                            variant: "subtle"
+                            buttonHeight: 26
+                            cornerRadius: 7
+                            pixelSize: 11
+                            iconName: "share"
+                            tooltipText: root.theme ? root.theme.tr("xfer_btn_tip") : "Copiar o mover a otra instancia"
+                            onClicked: root.openTransferModal(modCard.modelData.filename, root.kind)
+                        }
+
                         // Pin button
                         GhostButton {
                             theme: root.theme
@@ -1218,6 +1280,17 @@ Rectangle {
                         }
 
                         // Delete button
+                        GhostButton {
+                            theme: root.theme
+                            compact: true
+                            variant: "subtle"
+                            buttonHeight: 26
+                            cornerRadius: 7
+                            iconName: "share"
+                            tooltipText: root.theme ? root.theme.tr("xfer_btn_tip") : "Copiar o mover a otra instancia"
+                            onClicked: root.openTransferModal(schemCard.modelData.filename, "schematics")
+                        }
+
                         GhostButton {
                             theme: root.theme
                             compact: true
@@ -1324,6 +1397,192 @@ Rectangle {
                 source: root.previewShotUrl
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
+            }
+        }
+    }
+
+    // Smart Drag & Drop Area covering the whole Manage view
+    DropArea {
+        id: smartDropArea
+        anchors.fill: parent
+        z: 45
+        onDropped: function(drop) {
+            if (!root.controller || !root.instancesModel || root.instancesModel.selected_id.length === 0) return
+            var urls = []
+            if (drop.urls) {
+                for (var i = 0; i < drop.urls.length; i++) {
+                    urls.push(drop.urls[i].toString())
+                }
+            }
+            if (urls.length > 0) {
+                drop.acceptProposedAction()
+                root.controller.import_dropped_files(root.instancesModel.selected_id, JSON.stringify(urls), root.kind)
+            }
+        }
+
+        Rectangle {
+            visible: smartDropArea.containsDrag
+            anchors.fill: parent
+            anchors.margins: 12
+            radius: 16
+            color: root.theme ? root.theme.rgba(root.theme.accent, 0.14) : "#2410b981"
+            border.width: 2
+            border.color: root.theme ? root.theme.accent : "#10b981"
+
+            ColumnLayout {
+                anchors.centerIn: parent
+                spacing: 8
+                Icon {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.preferredWidth: 36; Layout.preferredHeight: 36; size: 36
+                    name: "upload"
+                    color: root.theme ? root.theme.accent : "#10b981"
+                }
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: root.theme ? root.theme.tr("drop_overlay_title") : "Suelta archivos para importar"
+                    color: "#f4f6f9"
+                    font.family: root.theme ? root.theme.displayFont : "Sans Serif"
+                    font.pixelSize: 16
+                    font.weight: Font.DemiBold
+                }
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: root.theme ? root.theme.tr("drop_overlay_sub") : ""
+                    color: "#d1d5db"
+                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                    font.pixelSize: 11
+                }
+            }
+        }
+    }
+
+    // Cross-instance Copy/Move Modal
+    ModalShell {
+        id: transferModal
+        theme: root.theme
+        modalWidth: 440
+        modalHeight: 420
+        title: root.theme ? root.theme.tr("xfer_modal_title") : "Transferir a otra instancia"
+        subtitle: root.transferItemName
+        headerIcon: "share"
+        onCloseRequested: transferModal.isOpen = false
+
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: 12
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+                Text {
+                    Layout.fillWidth: true
+                    text: root.theme ? root.theme.tr("xfer_modal_sub") : "Selecciona la instancia destino:"
+                    color: "#9ca3af"
+                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                    font.pixelSize: 11
+                }
+                SegmentedControl {
+                    theme: root.theme
+                    controlHeight: 30
+                    cornerRadius: 8
+                    equalWidths: false
+                    currentValue: root.transferMoveMode ? "move" : "copy"
+                    options: [
+                        { id: "copy", label: root.theme ? root.theme.tr("xfer_mode_copy") : "Copiar" },
+                        { id: "move", label: root.theme ? root.theme.tr("xfer_mode_move") : "Mover" }
+                    ]
+                    onSelected: function(v) { root.transferMoveMode = (v === "move") }
+                }
+            }
+
+            Text {
+                visible: root.transferTargets.length === 0
+                Layout.fillWidth: true
+                Layout.topMargin: 24
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                text: root.theme ? root.theme.tr("xfer_no_targets") : "No hay otras instancias compatibles disponibles."
+                color: "#9ca3af"
+                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                font.pixelSize: 12
+            }
+
+            ListView {
+                visible: root.transferTargets.length > 0
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                spacing: 6
+                clip: true
+                model: root.transferTargets
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                delegate: Rectangle {
+                    id: xferRow
+                    required property var modelData
+                    width: ListView.view.width
+                    height: 48
+                    radius: 10
+                    color: xferHover.containsMouse ? "#14ffffff" : "#08ffffff"
+                    border.width: 1
+                    border.color: xferHover.containsMouse ? (root.theme ? root.theme.accentBorder : "#4410b981") : "#14ffffff"
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 10
+                        spacing: 10
+
+                        InstanceIcon {
+                            Layout.preferredWidth: 28; Layout.preferredHeight: 28
+                            iconSource: xferRow.modelData.icon || "minecraft"
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 1
+                            Text {
+                                Layout.fillWidth: true
+                                text: xferRow.modelData.name || ""
+                                color: "#f3f4f6"
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                                font.pixelSize: 12
+                                font.weight: Font.Medium
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: (xferRow.modelData.loader || "").toUpperCase() + " · " + (xferRow.modelData.mc_version || "")
+                                color: "#9ca3af"
+                                font.family: root.theme ? root.theme.monoFont : "Monospace"
+                                font.pixelSize: 10
+                            }
+                        }
+                        Icon {
+                            Layout.preferredWidth: 14; Layout.preferredHeight: 14; size: 14
+                            name: "chevron-right"
+                            color: xferHover.containsMouse ? (root.theme ? root.theme.accent : "#10b981") : "#6b7280"
+                        }
+                    }
+
+                    MouseArea {
+                        id: xferHover
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            transferModal.isOpen = false
+                            if (root.controller && root.instancesModel) {
+                                root.controller.transfer_content_between_instances(
+                                    root.instancesModel.selected_id,
+                                    xferRow.modelData.id,
+                                    root.transferItemKind,
+                                    root.transferItemName,
+                                    root.transferMoveMode
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }

@@ -43,6 +43,18 @@ pub struct SchematicInfo {
     pub modified_epoch: u64,
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct DroppedImportItem {
+    pub name: String,
+    pub kind: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct DroppedImportResult {
+    pub imported: Vec<DroppedImportItem>,
+    pub skipped: Vec<DroppedImportItem>,
+}
+
 struct TempFileGuard {
     path: PathBuf,
     armed: bool,
@@ -583,6 +595,551 @@ pub fn delete_schematic(
     delete_schematic_in_dir(&dir, source_dir, filename)
 }
 
+fn unique_dest_path(dir: &Path, name: &str) -> PathBuf {
+    let candidate = dir.join(name);
+    if !candidate.exists() {
+        return candidate;
+    }
+    let stem = Path::new(name)
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| name.to_string());
+    let ext = Path::new(name)
+        .extension()
+        .map(|e| format!(".{}", e.to_string_lossy()))
+        .unwrap_or_default();
+    for idx in 2..=99 {
+        let alt = dir.join(format!("{stem}-{idx}{ext}"));
+        if !alt.exists() {
+            return alt;
+        }
+    }
+    dir.join(format!(
+        "{stem}-{}{ext}",
+        system_time_to_epoch(SystemTime::now())
+    ))
+}
+
+fn copy_file_atomic(src: &Path, dest_dir: &Path, dest_name: &str) -> Result<String, String> {
+    fs::create_dir_all(dest_dir).map_err(|e| e.to_string())?;
+    let final_path = unique_dest_path(dest_dir, dest_name);
+    let final_name = final_path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| dest_name.to_string());
+    let temp_path = dest_dir.join(format!(".{final_name}.{}.tmp", std::process::id()));
+    let mut guard = TempFileGuard::new(temp_path.clone());
+    {
+        let mut reader = File::open(src).map_err(|e| e.to_string())?;
+        let mut writer = File::create(&temp_path).map_err(|e| e.to_string())?;
+        io::copy(&mut reader, &mut writer).map_err(|e| e.to_string())?;
+        writer.sync_all().map_err(|e| e.to_string())?;
+    }
+    fs::rename(&temp_path, &final_path).map_err(|e| e.to_string())?;
+    guard.disarm();
+    Ok(final_name)
+}
+
+fn copy_dir_no_symlinks(src: &Path, dest: &Path) -> Result<(), String> {
+    fs::create_dir_all(dest).map_err(|e| e.to_string())?;
+    let mut stack = vec![(src.to_path_buf(), dest.to_path_buf())];
+    let mut count = 0usize;
+    let mut total_bytes = 0u64;
+
+    while let Some((cur_src, cur_dst)) = stack.pop() {
+        let entries = fs::read_dir(&cur_src).map_err(|e| e.to_string())?;
+        for entry in entries.flatten() {
+            count += 1;
+            if count > MAX_WORLD_WALK_ENTRIES {
+                return Err("La carpeta excede el límite máximo de archivos".to_string());
+            }
+            let sp = entry.path();
+            let Ok(meta) = fs::symlink_metadata(&sp) else {
+                continue;
+            };
+            if meta.file_type().is_symlink() {
+                continue;
+            }
+            let leaf = entry.file_name().to_string_lossy().to_string();
+            if validate_leaf_name(&leaf).is_err() {
+                continue;
+            }
+            let dp = cur_dst.join(&leaf);
+            if meta.is_dir() {
+                fs::create_dir_all(&dp).map_err(|e| e.to_string())?;
+                stack.push((sp, dp));
+            } else if meta.is_file() {
+                let len = meta.len();
+                if len > MAX_SINGLE_WORLD_FILE_BYTES {
+                    return Err(format!("Archivo demasiado grande: {leaf}"));
+                }
+                total_bytes = total_bytes.saturating_add(len);
+                if total_bytes > MAX_TOTAL_WORLD_ZIP_BYTES {
+                    return Err("La carpeta supera el límite máximo de 4 GB".to_string());
+                }
+                let mut r = File::open(&sp).map_err(|e| e.to_string())?;
+                let mut w = File::create(&dp).map_err(|e| e.to_string())?;
+                io::copy(&mut r, &mut w).map_err(|e| e.to_string())?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn classify_zip_kind(zip_path: &Path, preferred_kind: &str) -> Result<&'static str, String> {
+    let file = File::open(zip_path).map_err(|e| e.to_string())?;
+    let archive = zip::ZipArchive::new(file).map_err(|e| format!("ZIP inválido: {e}"))?;
+    let mut has_shader = false;
+    let mut has_pack_mcmeta = false;
+    let mut level_dat_count = 0usize;
+    let mut has_modpack_manifest = false;
+
+    let limit = archive.len().min(MAX_WORLD_WALK_ENTRIES);
+    for idx in 0..limit {
+        let Some(name) = archive.name_for_index(idx) else {
+            continue;
+        };
+        let norm = name.replace('\\', "/");
+        let clean = norm.trim_start_matches("./").trim_start_matches('/');
+        if clean.is_empty() || clean.starts_with("__MACOSX/") {
+            continue;
+        }
+        let lower = clean.to_ascii_lowercase();
+        let parts: Vec<&str> = lower.split('/').filter(|p| !p.is_empty()).collect();
+        if parts.is_empty() {
+            continue;
+        }
+        if parts.len() == 1 && (parts[0] == "modrinth.index.json" || parts[0] == "manifest.json") {
+            has_modpack_manifest = true;
+        }
+        if (parts[0] == "shaders" || (parts.len() >= 2 && parts[1] == "shaders"))
+            && (lower.ends_with(".fsh") || lower.ends_with(".vsh") || lower.ends_with(".glsl"))
+        {
+            has_shader = true;
+        }
+        if (parts.len() == 1 && parts[0] == "pack.mcmeta")
+            || (parts.len() == 2 && parts[1] == "pack.mcmeta")
+        {
+            has_pack_mcmeta = true;
+        }
+        if (parts.len() == 1 && parts[0] == "level.dat")
+            || (parts.len() == 2 && parts[1] == "level.dat")
+        {
+            level_dat_count += 1;
+        }
+    }
+
+    if has_modpack_manifest {
+        Ok("modpack")
+    } else if has_shader {
+        Ok("shaderpacks")
+    } else if has_pack_mcmeta {
+        Ok("resourcepacks")
+    } else if level_dat_count == 1 {
+        Ok("worlds")
+    } else if preferred_kind == "shaderpacks" {
+        Ok("shaderpacks")
+    } else if preferred_kind == "resourcepacks" {
+        Ok("resourcepacks")
+    } else {
+        Ok("unknown")
+    }
+}
+
+fn extract_world_zip_to_saves(zip_path: &Path, saves_dir: &Path) -> Result<String, String> {
+    fs::create_dir_all(saves_dir).map_err(|e| e.to_string())?;
+    let file = File::open(zip_path).map_err(|e| e.to_string())?;
+    let mut archive = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
+    if archive.len() > MAX_WORLD_WALK_ENTRIES {
+        return Err("El archivo ZIP de mundo tiene demasiadas entradas".to_string());
+    }
+
+    // Detect optional single top-level wrapper containing level.dat
+    let mut wrapper_prefix: Option<String> = None;
+    for idx in 0..archive.len() {
+        if let Some(name) = archive.name_for_index(idx) {
+            let clean = name.replace('\\', "/");
+            let trimmed = clean.trim_start_matches("./").trim_start_matches('/');
+            let parts: Vec<&str> = trimmed.split('/').filter(|p| !p.is_empty()).collect();
+            if parts.len() == 2 && parts[1].eq_ignore_ascii_case("level.dat") {
+                wrapper_prefix = Some(parts[0].to_string());
+                break;
+            }
+        }
+    }
+
+    let raw_world_name = wrapper_prefix.clone().unwrap_or_else(|| {
+        zip_path
+            .file_stem()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_else(|| "ImportedWorld".to_string())
+    });
+    let safe_world_name: String = raw_world_name
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || c == '-' || c == '_' || c == ' ' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect::<String>()
+        .trim()
+        .to_string();
+    let final_world_name = if safe_world_name.is_empty() {
+        "ImportedWorld".to_string()
+    } else {
+        safe_world_name
+    };
+    let final_dest = unique_dest_path(saves_dir, &final_world_name);
+    let final_leaf = final_dest
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| final_world_name.clone());
+
+    let temp_dir = saves_dir.join(format!(".tmp_world_{}_{}", std::process::id(), final_leaf));
+    if temp_dir.exists() {
+        let _ = fs::remove_dir_all(&temp_dir);
+    }
+    fs::create_dir_all(&temp_dir).map_err(|e| e.to_string())?;
+
+    let res = (|| -> Result<(), String> {
+        let mut total_uncompressed = 0u64;
+        for idx in 0..archive.len() {
+            let mut entry = archive.by_index(idx).map_err(|e| e.to_string())?;
+            if let Some(mode) = entry.unix_mode() {
+                if (mode & 0o170000) == 0o120000 {
+                    continue;
+                }
+            }
+            let raw_name = entry.name().replace('\\', "/");
+            let mut rel = raw_name.trim_start_matches("./").trim_start_matches('/');
+            if rel.is_empty() || rel.starts_with("__MACOSX/") {
+                continue;
+            }
+            if let Some(ref wrap) = wrapper_prefix {
+                let prefix = format!("{wrap}/");
+                if let Some(stripped) = rel.strip_prefix(&prefix) {
+                    rel = stripped;
+                }
+            }
+            if rel.is_empty() {
+                continue;
+            }
+            let out = crate::security::safe_join(&temp_dir, rel)?;
+            if entry.is_dir() {
+                fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+            } else {
+                if entry.size() > MAX_SINGLE_WORLD_FILE_BYTES {
+                    return Err(format!("Entrada demasiado grande en ZIP: {rel}"));
+                }
+                total_uncompressed = total_uncompressed.saturating_add(entry.size());
+                if total_uncompressed > MAX_TOTAL_WORLD_ZIP_BYTES {
+                    return Err("El mundo comprimido supera el límite de 4 GB".to_string());
+                }
+                if let Some(parent) = out.parent() {
+                    fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+                }
+                let mut f = File::create(&out).map_err(|e| e.to_string())?;
+                let mut limited = (&mut entry).take(MAX_SINGLE_WORLD_FILE_BYTES + 1);
+                let copied = io::copy(&mut limited, &mut f).map_err(|e| e.to_string())?;
+                if copied > MAX_SINGLE_WORLD_FILE_BYTES {
+                    return Err(format!("Entrada excedió tamaño declarado: {rel}"));
+                }
+            }
+        }
+        Ok(())
+    })();
+
+    if let Err(e) = res {
+        let _ = fs::remove_dir_all(&temp_dir);
+        return Err(e);
+    }
+    fs::rename(&temp_dir, &final_dest).map_err(|e| {
+        let _ = fs::remove_dir_all(&temp_dir);
+        e.to_string()
+    })?;
+    Ok(final_leaf)
+}
+
+/// Auto-detects dropped files/folders and imports each into its corresponding instance folder.
+pub fn import_dropped_paths_in_dir(
+    instance_dir: &Path,
+    paths: &[PathBuf],
+    preferred_kind: &str,
+) -> DroppedImportResult {
+    let mut imported = Vec::new();
+    let mut skipped = Vec::new();
+
+    for src in paths.iter().take(25) {
+        let name = src
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_else(|| "item".to_string());
+        let Ok(meta) = fs::symlink_metadata(src) else {
+            skipped.push(DroppedImportItem {
+                name,
+                kind: "no_encontrado".to_string(),
+            });
+            continue;
+        };
+        if meta.file_type().is_symlink() {
+            skipped.push(DroppedImportItem {
+                name,
+                kind: "symlink_rechazado".to_string(),
+            });
+            continue;
+        }
+        if validate_leaf_name(&name).is_err() {
+            skipped.push(DroppedImportItem {
+                name,
+                kind: "nombre_invalido".to_string(),
+            });
+            continue;
+        }
+
+        if meta.is_dir() {
+            let level_dat = src.join("level.dat");
+            if fs::symlink_metadata(&level_dat).is_ok_and(|m| !m.file_type().is_symlink() && m.is_file()) {
+                let saves_dir = instance_dir.join("saves");
+                let _ = fs::create_dir_all(&saves_dir);
+                let final_dest = unique_dest_path(&saves_dir, &name);
+                let final_leaf = final_dest
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_else(|| name.clone());
+                let temp_dir = saves_dir.join(format!(".tmp_dir_{}_{}", std::process::id(), final_leaf));
+                match copy_dir_no_symlinks(src, &temp_dir).and_then(|()| {
+                    fs::rename(&temp_dir, &final_dest).map_err(|e| e.to_string())
+                }) {
+                    Ok(()) => imported.push(DroppedImportItem {
+                        name: final_leaf,
+                        kind: "worlds".to_string(),
+                    }),
+                    Err(e) => {
+                        let _ = fs::remove_dir_all(&temp_dir);
+                        skipped.push(DroppedImportItem { name, kind: e });
+                    }
+                }
+            } else {
+                skipped.push(DroppedImportItem {
+                    name,
+                    kind: "carpeta_no_es_mundo".to_string(),
+                });
+            }
+            continue;
+        }
+
+        if !meta.is_file() {
+            continue;
+        }
+
+        let lower = name.to_ascii_lowercase();
+        if lower.ends_with(".jar") {
+            match copy_file_atomic(src, &instance_dir.join("mods"), &name) {
+                Ok(n) => imported.push(DroppedImportItem {
+                    name: n,
+                    kind: "mods".to_string(),
+                }),
+                Err(e) => skipped.push(DroppedImportItem { name, kind: e }),
+            }
+        } else if schematic_format(&name).is_some() {
+            if meta.len() > 64 * 1024 * 1024 {
+                skipped.push(DroppedImportItem {
+                    name,
+                    kind: "schematic_muy_grande".to_string(),
+                });
+                continue;
+            }
+            match copy_file_atomic(src, &instance_dir.join("schematics"), &name) {
+                Ok(n) => imported.push(DroppedImportItem {
+                    name: n,
+                    kind: "schematics".to_string(),
+                }),
+                Err(e) => skipped.push(DroppedImportItem { name, kind: e }),
+            }
+        } else if is_supported_screenshot_name(&name) {
+            if meta.len() > 32 * 1024 * 1024 {
+                skipped.push(DroppedImportItem {
+                    name,
+                    kind: "imagen_muy_grande".to_string(),
+                });
+                continue;
+            }
+            match copy_file_atomic(src, &instance_dir.join("screenshots"), &name) {
+                Ok(n) => imported.push(DroppedImportItem {
+                    name: n,
+                    kind: "screenshots".to_string(),
+                }),
+                Err(e) => skipped.push(DroppedImportItem { name, kind: e }),
+            }
+        } else if lower.ends_with(".zip") {
+            match classify_zip_kind(src, preferred_kind) {
+                Ok("shaderpacks") => match copy_file_atomic(src, &instance_dir.join("shaderpacks"), &name) {
+                    Ok(n) => imported.push(DroppedImportItem {
+                        name: n,
+                        kind: "shaderpacks".to_string(),
+                    }),
+                    Err(e) => skipped.push(DroppedImportItem { name, kind: e }),
+                },
+                Ok("resourcepacks") => match copy_file_atomic(src, &instance_dir.join("resourcepacks"), &name) {
+                    Ok(n) => imported.push(DroppedImportItem {
+                        name: n,
+                        kind: "resourcepacks".to_string(),
+                    }),
+                    Err(e) => skipped.push(DroppedImportItem { name, kind: e }),
+                },
+                Ok("worlds") => match extract_world_zip_to_saves(src, &instance_dir.join("saves")) {
+                    Ok(n) => imported.push(DroppedImportItem {
+                        name: n,
+                        kind: "worlds".to_string(),
+                    }),
+                    Err(e) => skipped.push(DroppedImportItem { name, kind: e }),
+                },
+                Ok("modpack") => skipped.push(DroppedImportItem {
+                    name,
+                    kind: "modpack_usar_importar".to_string(),
+                }),
+                Ok(other) => skipped.push(DroppedImportItem {
+                    name,
+                    kind: other.to_string(),
+                }),
+                Err(e) => skipped.push(DroppedImportItem { name, kind: e }),
+            }
+        } else {
+            skipped.push(DroppedImportItem {
+                name,
+                kind: "formato_no_soportado".to_string(),
+            });
+        }
+    }
+
+    DroppedImportResult { imported, skipped }
+}
+
+pub async fn import_dropped_paths(
+    instance_id: &str,
+    paths: Vec<PathBuf>,
+    preferred_kind: &str,
+) -> Result<DroppedImportResult, String> {
+    if !is_valid_instance_id(instance_id) {
+        return Err("ID de instancia inválido".to_string());
+    }
+    let _lock = acquire_instance_lock(instance_id).await;
+    let dir = InstanceManager::get_instance_dir(instance_id)?;
+    let pref = preferred_kind.to_string();
+    tokio::task::spawn_blocking(move || import_dropped_paths_in_dir(&dir, &paths, &pref))
+        .await
+        .map_err(|e| format!("Error interno al importar archivos: {e}"))
+}
+
+/// Copies or moves a world, shaderpack, resourcepack, or schematic between two instances.
+pub fn transfer_content_between_dirs(
+    src_dir: &Path,
+    dst_dir: &Path,
+    kind: &str,
+    item_name: &str,
+    move_item: bool,
+) -> Result<String, String> {
+    validate_leaf_name(item_name)?;
+    match kind {
+        "worlds" => {
+            let src_world = src_dir.join("saves").join(item_name);
+            let meta = fs::symlink_metadata(&src_world)
+                .map_err(|_| format!("El mundo '{item_name}' no existe"))?;
+            if meta.file_type().is_symlink() || !meta.is_dir() {
+                return Err("El mundo origen no es válido".to_string());
+            }
+            let dst_saves = dst_dir.join("saves");
+            fs::create_dir_all(&dst_saves).map_err(|e| e.to_string())?;
+            let final_dest = unique_dest_path(&dst_saves, item_name);
+            let final_leaf = final_dest
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_else(|| item_name.to_string());
+            let temp_dir = dst_saves.join(format!(".tmp_xfer_{}_{}", std::process::id(), final_leaf));
+            copy_dir_no_symlinks(&src_world, &temp_dir).inspect_err(|_| {
+                let _ = fs::remove_dir_all(&temp_dir);
+            })?;
+            fs::rename(&temp_dir, &final_dest).map_err(|e| {
+                let _ = fs::remove_dir_all(&temp_dir);
+                e.to_string()
+            })?;
+            if move_item {
+                fs::remove_dir_all(&src_world).map_err(|e| {
+                    format!("Mundo copiado como '{final_leaf}', pero falló al borrar origen: {e}")
+                })?;
+            }
+            Ok(final_leaf)
+        }
+        "shaderpacks" | "resourcepacks" | "schematics" => {
+            if kind == "schematics" && !has_schematics_support_in_dir(dst_dir) {
+                return Err(
+                    "La instancia destino no tiene WorldEdit, Litematica u otro mod compatible con schematics."
+                        .to_string(),
+                );
+            }
+            let src_sub = if kind == "schematics" {
+                let primary = src_dir.join("schematics").join(item_name);
+                if primary.exists() {
+                    primary
+                } else {
+                    src_dir.join("config/worldedit/schematics").join(item_name)
+                }
+            } else {
+                src_dir.join(kind).join(item_name)
+            };
+            let meta = fs::symlink_metadata(&src_sub)
+                .map_err(|_| format!("El archivo '{item_name}' no existe"))?;
+            if meta.file_type().is_symlink() || !meta.is_file() {
+                return Err("El archivo origen no es válido".to_string());
+            }
+            let dst_sub = dst_dir.join(kind);
+            let final_name = copy_file_atomic(&src_sub, &dst_sub, item_name)?;
+            if move_item {
+                fs::remove_file(&src_sub).map_err(|e| {
+                    format!("Archivo copiado como '{final_name}', pero falló al borrar origen: {e}")
+                })?;
+            }
+            Ok(final_name)
+        }
+        _ => Err(format!("Tipo de contenido no soportado para transferir: {kind}")),
+    }
+}
+
+pub async fn transfer_content(
+    src_id: &str,
+    dst_id: &str,
+    kind: &str,
+    item_name: &str,
+    move_item: bool,
+) -> Result<String, String> {
+    if !is_valid_instance_id(src_id) || !is_valid_instance_id(dst_id) {
+        return Err("ID de instancia inválido".to_string());
+    }
+    if src_id == dst_id {
+        return Err("La instancia origen y destino son la misma".to_string());
+    }
+    // Canonical lock ordering prevents AB-BA deadlocks across concurrent transfers.
+    let (first, second) = if src_id < dst_id {
+        (src_id, dst_id)
+    } else {
+        (dst_id, src_id)
+    };
+    let _lock_a = acquire_instance_lock(first).await;
+    let _lock_b = acquire_instance_lock(second).await;
+
+    let src_dir = InstanceManager::get_instance_dir(src_id)?;
+    let dst_dir = InstanceManager::get_instance_dir(dst_id)?;
+    let k = kind.to_string();
+    let item = item_name.to_string();
+    tokio::task::spawn_blocking(move || {
+        transfer_content_between_dirs(&src_dir, &dst_dir, &k, &item, move_item)
+    })
+    .await
+    .map_err(|e| format!("Error interno transfiriendo contenido: {e}"))?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -677,5 +1234,71 @@ mod tests {
         assert_eq!(listed.len(), 2);
         delete_schematic_in_dir(&tmp.0, "schematics", "base.litematic").unwrap();
         assert_eq!(list_schematics_in_dir(&tmp.0).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn smart_drop_and_cross_instance_transfer_work() {
+        let src = make_test_dir("xfer_src");
+        let dst_no_schem = make_test_dir("xfer_dst_no");
+        let dst_with_schem = make_test_dir("xfer_dst_ok");
+        fs::create_dir_all(dst_with_schem.0.join("mods")).unwrap();
+        fs::write(
+            dst_with_schem.0.join("mods").join("worldedit-fabric-7.3.jar"),
+            b"jar",
+        )
+        .unwrap();
+
+        // Create a shaderpack zip and a world zip in a staging folder
+        let drop_stage = make_test_dir("drop_stage");
+        let shader_zip = drop_stage.0.join("Complementary.zip");
+        {
+            let f = File::create(&shader_zip).unwrap();
+            let mut zw = ZipWriter::new(f);
+            zw.start_file("shaders/gbuffers_terrain.fsh", SimpleFileOptions::default())
+                .unwrap();
+            io::Write::write_all(&mut zw, b"void main(){}").unwrap();
+            zw.finish().unwrap();
+        }
+        let mod_jar = drop_stage.0.join("sodium.jar");
+        fs::write(&mod_jar, b"PK\x03\x04").unwrap();
+        let schem_file = drop_stage.0.join("spawn.litematic");
+        fs::write(&schem_file, b"schem").unwrap();
+
+        let res = import_dropped_paths_in_dir(
+            &src.0,
+            &[shader_zip, mod_jar, schem_file],
+            "mods",
+        );
+        assert_eq!(res.imported.len(), 3);
+        assert!(src.0.join("shaderpacks").join("Complementary.zip").is_file());
+        assert!(src.0.join("mods").join("sodium.jar").is_file());
+        assert!(src.0.join("schematics").join("spawn.litematic").is_file());
+
+        // Schematics transfer rejected when destination has no compatible mod
+        assert!(transfer_content_between_dirs(
+            &src.0,
+            &dst_no_schem.0,
+            "schematics",
+            "spawn.litematic",
+            false
+        )
+        .is_err());
+
+        // Schematics move succeeds when destination has WorldEdit
+        let moved = transfer_content_between_dirs(
+            &src.0,
+            &dst_with_schem.0,
+            "schematics",
+            "spawn.litematic",
+            true,
+        )
+        .unwrap();
+        assert_eq!(moved, "spawn.litematic");
+        assert!(dst_with_schem
+            .0
+            .join("schematics")
+            .join("spawn.litematic")
+            .is_file());
+        assert!(!src.0.join("schematics").join("spawn.litematic").exists());
     }
 }
