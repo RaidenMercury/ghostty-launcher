@@ -56,6 +56,8 @@ pub mod qobject {
         #[qproperty(QString, worlds_json)]
         #[qproperty(QString, screenshots_json)]
         #[qproperty(bool, is_exporting_world)]
+        #[qproperty(bool, has_schematics_support)]
+        #[qproperty(QString, schematics_json)]
         #[qproperty(QString, discover_hits_json)]
         #[qproperty(QString, discover_notice)]
         #[qproperty(i32, discover_total_hits)]
@@ -203,6 +205,25 @@ pub mod qobject {
             instance_id: &QString,
             filename: &QString,
         );
+        #[qinvokable]
+        fn refresh_schematics_support(self: Pin<&mut LauncherController>, instance_id: &QString);
+        #[qinvokable]
+        fn load_instance_schematics(self: Pin<&mut LauncherController>, instance_id: &QString);
+        #[qinvokable]
+        fn import_schematic(
+            self: Pin<&mut LauncherController>,
+            instance_id: &QString,
+            file_url: &QString,
+        );
+        #[qinvokable]
+        fn delete_schematic(
+            self: Pin<&mut LauncherController>,
+            instance_id: &QString,
+            source_dir: &QString,
+            filename: &QString,
+        );
+        #[qinvokable]
+        fn open_schematics_folder(self: Pin<&mut LauncherController>, instance_id: &QString);
         #[qinvokable]
         fn open_launcher_folder(self: Pin<&mut LauncherController>);
         #[qinvokable]
@@ -724,6 +745,12 @@ impl qobject::LauncherController {
             }
             AsyncUiUpdate::ScreenshotsLoaded(json) => {
                 self.as_mut().set_screenshots_json(QString::from(&json));
+            }
+            AsyncUiUpdate::SchematicsSupport(supported) => {
+                self.as_mut().set_has_schematics_support(supported);
+            }
+            AsyncUiUpdate::SchematicsLoaded(json) => {
+                self.as_mut().set_schematics_json(QString::from(&json));
             }
         }
     }
@@ -1310,6 +1337,105 @@ impl qobject::LauncherController {
                     &QString::from(&e),
                 );
             }
+        }
+    }
+
+    pub fn refresh_schematics_support(mut self: Pin<&mut Self>, instance_id: &QString) {
+        let id = instance_id.to_string();
+        if id.is_empty() {
+            self.as_mut().set_has_schematics_support(false);
+            return;
+        }
+        let queue = self.rust().queue.clone();
+        util::shared_runtime().spawn(async move {
+            let supported = tokio::task::spawn_blocking(move || {
+                ghostty_core::worlds::has_schematics_support(&id)
+            })
+            .await
+            .unwrap_or(false);
+            queue.push_ui(AsyncUiUpdate::SchematicsSupport(supported));
+        });
+    }
+
+    pub fn load_instance_schematics(mut self: Pin<&mut Self>, instance_id: &QString) {
+        let id = instance_id.to_string();
+        if id.is_empty() {
+            self.as_mut().set_schematics_json(QString::from("[]"));
+            return;
+        }
+        let queue = self.rust().queue.clone();
+        util::shared_runtime().spawn(async move {
+            let list = tokio::task::spawn_blocking(move || {
+                ghostty_core::worlds::list_schematics(&id).unwrap_or_default()
+            })
+            .await
+            .unwrap_or_default();
+            let json = serde_json::to_string(&list).unwrap_or_else(|_| "[]".to_string());
+            queue.push_ui(AsyncUiUpdate::SchematicsLoaded(json));
+        });
+    }
+
+    pub fn import_schematic(mut self: Pin<&mut Self>, instance_id: &QString, file_url: &QString) {
+        let id = instance_id.to_string();
+        let path = util::clean_file_url(&file_url.to_string());
+        match ghostty_core::worlds::import_schematic(&id, &path) {
+            Ok(fname) => {
+                self.as_mut().show_toast(
+                    &QString::from("success"),
+                    &QString::from(tr_bi("Schematic importado", "Schematic imported")),
+                    &QString::from(&fname),
+                );
+                self.as_mut().set_has_schematics_support(true);
+                self.as_mut().load_instance_schematics(instance_id);
+            }
+            Err(e) => {
+                self.as_mut().show_toast(
+                    &QString::from("error"),
+                    &QString::from(tr_bi(
+                        "Error al importar schematic",
+                        "Schematic import failed",
+                    )),
+                    &QString::from(&e),
+                );
+            }
+        }
+    }
+
+    pub fn delete_schematic(
+        mut self: Pin<&mut Self>,
+        instance_id: &QString,
+        source_dir: &QString,
+        filename: &QString,
+    ) {
+        let id = instance_id.to_string();
+        let src = source_dir.to_string();
+        let name = filename.to_string();
+        match ghostty_core::worlds::delete_schematic(&id, &src, &name) {
+            Ok(()) => {
+                self.as_mut().show_toast(
+                    &QString::from("success"),
+                    &QString::from(tr_bi("Schematic eliminado", "Schematic deleted")),
+                    &QString::from(&name),
+                );
+                self.as_mut().load_instance_schematics(instance_id);
+                self.as_mut().refresh_schematics_support(instance_id);
+            }
+            Err(e) => {
+                self.as_mut().show_toast(
+                    &QString::from("error"),
+                    &QString::from(tr_bi("Error al eliminar", "Delete failed")),
+                    &QString::from(&e),
+                );
+            }
+        }
+    }
+
+    pub fn open_schematics_folder(self: Pin<&mut Self>, instance_id: &QString) {
+        let id = instance_id.to_string();
+        if let Ok(dir) = ghostty_core::instances::InstanceManager::get_instance_dir(&id) {
+            let schem_dir = dir.join("schematics");
+            let _ = std::fs::create_dir_all(&schem_dir);
+            shell::open_external_url(&format!("file://{}", schem_dir.to_string_lossy()));
         }
     }
 

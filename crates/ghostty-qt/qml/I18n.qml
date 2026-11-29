@@ -571,7 +571,13 @@ QtObject {
         shots_delete_btn: "Eliminar",
         shots_open_folder_btn: "Abrir carpeta",
         shots_count_caps: "CAPTURAS",
-        refresh_btn: "Actualizar"
+        refresh_btn: "Actualizar",
+        sub_schematics: "Schematics",
+        schematics_empty: "No hay schematics (.litematic, .schem, .nbt) todavía.",
+        schematics_import_btn: "Importar",
+        schematics_import_title: "Importar Schematic",
+        schematics_import_sub: "Selecciona un archivo .litematic, .schem, .schematic, .nbt o .bp",
+        schematics_import_accept: "Importar"
     })
 
     readonly property var _en: ({
@@ -1127,7 +1133,13 @@ QtObject {
         shots_delete_btn: "Delete",
         shots_open_folder_btn: "Open folder",
         shots_count_caps: "SCREENSHOTS",
-        refresh_btn: "Refresh"
+        refresh_btn: "Refresh",
+        sub_schematics: "Schematics",
+        schematics_empty: "No schematics (.litematic, .schem, .nbt) yet.",
+        schematics_import_btn: "Import",
+        schematics_import_title: "Import Schematic",
+        schematics_import_sub: "Select a .litematic, .schem, .schematic, .nbt, or .bp file",
+        schematics_import_accept: "Import"
     })
 
     function tr(lang, key) {

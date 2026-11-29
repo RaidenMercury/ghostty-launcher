@@ -254,11 +254,12 @@ Rectangle {
 
                         Repeater {
                             model: [
-                                { id: "mods",          icon: "package",  label: root.theme ? root.theme.tr("sub_mods") : "Mods" },
-                                { id: "resourcepacks", icon: "palette",  label: root.theme ? root.theme.tr("sub_resourcepacks") : "Texturas" },
-                                { id: "shaderpacks",   icon: "sparkles", label: root.theme ? root.theme.tr("sub_shaders") : "Shaders" },
-                                { id: "worlds",        icon: "folder",   label: root.theme ? root.theme.tr("sub_worlds") : "Mundos" },
-                                { id: "screenshots",   icon: "image",    label: root.theme ? root.theme.tr("sub_screenshots") : "Capturas" }
+                                { id: "mods",          icon: "package",  label: root.theme ? root.theme.tr("sub_mods") : "Mods", visible: true },
+                                { id: "resourcepacks", icon: "palette",  label: root.theme ? root.theme.tr("sub_resourcepacks") : "Texturas", visible: true },
+                                { id: "shaderpacks",   icon: "sparkles", label: root.theme ? root.theme.tr("sub_shaders") : "Shaders", visible: true },
+                                { id: "worlds",        icon: "folder",   label: root.theme ? root.theme.tr("sub_worlds") : "Mundos", visible: true },
+                                { id: "screenshots",   icon: "image",    label: root.theme ? root.theme.tr("sub_screenshots") : "Capturas", visible: true },
+                                { id: "schematics",    icon: "layers",   label: root.theme ? root.theme.tr("sub_schematics") : "Schematics", visible: !!(root.controller && root.controller.has_schematics_support) }
                             ]
 
                             delegate: Rectangle {
@@ -266,8 +267,9 @@ Rectangle {
                                 required property var modelData
                                 readonly property bool isSubSelected: root.currentTab === "mods" && root.currentSubKind === modelData.id
 
+                                visible: !!modelData.visible
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 30
+                                Layout.preferredHeight: visible ? 30 : 0
                                 radius: 8
                                 color: isSubSelected
                                     ? (root.theme ? root.theme.rgba(root.theme.accent, 0.14) : "#2210b981")

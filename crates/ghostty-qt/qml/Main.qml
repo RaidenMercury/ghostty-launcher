@@ -26,6 +26,21 @@ ApplicationWindow {
 
     InstancesModel {
         id: instancesModel
+        onSelected_idChanged: {
+            if (selected_id.length > 0) controller.refresh_schematics_support(selected_id)
+        }
+        Component.onCompleted: {
+            if (selected_id.length > 0) controller.refresh_schematics_support(selected_id)
+        }
+    }
+
+    Connections {
+        target: controller
+        function onHas_schematics_supportChanged() {
+            if (!controller.has_schematics_support && modsView.kind === "schematics") {
+                modsView.kind = "mods"
+            }
+        }
     }
 
     property string activeGroupTarget: ""
@@ -225,6 +240,8 @@ ApplicationWindow {
             || controller.is_launching
             || controller.is_busy_account
             || controller.is_searching_discover
+            || controller.is_loading_mods
+            || controller.is_exporting_world
             || controller.is_auditing_mods
             || controller.is_checking_updates
             || controller.is_downloading_java

@@ -143,6 +143,7 @@ Item {
             var hasSkin = hasRemoteSkin || hasDefaultSteve
             var hasCape = root.effectiveCapeUrl.length > 0 && isImageLoaded(root.effectiveCapeUrl)
             var skinImg = hasRemoteSkin ? root.effectiveSkinUrl : (hasDefaultSteve ? root.steveSkinUrl : "")
+            var isModern = hasRemoteSkin ? root.isModern64Skin : true
             var capeImg = hasCape ? root.effectiveCapeUrl : ""
 
             // Soft ambient floor shadow beneath feet for true 3D grounding
@@ -166,7 +167,7 @@ Item {
             }, skinImg, { front: "#c89875", back: "#3b2517", side: "#b88767", top: "#3b2517", bottom: "#9c6f52" }, false)
 
             // Hat overlay (only when remote/custom skin is loaded)
-            if (hasRemoteSkin) {
+            if (skinImg.length > 0 && isModern) {
                 addBoxFaces(faces, 8.6, 8.6, 8.6, 0, -16.3, 0, 0, {
                     front: [40,8,8,8], back: [56,8,8,8], left: [32,8,8,8], right: [48,8,8,8], top: [40,0,8,8], bottom: [48,0,8,8]
                 }, skinImg, { front: "transparent", back: "transparent", side: "transparent", top: "transparent", bottom: "transparent" }, true)
@@ -178,7 +179,7 @@ Item {
             }, skinImg, { front: "#00a4b4", back: "#0092a2", side: "#008898", top: "#00a4b4", bottom: "#3d459e" }, false)
 
             // Jacket (outer body 64x64)
-            if (hasRemoteSkin && root.isModern64Skin) {
+            if (skinImg.length > 0 && isModern) {
                 addBoxFaces(faces, 8.5, 12, 4.5, 0, -8, 0, 0, {
                     front: [20,36,8,12], back: [32,36,8,12], left: [16,36,4,12], right: [28,36,4,12], top: [20,32,8,4], bottom: [28,32,8,4]
                 }, skinImg, { front: "transparent", back: "transparent", side: "transparent", top: "transparent", bottom: "transparent" }, true)
@@ -189,7 +190,7 @@ Item {
                 front: [44,20,armW,12], back: [44+armW+4,20,armW,12], left: [40,20,4,12], right: [44+armW,20,4,12], top: [44,16,armW,4], bottom: [44+armW,16,armW,4]
             }, skinImg, { front: "#c89875", back: "#b88767", side: "#b88767", top: "#00a4b4", bottom: "#c89875" }, false)
 
-            if (hasRemoteSkin && root.isModern64Skin) {
+            if (skinImg.length > 0 && isModern) {
                 addBoxFaces(faces, armW + 0.5, 12, 4.5, -armX, -8, 0, swing, {
                     front: [44,36,armW,12], back: [44+armW+4,36,armW,12], left: [40,36,4,12], right: [44+armW,36,4,12], top: [44,32,armW,4], bottom: [44+armW,32,armW,4]
                 }, skinImg, { front: "transparent", back: "transparent", side: "transparent", top: "transparent", bottom: "transparent" }, true)
@@ -200,9 +201,9 @@ Item {
                 front: [36,52,armW,12], back: [36+armW+4,52,armW,12], left: [32,52,4,12], right: [36+armW,52,4,12], top: [36,48,armW,4], bottom: [36+armW,48,armW,4]
             }, skinImg, { front: "#c89875", back: "#b88767", side: "#b88767", top: "#00a4b4", bottom: "#c89875" }, false)
 
-            if (hasRemoteSkin && root.isModern64Skin) {
+            if (skinImg.length > 0 && isModern) {
                 addBoxFaces(faces, armW + 0.5, 12, 4.5, armX, -8, 0, -swing, {
-                    front: [52,52,armW,12], back: [52+armW+4,52,armW,12], left: [48,52,4,12], right: [52+armW,52,4,12], top: [52,48,armW,4], bottom: [52+armW,48,armW,4]
+                    front: [52,52,armW,12], back: [52+armW+4,52,armW,12], left: [48,52,4,12], right: [52+armW,52,armW,12], top: [52,48,armW,4], bottom: [52+armW,48,armW,4]
                 }, skinImg, { front: "transparent", back: "transparent", side: "transparent", top: "transparent", bottom: "transparent" }, true)
             }
 
@@ -211,7 +212,7 @@ Item {
                 front: [4,20,4,12], back: [12,20,4,12], left: [0,20,4,12], right: [8,20,4,12], top: [4,16,4,4], bottom: [8,16,4,4]
             }, skinImg, { front: "#3d459e", back: "#333a8a", side: "#333a8a", top: "#3d459e", bottom: "#444448" }, false)
 
-            if (hasRemoteSkin && root.isModern64Skin) {
+            if (skinImg.length > 0 && isModern) {
                 addBoxFaces(faces, 4.5, 12, 4.5, -2, 4, 0, -swing * 0.85, {
                     front: [4,36,4,12], back: [12,36,4,12], left: [0,36,4,12], right: [8,36,4,12], top: [4,32,4,4], bottom: [8,32,4,4]
                 }, skinImg, { front: "transparent", back: "transparent", side: "transparent", top: "transparent", bottom: "transparent" }, true)
@@ -222,7 +223,7 @@ Item {
                 front: [20,52,4,12], back: [28,52,4,12], left: [16,52,4,12], right: [24,52,4,12], top: [20,48,4,4], bottom: [24,48,4,4]
             }, skinImg, { front: "#3d459e", back: "#333a8a", side: "#333a8a", top: "#3d459e", bottom: "#444448" }, false)
 
-            if (hasRemoteSkin && root.isModern64Skin) {
+            if (skinImg.length > 0 && isModern) {
                 addBoxFaces(faces, 4.5, 12, 4.5, 2, 4, 0, swing * 0.85, {
                     front: [4,52,4,12], back: [12,52,4,12], left: [0,52,4,12], right: [8,52,4,12], top: [4,48,4,4], bottom: [8,48,4,4]
                 }, skinImg, { front: "transparent", back: "transparent", side: "transparent", top: "transparent", bottom: "transparent" }, true)

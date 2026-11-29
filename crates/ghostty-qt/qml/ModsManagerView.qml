@@ -19,7 +19,7 @@ Rectangle {
     border.color: root.theme ? root.theme.borderSubtle : "#1affffff"
     clip: true
 
-    property string kind: "mods" // "mods" | "resourcepacks" | "shaderpacks" | "worlds" | "screenshots"
+    property string kind: "mods" // "mods" | "resourcepacks" | "shaderpacks" | "worlds" | "screenshots" | "schematics"
     readonly property bool isPackKind: kind === "mods" || kind === "resourcepacks" || kind === "shaderpacks"
     property string searchQuery: ""
     property string filterState: "all" // "all" | "enabled" | "disabled"
@@ -27,6 +27,9 @@ Rectangle {
     property bool moreMenuOpen: false
     property string previewShotUrl: ""
     property string previewShotName: ""
+    property var packCache: ({})
+    property string activePackKey: ""
+    property string requestedPackKey: ""
     TextEdit { id: modlistCopyHelper; visible: false }
 
     readonly property var worldsList: {
@@ -35,6 +38,10 @@ Rectangle {
     }
     readonly property var screenshotsList: {
         try { return JSON.parse(controller ? controller.screenshots_json : "[]") }
+        catch (e) { return [] }
+    }
+    readonly property var schematicsList: {
+        try { return JSON.parse(controller ? controller.schematics_json : "[]") }
         catch (e) { return [] }
     }
     readonly property var filteredWorlds: {
@@ -57,12 +64,50 @@ Rectangle {
         }
         return out
     }
+    readonly property var filteredSchematics: {
+        var q = searchQuery.trim().toLowerCase()
+        var out = []
+        for (var i = 0; i < schematicsList.length; i++) {
+            var sc = schematicsList[i]
+            if (q.length > 0 && (sc.filename || "").toLowerCase().indexOf(q) < 0) continue
+            out.push(sc)
+        }
+        return out
+    }
 
     readonly property var modsList: {
-        try {
-            return JSON.parse(controller ? controller.mods_json : "[]")
-        } catch (e) {
-            return []
+        var curKey = (instancesModel ? instancesModel.selected_id : "") + ":" + kind
+        if (packCache[curKey] !== undefined) {
+            return packCache[curKey]
+        }
+        if (activePackKey === curKey) {
+            try {
+                return JSON.parse(controller ? controller.mods_json : "[]")
+            } catch (e) {
+                return []
+            }
+        }
+        return []
+    }
+
+    Connections {
+        target: root.controller
+        function onMods_jsonChanged() {
+            if (!root.controller) return
+            var key = root.requestedPackKey
+            if (!key || key.length === 0) {
+                key = (root.instancesModel ? root.instancesModel.selected_id : "") + ":" + root.kind
+            }
+            try {
+                var parsed = JSON.parse(root.controller.mods_json)
+                var next = Object.assign({}, root.packCache)
+                next[key] = parsed
+                root.packCache = next
+                root.activePackKey = key
+            } catch (e) {}
+            if (root.instancesModel && root.instancesModel.selected_id.length > 0) {
+                root.controller.refresh_schematics_support(root.instancesModel.selected_id)
+            }
         }
     }
 
@@ -150,7 +195,10 @@ Rectangle {
             root.controller.load_instance_worlds(id)
         } else if (root.kind === "screenshots") {
             root.controller.load_instance_screenshots(id)
+        } else if (root.kind === "schematics") {
+            root.controller.load_instance_schematics(id)
         } else {
+            root.requestedPackKey = id + ":" + root.kind
             root.controller.load_instance_mods(id, root.kind)
         }
     }
@@ -176,6 +224,21 @@ Rectangle {
         onFileSelected: function(filePath) {
             if (root.controller && root.instancesModel) {
                 root.controller.import_local_mods(root.instancesModel.selected_id, filePath, root.kind)
+            }
+        }
+    }
+
+    FilePickerModal {
+        id: schematicPicker
+        theme: root.theme
+        controller: root.controller
+        extensionsCsv: "litematic,schem,schematic,nbt,bp"
+        title: root.theme ? root.theme.tr("schematics_import_title") : "Importar Schematic"
+        subtitle: root.theme ? root.theme.tr("schematics_import_sub") : ""
+        acceptLabel: root.theme ? root.theme.tr("schematics_import_accept") : "Importar"
+        onFileSelected: function(filePath) {
+            if (root.controller && root.instancesModel) {
+                root.controller.import_schematic(root.instancesModel.selected_id, filePath)
             }
         }
     }
@@ -294,9 +357,39 @@ Rectangle {
 
                 // Row 3: Action Toolbar consistente (solo 1 CTA primario + utilidades ghost + batch update + menú overflow ancho dinámico)
                 RowLayout {
-                    visible: root.isPackKind || root.kind === "screenshots" || root.kind === "worlds"
+                    visible: root.isPackKind || root.kind === "screenshots" || root.kind === "worlds" || root.kind === "schematics"
                     Layout.fillWidth: true
                     spacing: 8
+
+                    GhostButton {
+                        visible: root.kind === "schematics"
+                        theme: root.theme
+                        variant: "primary"
+                        buttonHeight: 32
+                        cornerRadius: 8
+                        pixelSize: 11
+                        horizontalPadding: 11
+                        iconName: "upload"
+                        text: root.theme ? root.theme.tr("schematics_import_btn") : "Importar"
+                        onClicked: schematicPicker.isOpen = true
+                    }
+
+                    GhostButton {
+                        visible: root.kind === "schematics"
+                        theme: root.theme
+                        variant: "ghost"
+                        buttonHeight: 32
+                        cornerRadius: 8
+                        pixelSize: 11
+                        horizontalPadding: 11
+                        iconName: "folder"
+                        text: root.theme ? root.theme.tr("shots_open_folder_btn") : "Abrir carpeta"
+                        onClicked: {
+                            if (root.controller && root.instancesModel) {
+                                root.controller.open_schematics_folder(root.instancesModel.selected_id)
+                            }
+                        }
+                    }
 
                     GhostButton {
                         visible: root.kind === "screenshots"
@@ -316,7 +409,7 @@ Rectangle {
                     }
 
                     GhostButton {
-                        visible: root.kind === "screenshots" || root.kind === "worlds"
+                        visible: root.kind === "screenshots" || root.kind === "worlds" || root.kind === "schematics"
                         theme: root.theme
                         variant: "ghost"
                         buttonHeight: 32
@@ -589,6 +682,120 @@ Rectangle {
                 size: "md"
                 mood: "idle"
                 caption: root.theme ? root.theme.tr("shots_empty") : "No hay capturas en screenshots/ todavía."
+            }
+
+            GhosttyMascot {
+                visible: root.kind === "schematics" && root.filteredSchematics.length === 0
+                anchors.centerIn: parent
+                theme: root.theme
+                size: "md"
+                mood: "idle"
+                caption: root.theme ? root.theme.tr("schematics_empty") : "No hay schematics (.litematic, .schem, .nbt) todavía."
+            }
+
+            // Schematics ListView
+            ListView {
+                id: schematicsListView
+                visible: root.kind === "schematics" && root.filteredSchematics.length > 0
+                anchors.fill: parent
+                anchors.margins: 16
+                spacing: 6
+                clip: true
+                model: root.filteredSchematics
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                delegate: Rectangle {
+                    id: schemCard
+                    required property var modelData
+                    width: schematicsListView.width
+                    height: 54
+                    radius: 12
+                    color: schemHover.containsMouse ? "#12ffffff" : "#07ffffff"
+                    border.width: 1
+                    border.color: schemHover.containsMouse ? "#24ffffff" : "transparent"
+
+                    MouseArea {
+                        id: schemHover
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        z: -1
+                    }
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 12
+                        spacing: 12
+
+                        Rectangle {
+                            Layout.preferredWidth: 32
+                            Layout.preferredHeight: 32
+                            radius: 6
+                            color: "#33000000"
+                            border.width: 1
+                            border.color: "#1fffffff"
+                            Icon {
+                                anchors.centerIn: parent
+                                width: 15; height: 15; name: "layers"
+                                color: root.theme ? root.theme.accent : "#10b981"
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            Text {
+                                Layout.fillWidth: true
+                                text: schemCard.modelData.filename || ""
+                                color: "#f3f4f6"
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                                font.pixelSize: 12
+                                font.weight: Font.Medium
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: (schemCard.modelData.source_dir || "schematics") + " · " + ((schemCard.modelData.size_bytes || 0) / 1024).toFixed(1) + " KB"
+                                color: "#9ca3af"
+                                font.family: root.theme ? root.theme.monoFont : "Monospace"
+                                font.pixelSize: 10
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.preferredHeight: 20
+                            Layout.preferredWidth: fmtTxt.implicitWidth + 14
+                            radius: 6
+                            color: root.theme ? root.theme.accentSoft : "#2210b981"
+                            border.width: 1
+                            border.color: root.theme ? root.theme.accentBorder : "#4410b981"
+                            Text {
+                                id: fmtTxt
+                                anchors.centerIn: parent
+                                text: schemCard.modelData.format || "SCHEM"
+                                color: root.theme ? root.theme.accent : "#10b981"
+                                font.family: root.theme ? root.theme.monoFont : "Monospace"
+                                font.pixelSize: 9
+                                font.weight: Font.Medium
+                            }
+                        }
+
+                        GhostButton {
+                            theme: root.theme
+                            compact: true
+                            variant: "danger"
+                            buttonHeight: 26
+                            cornerRadius: 7
+                            iconName: "trash"
+                            tooltipText: root.theme ? root.theme.tr("delete_label") : ""
+                            onClicked: {
+                                if (root.controller && root.instancesModel) {
+                                    root.controller.delete_schematic(root.instancesModel.selected_id, schemCard.modelData.source_dir, schemCard.modelData.filename)
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             // Worlds ListView

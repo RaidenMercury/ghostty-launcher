@@ -25,6 +25,8 @@ pub enum AsyncUiUpdate {
     WorldsLoaded(String),
     ExportingWorld(bool),
     ScreenshotsLoaded(String),
+    SchematicsSupport(bool),
+    SchematicsLoaded(String),
     ModUpdatesLoaded(String),
     CheckingUpdates(bool),
     ModAuditLoaded(String),

@@ -33,6 +33,16 @@ pub struct ScreenshotInfo {
     pub modified_epoch: u64,
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct SchematicInfo {
+    pub filename: String,
+    pub format: String,
+    pub source_dir: String,
+    pub file_path: String,
+    pub size_bytes: u64,
+    pub modified_epoch: u64,
+}
+
 struct TempFileGuard {
     path: PathBuf,
     armed: bool,
@@ -388,6 +398,184 @@ pub fn delete_screenshot(instance_id: &str, filename: &str) -> Result<(), String
     delete_screenshot_in_dir(&dir, filename)
 }
 
+const SCHEMATIC_MOD_KEYWORDS: &[&str] = &[
+    "litematica",
+    "worldedit",
+    "axiom",
+    "fastasyncworldedit",
+    "fawe",
+    "create-",
+    "effortless",
+    "structurize",
+    "baritone",
+];
+
+fn schematic_format(name: &str) -> Option<&'static str> {
+    let lower = name.to_ascii_lowercase();
+    if lower.ends_with(".litematic") {
+        Some("LITEMATIC")
+    } else if lower.ends_with(".schem") {
+        Some("SCHEM")
+    } else if lower.ends_with(".schematic") {
+        Some("SCHEMATIC")
+    } else if lower.ends_with(".nbt") {
+        Some("NBT")
+    } else if lower.ends_with(".bp") {
+        Some("AXIOM")
+    } else {
+        None
+    }
+}
+
+/// Fast check: true if the instance has a known schematic-capable mod OR existing schematic files.
+pub fn has_schematics_support_in_dir(instance_dir: &Path) -> bool {
+    let mods_dir = instance_dir.join("mods");
+    if let Ok(entries) = fs::read_dir(&mods_dir) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+            if name.ends_with(".jar") && SCHEMATIC_MOD_KEYWORDS.iter().any(|kw| name.contains(kw)) {
+                return true;
+            }
+        }
+    }
+    for rel in ["schematics", "config/worldedit/schematics"] {
+        let dir = instance_dir.join(rel);
+        if let Ok(entries) = fs::read_dir(&dir) {
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().to_string();
+                if schematic_format(&name).is_some() {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+pub fn has_schematics_support(instance_id: &str) -> bool {
+    if !is_valid_instance_id(instance_id) {
+        return false;
+    }
+    let Ok(dir) = InstanceManager::get_instance_dir(instance_id) else {
+        return false;
+    };
+    has_schematics_support_in_dir(&dir)
+}
+
+pub fn list_schematics_in_dir(instance_dir: &Path) -> Result<Vec<SchematicInfo>, String> {
+    let mut out = Vec::new();
+    for rel in ["schematics", "config/worldedit/schematics"] {
+        let dir = instance_dir.join(rel);
+        if !dir.exists() {
+            continue;
+        }
+        let Ok(dir_meta) = fs::symlink_metadata(&dir) else {
+            continue;
+        };
+        if dir_meta.file_type().is_symlink() || !dir_meta.is_dir() {
+            continue;
+        }
+        let Ok(entries) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Ok(meta) = fs::symlink_metadata(&path) else {
+                continue;
+            };
+            if meta.file_type().is_symlink() || !meta.is_file() {
+                continue;
+            }
+            let filename = entry.file_name().to_string_lossy().to_string();
+            if validate_leaf_name(&filename).is_err() {
+                continue;
+            }
+            let Some(fmt) = schematic_format(&filename) else {
+                continue;
+            };
+            out.push(SchematicInfo {
+                filename,
+                format: fmt.to_string(),
+                source_dir: rel.to_string(),
+                file_path: path.to_string_lossy().to_string(),
+                size_bytes: meta.len(),
+                modified_epoch: meta.modified().map(system_time_to_epoch).unwrap_or(0),
+            });
+        }
+    }
+    out.sort_by(|a, b| {
+        b.modified_epoch
+            .cmp(&a.modified_epoch)
+            .then_with(|| a.filename.cmp(&b.filename))
+    });
+    Ok(out)
+}
+
+pub fn list_schematics(instance_id: &str) -> Result<Vec<SchematicInfo>, String> {
+    if !is_valid_instance_id(instance_id) {
+        return Err("ID de instancia inválido".to_string());
+    }
+    let dir = InstanceManager::get_instance_dir(instance_id)?;
+    list_schematics_in_dir(&dir)
+}
+
+pub fn import_schematic(instance_id: &str, src_path: &Path) -> Result<String, String> {
+    if !is_valid_instance_id(instance_id) {
+        return Err("ID de instancia inválido".to_string());
+    }
+    let src_meta = fs::symlink_metadata(src_path).map_err(|e| e.to_string())?;
+    if src_meta.file_type().is_symlink() || !src_meta.is_file() {
+        return Err("Archivo schematic inválido".to_string());
+    }
+    let filename = src_path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .ok_or("Nombre de archivo inválido")?;
+    validate_leaf_name(&filename)?;
+    if schematic_format(&filename).is_none() {
+        return Err("Formato no soportado (usa .litematic, .schem, .schematic, .nbt o .bp)".to_string());
+    }
+    let dir = InstanceManager::get_instance_dir(instance_id)?;
+    let target_dir = dir.join("schematics");
+    fs::create_dir_all(&target_dir).map_err(|e| e.to_string())?;
+    let dest = target_dir.join(&filename);
+    let data = fs::read(src_path).map_err(|e| e.to_string())?;
+    crate::security::atomic_write(&dest, &data, None)?;
+    Ok(filename)
+}
+
+pub fn delete_schematic_in_dir(
+    instance_dir: &Path,
+    source_dir: &str,
+    filename: &str,
+) -> Result<(), String> {
+    if source_dir != "schematics" && source_dir != "config/worldedit/schematics" {
+        return Err("Carpeta de schematics no permitida".to_string());
+    }
+    validate_leaf_name(filename)?;
+    if schematic_format(filename).is_none() {
+        return Err("Tipo de archivo schematic no permitido".to_string());
+    }
+    let target = instance_dir.join(source_dir).join(filename);
+    let meta = fs::symlink_metadata(&target).map_err(|e| e.to_string())?;
+    if meta.file_type().is_symlink() || !meta.is_file() {
+        return Err("Archivo schematic inválido".to_string());
+    }
+    fs::remove_file(&target).map_err(|e| e.to_string())
+}
+
+pub fn delete_schematic(
+    instance_id: &str,
+    source_dir: &str,
+    filename: &str,
+) -> Result<(), String> {
+    if !is_valid_instance_id(instance_id) {
+        return Err("ID de instancia inválido".to_string());
+    }
+    let dir = InstanceManager::get_instance_dir(instance_id)?;
+    delete_schematic_in_dir(&dir, source_dir, filename)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -459,5 +647,28 @@ mod tests {
         delete_screenshot_in_dir(&tmp.0, "2026-11-29_10.00.00.png").unwrap();
         assert!(list_screenshots_in_dir(&tmp.0).unwrap().is_empty());
         assert!(shots.join("notes.txt").exists());
+    }
+
+    #[test]
+    fn schematics_detection_and_listing_works() {
+        let tmp = make_test_dir("schem");
+        assert!(!has_schematics_support_in_dir(&tmp.0));
+
+        let mods = tmp.0.join("mods");
+        fs::create_dir_all(&mods).unwrap();
+        fs::write(mods.join("litematica-fabric-1.21.4.jar"), b"jar").unwrap();
+        assert!(has_schematics_support_in_dir(&tmp.0));
+
+        let schem_dir = tmp.0.join("schematics");
+        fs::create_dir_all(&schem_dir).unwrap();
+        fs::write(schem_dir.join("base.litematic"), b"litematic-bytes").unwrap();
+        let we_dir = tmp.0.join("config/worldedit/schematics");
+        fs::create_dir_all(&we_dir).unwrap();
+        fs::write(we_dir.join("castle.schem"), b"schem-bytes").unwrap();
+
+        let listed = list_schematics_in_dir(&tmp.0).unwrap();
+        assert_eq!(listed.len(), 2);
+        delete_schematic_in_dir(&tmp.0, "schematics", "base.litematic").unwrap();
+        assert_eq!(list_schematics_in_dir(&tmp.0).unwrap().len(), 1);
     }
 }
