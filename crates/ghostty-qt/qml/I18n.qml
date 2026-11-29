@@ -577,7 +577,12 @@ QtObject {
         schematics_import_btn: "Importar",
         schematics_import_title: "Importar Schematic",
         schematics_import_sub: "Selecciona un archivo .litematic, .schem, .schematic, .nbt o .bp",
-        schematics_import_accept: "Importar"
+        schematics_import_accept: "Importar",
+        cf_section_title: "CURSEFORGE API & PROXY",
+        cf_section_desc: "Por defecto usa el proxy público integrado. Opcionalmente pega tu propia API Key de CurseForge o un proxy personalizado.",
+        cf_proxy_ph: "Proxy URL (vacío = integrado, 'off' = desactivar)",
+        cf_key_ph: "API Key personal de CurseForge (opcional)",
+        cf_save_btn: "Guardar CurseForge"
     })
 
     readonly property var _en: ({
@@ -1139,7 +1144,12 @@ QtObject {
         schematics_import_btn: "Import",
         schematics_import_title: "Import Schematic",
         schematics_import_sub: "Select a .litematic, .schem, .schematic, .nbt, or .bp file",
-        schematics_import_accept: "Import"
+        schematics_import_accept: "Import",
+        cf_section_title: "CURSEFORGE API & PROXY",
+        cf_section_desc: "Uses the built-in public proxy by default. Optionally paste your own CurseForge API Key or custom proxy URL.",
+        cf_proxy_ph: "Proxy URL (empty = built-in, 'off' = disable)",
+        cf_key_ph: "Personal CurseForge API Key (optional)",
+        cf_save_btn: "Save CurseForge"
     })
 
     function tr(lang, key) {

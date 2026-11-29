@@ -274,6 +274,10 @@ impl CurseForgeClient {
     /// the API key server-side). Falls back to GhosttyLauncher's built-in public
     /// proxy unless explicitly overridden or disabled (`CURSEFORGE_PROXY_URL=off`).
     pub fn proxy_url() -> Option<String> {
+        let cfg_proxy = crate::launcher::LauncherManager::load_config()
+            .ok()
+            .map(|c| c.curseforge_proxy_url.trim().to_string())
+            .filter(|s| !s.is_empty());
         let candidate = match std::env::var("CURSEFORGE_PROXY_URL") {
             Ok(v) => {
                 let t = v.trim();
@@ -283,14 +287,23 @@ impl CurseForgeClient {
                 if !t.is_empty() {
                     t.to_string()
                 } else {
-                    DEFAULT_CURSEFORGE_PROXY_URL.to_string()
+                    cfg_proxy.unwrap_or_else(|| DEFAULT_CURSEFORGE_PROXY_URL.to_string())
                 }
             }
-            Err(_) => option_env!("CURSEFORGE_PROXY_URL")
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .map(ToString::to_string)
-                .unwrap_or_else(|| DEFAULT_CURSEFORGE_PROXY_URL.to_string()),
+            Err(_) => {
+                if let Some(cp) = cfg_proxy {
+                    if cp.eq_ignore_ascii_case("off") || cp.eq_ignore_ascii_case("none") {
+                        return None;
+                    }
+                    cp
+                } else {
+                    option_env!("CURSEFORGE_PROXY_URL")
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(ToString::to_string)
+                        .unwrap_or_else(|| DEFAULT_CURSEFORGE_PROXY_URL.to_string())
+                }
+            }
         };
         let trimmed = candidate.trim().trim_end_matches('/').to_string();
         if validate_download_url(&trimmed, &[]).is_ok() {
@@ -300,8 +313,8 @@ impl CurseForgeClient {
         }
     }
 
-    /// Resolves the CurseForge Core API key ONLY from runtime environment (`CURSEFORGE_API_KEY`).
-    /// Never embedded at compile time.
+    /// Resolves the CurseForge Core API key from runtime environment (`CURSEFORGE_API_KEY`)
+    /// or user-configured BYOK in `config.json`. Never embedded at compile time.
     pub fn api_key() -> Option<String> {
         if let Ok(runtime) = std::env::var("CURSEFORGE_API_KEY") {
             let trimmed = runtime.trim();
@@ -309,22 +322,28 @@ impl CurseForgeClient {
                 return Some(trimmed.to_string());
             }
         }
+        if let Ok(cfg) = crate::launcher::LauncherManager::load_config() {
+            let trimmed = cfg.curseforge_api_key.trim();
+            if !trimmed.is_empty() {
+                return Some(trimmed.to_string());
+            }
+        }
         None
     }
 
-    /// Returns true if either a public proxy URL or a runtime API key is configured.
+    /// Returns true if either a public proxy URL or a runtime/BYOK API key is configured.
     pub fn is_configured() -> bool {
-        Self::proxy_url().is_some() || Self::api_key().is_some()
+        Self::api_key().is_some() || Self::proxy_url().is_some()
     }
 
-    /// Resolves `(base_url, optional_api_key)`. Proxy takes precedence when configured,
-    /// avoiding any client-side secret.
+    /// Resolves `(base_url, optional_api_key)`. Personal BYOK key takes precedence when set,
+    /// otherwise uses the built-in Cloudflare proxy so public builds work out of the box.
     fn api_endpoint(reason: &str) -> Result<(String, Option<String>), String> {
-        if let Some(proxy) = Self::proxy_url() {
-            return Ok((proxy, None));
-        }
         if let Some(key) = Self::api_key() {
             return Ok((CURSEFORGE_API_BASE.to_string(), Some(key)));
+        }
+        if let Some(proxy) = Self::proxy_url() {
+            return Ok((proxy, None));
         }
         Err(format!(
             "Falta CURSEFORGE_PROXY_URL o CURSEFORGE_API_KEY para {reason}."
@@ -612,6 +631,7 @@ impl CurseForgeClient {
         };
         fs::create_dir_all(&target_dir).map_err(|e| e.to_string())?;
 
+        let _guard = crate::security::acquire_instance_lock(instance_id).await;
         let final_path = target_dir.join(clean_filename);
         let policy = DownloadPolicy::allowlist(
             &[

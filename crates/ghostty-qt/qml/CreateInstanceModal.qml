@@ -56,7 +56,7 @@ ModalShell {
             for (var i = 0; i < filteredVersions.length; i++) {
                 if (filteredVersions[i].value === selectedVersion) { found = true; break }
             }
-            if (!found || (selectedVersion === "1.21.4" && mojangVersions.length > 1)) {
+            if (!found) {
                 selectedVersion = filteredVersions[0].value
             }
         }
@@ -174,6 +174,7 @@ ModalShell {
                     Layout.fillWidth: true
                     theme: root.theme
                     controlHeight: 38
+                    searchable: true
                     currentValue: root.selectedVersion
                     options: root.filteredVersions
                     onValueSelected: function(v) { root.selectedVersion = v }

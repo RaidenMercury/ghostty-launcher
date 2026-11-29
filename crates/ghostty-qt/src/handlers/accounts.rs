@@ -25,6 +25,9 @@ pub fn start_microsoft_oauth(queue: Arc<QtEventQueue>) {
     shared_runtime().spawn(async move {
         match AccountManager::iniciar_oauth_dispositivo().await {
             Ok(dc) => {
+                if queue.is_oauth_cancelled() {
+                    return;
+                }
                 let json = serde_json::to_string(&dc).unwrap_or_else(|_| "".to_string());
                 spawn_host_open(&dc.verification_uri);
                 queue.push_ui(AsyncUiUpdate::DeviceCodeReady(json));

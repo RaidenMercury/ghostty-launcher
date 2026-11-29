@@ -276,6 +276,9 @@ fn collect_files(dir: &Path) -> Vec<PathBuf> {
     WalkDir::new(dir)
         .into_iter()
         .filter_entry(|entry| {
+            if entry.file_type().is_symlink() {
+                return false;
+            }
             if entry.depth() == 0 {
                 return true;
             }

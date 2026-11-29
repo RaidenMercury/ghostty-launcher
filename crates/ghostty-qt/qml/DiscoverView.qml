@@ -208,6 +208,20 @@ Rectangle {
                     }
                 }
 
+                // Estado cargando
+                ColumnLayout {
+                    visible: root.hits.length === 0 && !!(root.controller && root.controller.is_searching_discover)
+                    Layout.fillWidth: true
+                    Layout.topMargin: 32
+                    spacing: 10
+                    GhosttyMascot { Layout.alignment: Qt.AlignHCenter; theme: root.theme; size: "md"; mood: "launching"; showFrame: false }
+                    Text {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: root.theme ? root.theme.tr("disc_loading") : "Buscando en el catálogo..."
+                        color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12
+                    }
+                }
+
                 // Estado vacío / sin conexión
                 ColumnLayout {
                     visible: root.hits.length === 0 && !(root.controller && root.controller.is_searching_discover) && !(root.controller && root.controller.discover_notice.length > 0)
@@ -229,6 +243,7 @@ Rectangle {
 
                 // CATÁLOGO UNIFICADO (sin duplicar tarjetas ni saturar botones)
                 RowLayout {
+                    visible: root.hits.length > 0 && !(root.controller && root.controller.discover_notice === "curseforge_no_key")
                     Layout.fillWidth: true
                     spacing: 8
                     Text {

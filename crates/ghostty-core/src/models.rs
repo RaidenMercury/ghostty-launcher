@@ -77,6 +77,10 @@ pub struct LauncherConfig {
     #[serde(default = "default_rpc_state")]
     #[allow(non_snake_case)]
     pub discord_Rpc_state: String,
+    #[serde(default)]
+    pub curseforge_proxy_url: String,
+    #[serde(default)]
+    pub curseforge_api_key: String,
 }
 
 fn default_rpc_details() -> String {
@@ -118,6 +122,8 @@ impl Default for LauncherConfig {
             enable_discord_rpc: true,
             discord_Rpc_details: default_rpc_details(),
             discord_Rpc_state: default_rpc_state(),
+            curseforge_proxy_url: String::new(),
+            curseforge_api_key: String::new(),
         }
     }
 }

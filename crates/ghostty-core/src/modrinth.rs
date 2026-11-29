@@ -8,20 +8,8 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex as StdMutex, OnceLock};
-use tokio::sync::Mutex as TokioMutex;
 use uuid::Uuid;
 use zip::ZipArchive;
-
-static INSTANCE_LOCKS: OnceLock<StdMutex<HashMap<String, Arc<TokioMutex<()>>>>> = OnceLock::new();
-
-fn get_instance_lock(instance_id: &str) -> Arc<TokioMutex<()>> {
-    let registry = INSTANCE_LOCKS.get_or_init(|| StdMutex::new(HashMap::new()));
-    let mut map = registry.lock().unwrap();
-    map.entry(instance_id.to_string())
-        .or_insert_with(|| Arc::new(TokioMutex::new(())))
-        .clone()
-}
 
 const MAX_MOD_FILE_SIZE: u64 = 350 * 1024 * 1024; // 350 MB
 const MAX_METADATA_SIZE: u64 = 512 * 1024; // 512 KB
@@ -675,8 +663,7 @@ impl ModrinthClient {
             return Err(format!("Nombre de archivo inválido o peligroso: {}", filename));
         }
 
-        let instance_lock = get_instance_lock(instance_id);
-        let _guard = instance_lock.lock().await;
+        let _guard = crate::security::acquire_instance_lock(instance_id).await;
 
         let instances = LauncherManager::load_instances()?;
         let instance = instances
@@ -1036,7 +1023,7 @@ impl ModrinthClient {
                     if let Ok(entries) = fs::read_dir(&mods_dir) {
                         for e in entries.flatten() {
                             let n = e.file_name().to_string_lossy().to_string();
-                            if n.starts_with("fabric-api") && (n.ends_with(".jar") || n.ends_with(".jar.disabled")) {
+                            if n.starts_with("fabric-api") && n.ends_with(".jar") {
                                 dependency_already_satisfied = true;
                                 break;
                             }
@@ -1606,8 +1593,7 @@ impl ModrinthClient {
             e.to_string()
         })?;
 
-        let instance_lock = get_instance_lock(instance_id);
-        let _guard = instance_lock.lock().await;
+        let _guard = crate::security::acquire_instance_lock(instance_id).await;
 
         if !current_path.is_file() {
             let _ = fs::remove_dir_all(&staging_root);

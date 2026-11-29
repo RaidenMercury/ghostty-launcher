@@ -293,6 +293,7 @@ Rectangle {
                     }
 
                     RowLayout {
+                        visible: root.isPackKind
                         spacing: 16
                         ColumnLayout {
                             spacing: 1
@@ -317,6 +318,31 @@ Rectangle {
                             spacing: 1
                             Text { Layout.alignment: Qt.AlignRight; text: root.theme ? root.theme.tr("mods_size_caps") : "PESO TOTAL"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 9; font.bold: true }
                             Text { Layout.alignment: Qt.AlignRight; text: root.totalMb.toFixed(1) + " MB"; color: "#f3f4f6"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.pixelSize: 14; font.bold: true }
+                        }
+                    }
+
+                    ColumnLayout {
+                        visible: !root.isPackKind
+                        spacing: 1
+                        Text {
+                            Layout.alignment: Qt.AlignRight
+                            text: root.kind === "worlds"
+                                ? (root.theme ? root.theme.tr("worlds_count_caps") : "MUNDOS")
+                                : (root.kind === "screenshots"
+                                    ? (root.theme ? root.theme.tr("shots_count_caps") : "CAPTURAS")
+                                    : "SCHEMATICS")
+                            color: "#9ca3af"
+                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                            font.pixelSize: 9
+                            font.bold: true
+                        }
+                        Text {
+                            Layout.alignment: Qt.AlignRight
+                            text: "" + (root.kind === "worlds" ? root.worldsList.length : (root.kind === "screenshots" ? root.screenshotsList.length : root.schematicsList.length))
+                            color: root.theme ? root.theme.accent : "#10b981"
+                            font.family: root.theme ? root.theme.monoFont : "Monospace"
+                            font.pixelSize: 14
+                            font.bold: true
                         }
                     }
                 }
@@ -488,7 +514,9 @@ Rectangle {
                     Item { Layout.fillWidth: true }
 
                     Item {
-                        width: modsMoreBtn.implicitWidth; height: 32
+                        visible: root.isPackKind
+                        Layout.preferredWidth: modsMoreBtn.implicitWidth
+                        Layout.preferredHeight: 32
                         GhostButton {
                             id: modsMoreBtn
                             theme: root.theme
@@ -523,6 +551,7 @@ Rectangle {
                     }
 
                     GhostButton {
+                        visible: root.isPackKind
                         theme: root.theme
                         variant: "primary"
                         buttonHeight: 32

@@ -5,6 +5,7 @@ import "../atoms"
 ColumnLayout {
     id: root
     property var theme
+    property var controller
     property int resWidth: 1920
     property int resHeight: 1080
     property bool fullscreen: false
@@ -86,6 +87,48 @@ ColumnLayout {
                 { id: "close",    label: root.theme ? root.theme.tr("close_launcher") : "" }
             ]
             onSelected: function(v) { root.updateCloseBehavior(v) }
+        }
+    }
+
+    property string cfProxyInput: {
+        try { return JSON.parse(controller ? controller.config_json : "{}").curseforge_proxy_url || "" }
+        catch (e) { return "" }
+    }
+    property string cfKeyInput: {
+        try { return JSON.parse(controller ? controller.config_json : "{}").curseforge_api_key || "" }
+        catch (e) { return "" }
+    }
+
+    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.theme ? root.theme.borderHairline : "#0fffffff" }
+
+    ColumnLayout {
+        Layout.fillWidth: true; spacing: 8
+        Text { text: root.theme ? root.theme.tr("cf_section_title") : "CURSEFORGE API & PROXY"; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold }
+        Text {
+            Layout.fillWidth: true; wrapMode: Text.WordWrap
+            text: root.theme ? root.theme.tr("cf_section_desc") : ""
+            color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11
+        }
+        GlassInput {
+            Layout.fillWidth: true; boxHeight: 34; theme: root.theme
+            placeholderText: root.theme ? root.theme.tr("cf_proxy_ph") : ""
+            text: root.cfProxyInput
+            onEdited: function(v) { root.cfProxyInput = v }
+        }
+        RowLayout {
+            Layout.fillWidth: true; spacing: 8
+            GlassInput {
+                Layout.fillWidth: true; boxHeight: 34; theme: root.theme
+                echoMode: TextInput.Password
+                placeholderText: root.theme ? root.theme.tr("cf_key_ph") : ""
+                text: root.cfKeyInput
+                onEdited: function(v) { root.cfKeyInput = v }
+            }
+            GhostButton {
+                theme: root.theme; variant: "accent_subtle"; buttonHeight: 34; cornerRadius: 8; pixelSize: 11
+                text: root.theme ? root.theme.tr("cf_save_btn") : "Guardar CurseForge"
+                onClicked: if (root.controller) root.controller.save_curseforge_settings(root.cfProxyInput, root.cfKeyInput)
+            }
         }
     }
 

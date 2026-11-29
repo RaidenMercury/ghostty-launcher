@@ -15,22 +15,20 @@ fn register_extra_qt_plugins() {
             candidates
                 .push(dir.join("../../qt6-extra-plugins/usr/lib/x86_64-linux-gnu/qt6/plugins"));
         }
-        let existing = std::env::var("QT_PLUGIN_PATH").unwrap_or_default();
-        let mut paths: Vec<String> = existing
-            .split(':')
-            .filter(|s| !s.is_empty())
-            .map(|s| s.to_string())
-            .collect();
+        let mut paths: Vec<std::path::PathBuf> = std::env::var_os("QT_PLUGIN_PATH")
+            .map(|v| std::env::split_paths(&v).collect())
+            .unwrap_or_default();
         for c in candidates {
             if let Ok(canon) = std::fs::canonicalize(&c) {
-                let s = canon.to_string_lossy().to_string();
-                if !paths.contains(&s) {
-                    paths.push(s);
+                if !paths.contains(&canon) {
+                    paths.push(canon);
                 }
             }
         }
-        if !paths.is_empty() {
-            std::env::set_var("QT_PLUGIN_PATH", paths.join(":"));
+        if let Ok(joined) = std::env::join_paths(&paths) {
+            if !paths.is_empty() {
+                std::env::set_var("QT_PLUGIN_PATH", joined);
+            }
         }
     }
 }

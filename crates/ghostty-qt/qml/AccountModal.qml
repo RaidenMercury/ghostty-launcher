@@ -223,8 +223,8 @@ ModalShell {
                     RowLayout {
                         visible: root.showManualMsa && root.deviceCode === null
                         Layout.fillWidth: true; spacing: 6
-                        GlassInput { Layout.fillWidth: true; boxHeight: 32; theme: root.theme; placeholderText: root.theme ? root.theme.tr("acc_manual_ph") : ""; text: root.msaIdentifier; onEdited: function(v) { root.msaIdentifier = v } }
-                        GhostButton { theme: root.theme; variant: "accent_subtle"; buttonHeight: 32; text: root.theme ? root.theme.tr("acc_link_btn") : ""; onClicked: if (root.controller) root.controller.login_microsoft_direct(root.msaIdentifier) }
+                        GlassInput { Layout.fillWidth: true; boxHeight: 32; theme: root.theme; placeholderText: root.theme ? root.theme.tr("acc_manual_ph") : ""; text: root.msaIdentifier; onEdited: function(v) { root.msaIdentifier = v }; onAccepted: if (root.controller && root.msaIdentifier.trim().length > 0) root.controller.login_microsoft_direct(root.msaIdentifier) }
+                        GhostButton { theme: root.theme; variant: "accent_subtle"; buttonHeight: 32; text: root.theme ? root.theme.tr("acc_link_btn") : ""; onClicked: if (root.controller && root.msaIdentifier.trim().length > 0) root.controller.login_microsoft_direct(root.msaIdentifier) }
                     }
                 }
 
@@ -237,9 +237,9 @@ ModalShell {
                     anchors.right: parent.right
                     spacing: 6
                     GlassInput { Layout.fillWidth: true; boxHeight: 34; theme: root.theme; placeholderText: root.theme ? root.theme.tr("acc_ely_user_ph") : ""; text: root.elyUser; onEdited: function(v) { root.elyUser = v } }
-                    GlassInput { Layout.fillWidth: true; boxHeight: 34; theme: root.theme; echoMode: TextInput.Password; placeholderText: root.theme ? root.theme.tr("acc_ely_pass_ph") : ""; text: root.elyPass; onEdited: function(v) { root.elyPass = v } }
-                    GlassInput { Layout.fillWidth: true; boxHeight: 34; theme: root.theme; placeholderText: root.theme ? root.theme.tr("acc_ely_2fa_ph") : ""; text: root.elyTotp; onEdited: function(v) { root.elyTotp = v } }
-                    GhostButton { theme: root.theme; variant: "accent_subtle"; fillWidth: true; buttonHeight: 34; text: root.theme ? root.theme.tr("acc_ely_connect") : ""; onClicked: if (root.controller) root.controller.login_elyby(root.elyUser, root.elyPass, root.elyTotp) }
+                    GlassInput { Layout.fillWidth: true; boxHeight: 34; theme: root.theme; echoMode: TextInput.Password; placeholderText: root.theme ? root.theme.tr("acc_ely_pass_ph") : ""; text: root.elyPass; onEdited: function(v) { root.elyPass = v }; onAccepted: if (root.controller && root.elyUser.trim().length > 0 && root.elyPass.length > 0) root.controller.login_elyby(root.elyUser, root.elyPass, root.elyTotp) }
+                    GlassInput { Layout.fillWidth: true; boxHeight: 34; theme: root.theme; placeholderText: root.theme ? root.theme.tr("acc_ely_2fa_ph") : ""; text: root.elyTotp; onEdited: function(v) { root.elyTotp = v }; onAccepted: if (root.controller && root.elyUser.trim().length > 0 && root.elyPass.length > 0) root.controller.login_elyby(root.elyUser, root.elyPass, root.elyTotp) }
+                    GhostButton { theme: root.theme; variant: "accent_subtle"; fillWidth: true; buttonHeight: 34; text: root.theme ? root.theme.tr("acc_ely_connect") : ""; onClicked: if (root.controller && root.elyUser.trim().length > 0 && root.elyPass.length > 0) root.controller.login_elyby(root.elyUser, root.elyPass, root.elyTotp) }
                 }
 
                 // Panel Offline
@@ -252,7 +252,7 @@ ModalShell {
                     Text { Layout.fillWidth: true; text: root.theme ? root.theme.tr("acc_offline_note") : "Perfil Local Offline"; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 11; wrapMode: Text.WordWrap }
                     RowLayout {
                         Layout.fillWidth: true; spacing: 6
-                        GlassInput { Layout.fillWidth: true; boxHeight: 36; theme: root.theme; placeholderText: root.theme ? root.theme.tr("acc_offline_ph") : ""; text: root.offlineName; onEdited: function(v) { root.offlineName = v } }
+                        GlassInput { Layout.fillWidth: true; boxHeight: 36; theme: root.theme; placeholderText: root.theme ? root.theme.tr("acc_offline_ph") : ""; text: root.offlineName; onEdited: function(v) { root.offlineName = v }; onAccepted: if (root.controller && root.offlineName.trim().length > 0) { root.controller.add_offline_account(root.offlineName.trim()); root.offlineName = "" } }
                         GhostButton { theme: root.theme; variant: "accent_subtle"; buttonHeight: 36; text: root.theme ? root.theme.tr("acc_add_btn") : ""; onClicked: if (root.controller && root.offlineName.trim().length > 0) { root.controller.add_offline_account(root.offlineName.trim()); root.offlineName = "" } }
                     }
                 }

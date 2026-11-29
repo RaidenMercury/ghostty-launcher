@@ -115,13 +115,6 @@ Item {
             Repeater {
                 model: {
                     var T = root.theme
-                    if (root.contextKind === "group") {
-                        return [
-                            { id: "new_instance", label: T ? T.tr("ctx_new_instance") : "Nueva Estancia", icon: "plus", shortcut: "" },
-                            { id: "rename_group", label: T ? T.tr("ctx_rename_group") : "Renombrar Grupo...", icon: "sliders", shortcut: "" },
-                            { id: "delete_group", label: T ? T.tr("ctx_delete_group") : "Eliminar Grupo", icon: "trash", danger: true, shortcut: "" }
-                        ]
-                    }
                     if (root.contextKind === "empty") {
                         return [
                             { id: "new_instance", label: T ? T.tr("ctx_new_instance") : "Nueva Estancia", icon: "plus", shortcut: "Alt+N" },

@@ -225,6 +225,18 @@ pub mod qobject {
         #[qinvokable]
         fn open_schematics_folder(self: Pin<&mut LauncherController>, instance_id: &QString);
         #[qinvokable]
+        fn open_content_folder(
+            self: Pin<&mut LauncherController>,
+            instance_id: &QString,
+            kind: &QString,
+        );
+        #[qinvokable]
+        fn save_curseforge_settings(
+            self: Pin<&mut LauncherController>,
+            proxy_url: &QString,
+            api_key: &QString,
+        );
+        #[qinvokable]
         fn open_launcher_folder(self: Pin<&mut LauncherController>);
         #[qinvokable]
         fn open_runtimes_folder(self: Pin<&mut LauncherController>);
@@ -626,6 +638,9 @@ impl qobject::LauncherController {
                 if let Some(sid) = select_id {
                     self.as_mut()
                         .set_last_created_instance_id(QString::from(&sid));
+                } else {
+                    self.as_mut()
+                        .set_last_created_instance_id(QString::from(""));
                 }
                 let rev = self.instances_revision().wrapping_add(1);
                 self.as_mut().set_instances_revision(rev);
@@ -824,6 +839,7 @@ impl qobject::LauncherController {
 
     pub fn stop_instance(mut self: Pin<&mut Self>) {
         game::stop_running_game();
+        self.as_mut().rust_mut().last_launched_instance_id.clear();
         self.as_mut().set_is_launching(false);
         self.as_mut().set_launching_instance_id(QString::from(""));
         self.as_mut().set_playing_instance_id(QString::from(""));
@@ -1077,6 +1093,9 @@ impl qobject::LauncherController {
     }
 
     pub fn apply_fps_preset(mut self: Pin<&mut Self>, instance_id: &QString, preset_id: &QString) {
+        if *self.is_launching() || !self.playing_instance_id().to_string().is_empty() {
+            return;
+        }
         let id = instance_id.to_string();
         let pid = preset_id.to_string();
         if id.is_empty() || pid.is_empty() {
@@ -1435,8 +1454,57 @@ impl qobject::LauncherController {
         if let Ok(dir) = ghostty_core::instances::InstanceManager::get_instance_dir(&id) {
             let schem_dir = dir.join("schematics");
             let _ = std::fs::create_dir_all(&schem_dir);
-            shell::open_external_url(&format!("file://{}", schem_dir.to_string_lossy()));
+            crate::bridge::util::spawn_host_open(&schem_dir.to_string_lossy());
         }
+    }
+
+    pub fn open_content_folder(self: Pin<&mut Self>, instance_id: &QString, kind: &QString) {
+        let id = instance_id.to_string();
+        let k = kind.to_string();
+        if let Ok(dir) = ghostty_core::instances::InstanceManager::get_instance_dir(&id) {
+            let sub = match k.as_str() {
+                "resourcepacks" => "resourcepacks",
+                "shaderpacks" => "shaderpacks",
+                "worlds" => "saves",
+                "screenshots" => "screenshots",
+                "schematics" => "schematics",
+                _ => "mods",
+            };
+            let target = dir.join(sub);
+            let _ = std::fs::create_dir_all(&target);
+            crate::bridge::util::spawn_host_open(&target.to_string_lossy());
+        }
+    }
+
+    pub fn save_curseforge_settings(
+        mut self: Pin<&mut Self>,
+        proxy_url: &QString,
+        api_key: &QString,
+    ) {
+        let mut cfg = ghostty_core::launcher::LauncherManager::load_config().unwrap_or_default();
+        cfg.curseforge_proxy_url = proxy_url.to_string().trim().to_string();
+        cfg.curseforge_api_key = api_key.to_string().trim().to_string();
+        if let Err(e) = ghostty_core::launcher::LauncherManager::save_config(&cfg) {
+            self.as_mut().show_toast(
+                &QString::from("error"),
+                &QString::from(tr_bi(
+                    "Error guardando CurseForge",
+                    "CurseForge save failed",
+                )),
+                &QString::from(&e),
+            );
+            return;
+        }
+        let cfg_json = serde_json::to_string(&cfg).unwrap_or_else(|_| "{}".to_string());
+        self.as_mut().set_config_json(QString::from(&cfg_json));
+        self.as_mut().show_toast(
+            &QString::from("success"),
+            &QString::from(tr_bi("CurseForge actualizado", "CurseForge updated")),
+            &QString::from(tr_bi(
+                "Configuración de API/Proxy guardada.",
+                "API/Proxy configuration saved.",
+            )),
+        );
     }
 
     pub fn open_launcher_folder(self: Pin<&mut Self>) {

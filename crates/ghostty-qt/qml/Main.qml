@@ -576,8 +576,9 @@ ApplicationWindow {
                     var d = controller.read_local_image_data_url(filePath)
                     if (d && d.length > 0) instanceSettingsModal.editIcon = d
                 }
-            } else if (pickerMode === "java_bin") {
+            } else if (actionId === "java_bin") {
                 settingsView.selectedJavaPath = filePath
+                settingsView.hasPendingChanges = true
             }
         }
     }
@@ -607,19 +608,6 @@ ApplicationWindow {
                     false,
                     function(val) { instancesModel.assign_group_by_id(instancesModel.selected_id, val) }
                 )
-            } else if (actionId === "rename_group") {
-                var oldG = window.activeGroupTarget
-                confirmModal.openPrompt(
-                    theme.tr("rename_group_title"),
-                    theme.trFmt("rename_group_desc", oldG),
-                    theme.tr("rename_group_ph"),
-                    oldG,
-                    theme.tr("rename_group_btn"),
-                    false,
-                    function(val) { instancesModel.rename_group_all(oldG, val) }
-                )
-            } else if (actionId === "delete_group") {
-                instancesModel.delete_group_all(window.activeGroupTarget)
             } else if (actionId === "change_icon") {
                 instanceSettingsModal.activeTab = "iconos"
                 instanceSettingsModal.isOpen = true
@@ -638,9 +626,13 @@ ApplicationWindow {
             else if (actionId === "instance_settings") {
                 instanceSettingsModal.activeTab = "general"
                 instanceSettingsModal.isOpen = true
-            } else if (actionId === "open_folder") controller.open_instance_folder(instancesModel.selected_id)
-            else if (actionId === "open_accounts") accountModal.isOpen = true
-            else if (actionId === "open_logs") {
+            } else if (actionId === "open_folder") {
+                if (contextMenu.contextKind === "content") {
+                    controller.open_content_folder(instancesModel.selected_id, modsView.kind)
+                } else {
+                    controller.open_instance_folder(instancesModel.selected_id)
+                }
+            } else if (actionId === "open_logs") {
                 logsModal.targetInstanceId = instancesModel ? instancesModel.selected_id : ""
                 logsModal.isOpen = true
             }
@@ -648,6 +640,7 @@ ApplicationWindow {
                 theme.cyclePreset()
                 controller.save_theme_settings_json(theme.toJson())
             } else if (actionId === "open_settings") window.switchTab("settings")
+            else if (actionId === "mod_update") controller.update_single_content(instancesModel.selected_id, modsView.kind, window.contextModFilename, window.contextModUpdateVer)
             else if (actionId === "mod_pin") controller.toggle_mod_pin(instancesModel.selected_id, window.contextModFilename, modsView.kind)
             else if (actionId === "mod_toggle") controller.toggle_instance_mod(instancesModel.selected_id, window.contextModFilename, modsView.kind)
             else if (actionId === "mod_delete") controller.delete_instance_mod(instancesModel.selected_id, window.contextModFilename, modsView.kind)

@@ -195,7 +195,7 @@ Rectangle {
                         id: genTab
                         visible: root.activeSection === "general"
                         anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 24
-                        theme: root.theme; resWidth: root.resWidth; resHeight: root.resHeight; fullscreen: root.fullscreen
+                        theme: root.theme; controller: root.controller; resWidth: root.resWidth; resHeight: root.resHeight; fullscreen: root.fullscreen
                         serverConnect: root.serverConnect; closeBehavior: root.closeBehavior
                         onUpdateResWidth: function(v) { root.resWidth = v; root.hasPendingChanges = true }
                         onUpdateResHeight: function(v) { root.resHeight = v; root.hasPendingChanges = true }

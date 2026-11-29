@@ -405,10 +405,28 @@ impl GameEngine {
         let root_dir = LauncherManager::get_root_dir()?;
         let config = LauncherManager::load_config()?;
         let accounts = AccountManager::load_accounts()?;
-        let active_account = accounts
+        let mut active_account = accounts
             .into_iter()
             .find(|a| a.is_active)
             .ok_or("No hay ninguna cuenta activa seleccionada.")?;
+
+        if active_account.account_type.eq_ignore_ascii_case("Microsoft")
+            || active_account.account_type.eq_ignore_ascii_case("ElyBy")
+        {
+            match AccountManager::ensure_access_token(&active_account.id).await {
+                Ok(fresh) if !fresh.is_empty() => {
+                    active_account.access_token = Some(fresh);
+                }
+                Ok(_) => {}
+                Err(e) => {
+                    Self::emit_log(
+                        sink.as_ref(),
+                        &format!("[GhosttyEngine] Aviso al refrescar sesión: {e}"),
+                        "WARN",
+                    );
+                }
+            }
+        }
 
         let instance_dir = InstanceManager::get_instance_dir(&instance.id)?;
         let versions_dir = root_dir.join("versions");

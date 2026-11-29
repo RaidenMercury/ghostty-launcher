@@ -1041,11 +1041,7 @@ impl HorizonManager {
             }
         }
 
-        for (k, v) in &instance.env_vars {
-            let upper = k.to_ascii_uppercase();
-            if upper == "LD_PRELOAD" || upper == "DYLD_INSERT_LIBRARIES" {
-                continue;
-            }
+        for (k, v) in crate::security::filter_safe_launch_env(&instance.env_vars) {
             cmd.env(k, v);
         }
 

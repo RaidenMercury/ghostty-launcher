@@ -324,6 +324,15 @@ Canvas {
             ctx.fillRect(12.8, 3, 8.2, 8.2)
             ctx.fillRect(3, 12.8, 8.2, 8.2)
             ctx.fillRect(12.8, 12.8, 8.2, 8.2)
+        } else if (n === "zap") {
+            ctx.beginPath()
+            ctx.moveTo(13, 2); ctx.lineTo(4.5, 13.5); ctx.lineTo(12, 13.5); ctx.lineTo(11, 22); ctx.lineTo(19.5, 10.5); ctx.lineTo(12, 10.5); ctx.closePath()
+            ctx.stroke()
+        } else if (n === "video") {
+            ctx.beginPath()
+            ctx.roundedRect(2.5, 6.5, 13.5, 11, 2.2, 2.2)
+            ctx.moveTo(16, 10); ctx.lineTo(21.5, 7); ctx.lineTo(21.5, 17); ctx.lineTo(16, 14)
+            ctx.stroke()
         } else if (n === "more" || n === "more-horizontal") {
             ctx.beginPath(); ctx.arc(5.5, 12, 1.55, 0, Math.PI * 2); ctx.fill()
             ctx.beginPath(); ctx.arc(12, 12, 1.55, 0, Math.PI * 2); ctx.fill()

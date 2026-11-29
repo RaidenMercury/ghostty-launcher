@@ -1,8 +1,6 @@
 //! Descarga de JRE de Azul Zulu e instalación en el directorio de runtimes.
 
 use std::fs;
-use std::io::Write;
-use std::path::Path;
 
 use crate::java::adoptium::{extract, make_executable, stem};
 use crate::java::{find_java_binary, JavaDetector};
@@ -52,11 +50,16 @@ pub async fn install(major: u32) -> Result<SystemJavaInfo, String> {
         .and_then(|v| v.as_str())
         .unwrap_or("zulu-package.tar.gz");
 
+    crate::security::validate_single_segment(name)?;
     let root = LauncherManager::get_root_dir()?.join("runtimes");
     fs::create_dir_all(&root).map_err(|e| e.to_string())?;
 
     let archive = root.join(format!(".download-{name}"));
-    download_file(&client, link, &archive).await?;
+    let policy = crate::security::DownloadPolicy::allowlist(
+        &["cdn.azul.com", "api.azul.com"],
+        512 * 1024 * 1024,
+    );
+    crate::security::download_verified_to_file(&policy, link, None, &archive).await?;
 
     let dest = root.join(stem(name));
     if dest.exists() {
@@ -75,31 +78,5 @@ pub async fn install(major: u32) -> Result<SystemJavaInfo, String> {
             binary.display()
         )
     })
-}
-
-async fn download_file(
-    client: &reqwest::Client,
-    url: &str,
-    dest: &Path,
-) -> Result<(), String> {
-    let mut response = client
-        .get(url)
-        .send()
-        .await
-        .map_err(|e| format!("Fallo de red descargando Azul Zulu: {e}"))?;
-    if !response.status().is_success() {
-        return Err(format!("HTTP {} descargando Java de Azul Zulu", response.status()));
-    }
-
-    let mut file = fs::File::create(dest).map_err(|e| e.to_string())?;
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .map_err(|e| format!("Descarga de Azul Zulu interrumpida: {e}"))?
-    {
-        file.write_all(&chunk).map_err(|e| e.to_string())?;
-    }
-    file.flush().map_err(|e| e.to_string())?;
-    Ok(())
 }
 

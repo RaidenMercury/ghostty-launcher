@@ -44,7 +44,10 @@ ModalShell {
 
     onIsOpenChanged: {
         if (isOpen) {
-            loadDir(root.currentDir)
+            var targetDir = (root.controller && root.initialKind.length > 0)
+                ? root.controller.default_picker_dir(root.initialKind)
+                : root.currentDir
+            loadDir(targetDir && targetDir.length > 0 ? targetDir : root.currentDir)
         }
     }
 

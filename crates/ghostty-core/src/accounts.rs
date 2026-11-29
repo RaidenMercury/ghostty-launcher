@@ -195,12 +195,13 @@ impl AccountManager {
 
     fn load_token_entries() -> Result<HashMap<String, TokenEntry>, String> {
         let path = Self::get_tokens_file_path()?;
-        let Ok(raw) = fs::read_to_string(&path) else {
-            return Ok(HashMap::new());
+        let raw = match fs::read_to_string(&path) {
+            Ok(s) => s,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(HashMap::new()),
+            Err(e) => return Err(format!("No se pudo leer tokens.json: {e}")),
         };
-        let Ok(map) = serde_json::from_str::<HashMap<String, StoredToken>>(&raw) else {
-            return Ok(HashMap::new());
-        };
+        let map = serde_json::from_str::<HashMap<String, StoredToken>>(&raw)
+            .map_err(|e| format!("tokens.json corrupto o inválido: {e}"))?;
 
         Ok(map
             .into_iter()
@@ -290,7 +291,7 @@ impl AccountManager {
                 }
             }
 
-            let fresh_mc_token = Self::refresh_access_token(account_id).await?;
+            let fresh_mc_token = Self::token_for_locked(account_id, true).await?;
             if let Ok(mut map) = LAST_MSA_EXCHANGE.lock() {
                 map.insert(account_id.to_string(), chrono::Utc::now().timestamp());
             }
@@ -377,6 +378,10 @@ impl AccountManager {
 
     async fn token_for(account_id: &str, force: bool) -> Result<String, String> {
         let _refresh_guard = MSA_REFRESH_LOCK.lock().await;
+        Self::token_for_locked(account_id, force).await
+    }
+
+    async fn token_for_locked(account_id: &str, force: bool) -> Result<String, String> {
         let accounts = Self::load_accounts()?;
         let account = accounts
             .iter()

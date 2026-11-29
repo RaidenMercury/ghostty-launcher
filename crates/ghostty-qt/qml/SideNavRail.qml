@@ -462,7 +462,7 @@ Rectangle {
                 }
 
                 Icon {
-                    width: 14; height: 14
+                    Layout.preferredWidth: 14; Layout.preferredHeight: 14
                     name: "chevron-down"
                     color: "#9ca3af"
                 }
@@ -476,6 +476,14 @@ Rectangle {
                 onClicked: root.accountMenuOpen = !root.accountMenuOpen
             }
 
+            MouseArea {
+                visible: root.accountMenuOpen
+                x: -14; y: -600
+                width: 2400; height: 1600
+                z: 49
+                onClicked: root.accountMenuOpen = false
+            }
+
             AccountQuickPopover {
                 theme: root.theme
                 controller: root.controller
@@ -483,6 +491,7 @@ Rectangle {
                 accountsList: root.accountsList
                 x: 0
                 y: -height - 8
+                z: 50
                 onCloseRequested: root.accountMenuOpen = false
                 onOpenAccountsModal: root.openAccountModal()
             }
