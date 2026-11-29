@@ -19,13 +19,6 @@ ModalShell {
     isInstanceIcon: true
     onCloseRequested: root.isOpen = false
 
-    headerExtra: [
-        GhostButton {
-            theme: root.theme; buttonHeight: 30; cornerRadius: 8; iconName: "folder"; pixelSize: 11; text: root.theme ? root.theme.tr("inst_set_folder_btn") : ""
-            onClicked: if (root.controller && root.instancesModel) root.controller.open_instance_folder(root.instancesModel.selected_id)
-        }
-    ]
-
     property string activeTab: "general" // "general" | "iconos" | "java" | "display"
     property string editName: ""
     property string editGroup: ""

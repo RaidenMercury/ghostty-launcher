@@ -340,9 +340,14 @@ ApplicationWindow {
             controller: controller
             instancesModel: instancesModel
             currentTab: controller.active_tab
+            currentSubKind: modsView.kind
 
             onTabSelected: function(tabId) {
                 window.switchTab(tabId)
+            }
+            onSubKindSelected: function(kind) {
+                modsView.kind = kind
+                window.switchTab("mods")
             }
             onOpenCreateInstance: createModal.isOpen = true
             onOpenAccountModal: accountModal.isOpen = true

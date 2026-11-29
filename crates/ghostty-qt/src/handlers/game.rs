@@ -25,6 +25,14 @@ pub fn parse_horizon_java_required(rest: &str) -> (i32, String) {
 }
 
 pub fn launch_instance_async(queue: Arc<QtEventQueue>, instance: Instance) {
+    launch_instance_with_args_async(queue, instance, Vec::new());
+}
+
+pub fn launch_instance_with_args_async(
+    queue: Arc<QtEventQueue>,
+    instance: Instance,
+    extra_args: Vec<String>,
+) {
     let req_instance_id = instance.id.clone();
     let sink: SharedEventSink = queue.clone();
     shared_runtime().spawn(async move {
@@ -32,7 +40,7 @@ pub fn launch_instance_async(queue: Arc<QtEventQueue>, instance: Instance) {
         let res = if instance.loader.eq_ignore_ascii_case("horizon") {
             HorizonManager::launch_instance(sink_task, instance).await
         } else {
-            GameEngine::launch_game_real(sink_task, instance).await
+            GameEngine::launch_game_with_args(sink_task, instance, extra_args).await
         };
         if let Err(err) = res {
             GameEngine::emit_log(sink.as_ref(), &format!("[ERROR] {err}"), "ERROR");

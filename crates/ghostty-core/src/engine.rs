@@ -391,6 +391,14 @@ impl GameEngine {
     }
 
     pub async fn launch_game_real(sink: SharedEventSink, instance: Instance) -> Result<String, String> {
+        Self::launch_game_with_args(sink, instance, Vec::new()).await
+    }
+
+    pub async fn launch_game_with_args(
+        sink: SharedEventSink,
+        instance: Instance,
+        caller_game_args: Vec<String>,
+    ) -> Result<String, String> {
         let _flight_guard = Self::acquire_launch_flight()?;
         Self::ensure_no_running_game()?;
 
@@ -496,7 +504,7 @@ impl GameEngine {
             .unwrap_or_default();
 
         let mut extra_jvm_args: Vec<String> = Vec::new();
-        let mut extra_game_args: Vec<String> = Vec::new();
+        let mut extra_game_args: Vec<String> = caller_game_args;
 
         if instance.loader.eq_ignore_ascii_case("fabric") {
             Self::emit_log(

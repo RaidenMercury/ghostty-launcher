@@ -19,11 +19,44 @@ Rectangle {
     border.color: root.theme ? root.theme.borderSubtle : "#1affffff"
     clip: true
 
-    property string kind: "mods" // "mods" | "resourcepacks" | "shaderpacks"
+    property string kind: "mods" // "mods" | "resourcepacks" | "shaderpacks" | "worlds" | "screenshots"
+    readonly property bool isPackKind: kind === "mods" || kind === "resourcepacks" || kind === "shaderpacks"
     property string searchQuery: ""
     property string filterState: "all" // "all" | "enabled" | "disabled"
     property bool showAuditPanel: false
     property bool moreMenuOpen: false
+    property string previewShotUrl: ""
+    property string previewShotName: ""
+    TextEdit { id: modlistCopyHelper; visible: false }
+
+    readonly property var worldsList: {
+        try { return JSON.parse(controller ? controller.worlds_json : "[]") }
+        catch (e) { return [] }
+    }
+    readonly property var screenshotsList: {
+        try { return JSON.parse(controller ? controller.screenshots_json : "[]") }
+        catch (e) { return [] }
+    }
+    readonly property var filteredWorlds: {
+        var q = searchQuery.trim().toLowerCase()
+        var out = []
+        for (var i = 0; i < worldsList.length; i++) {
+            var w = worldsList[i]
+            if (q.length > 0 && (w.folder_name || "").toLowerCase().indexOf(q) < 0) continue
+            out.push(w)
+        }
+        return out
+    }
+    readonly property var filteredScreenshots: {
+        var q = searchQuery.trim().toLowerCase()
+        var out = []
+        for (var i = 0; i < screenshotsList.length; i++) {
+            var s = screenshotsList[i]
+            if (q.length > 0 && (s.filename || "").toLowerCase().indexOf(q) < 0) continue
+            out.push(s)
+        }
+        return out
+    }
 
     readonly property var modsList: {
         try {
@@ -111,8 +144,14 @@ Rectangle {
     }
 
     function reloadContent() {
-        if (root.controller && root.instancesModel && root.instancesModel.selected_id.length > 0) {
-            root.controller.load_instance_mods(root.instancesModel.selected_id, root.kind)
+        if (!root.controller || !root.instancesModel || root.instancesModel.selected_id.length === 0) return
+        var id = root.instancesModel.selected_id
+        if (root.kind === "worlds") {
+            root.controller.load_instance_worlds(id)
+        } else if (root.kind === "screenshots") {
+            root.controller.load_instance_screenshots(id)
+        } else {
+            root.controller.load_instance_mods(id, root.kind)
         }
     }
 
@@ -219,24 +258,10 @@ Rectangle {
                     }
                 }
 
-                // Row 2: Kind Tabs + Search Input + Status Filter
+                // Row 2: Search Input + Status Filter (sub-tabs live in SideNavRail accordion)
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 10
-
-                    SegmentedControl {
-                        theme: root.theme
-                        controlHeight: 32
-                        cornerRadius: 8
-                        equalWidths: false
-                        currentValue: root.kind
-                        options: [
-                            { id: "mods",          label: root.theme ? root.theme.tr("mods_tab_mods") : "Mods" },
-                            { id: "resourcepacks", label: root.theme ? root.theme.tr("mods_tab_res") : "Texturas" },
-                            { id: "shaderpacks",   label: root.theme ? root.theme.tr("mods_tab_shaders") : "Shaders" }
-                        ]
-                        onSelected: function(v) { root.kind = v }
-                    }
 
                     // Search
                     GlassInput {
@@ -269,10 +294,42 @@ Rectangle {
 
                 // Row 3: Action Toolbar consistente (solo 1 CTA primario + utilidades ghost + batch update + menú overflow ancho dinámico)
                 RowLayout {
+                    visible: root.isPackKind || root.kind === "screenshots" || root.kind === "worlds"
                     Layout.fillWidth: true
                     spacing: 8
 
                     GhostButton {
+                        visible: root.kind === "screenshots"
+                        theme: root.theme
+                        variant: "ghost"
+                        buttonHeight: 32
+                        cornerRadius: 8
+                        pixelSize: 11
+                        horizontalPadding: 11
+                        iconName: "folder"
+                        text: root.theme ? root.theme.tr("shots_open_folder_btn") : "Abrir carpeta"
+                        onClicked: {
+                            if (root.controller && root.instancesModel) {
+                                root.controller.open_screenshots_folder(root.instancesModel.selected_id)
+                            }
+                        }
+                    }
+
+                    GhostButton {
+                        visible: root.kind === "screenshots" || root.kind === "worlds"
+                        theme: root.theme
+                        variant: "ghost"
+                        buttonHeight: 32
+                        cornerRadius: 8
+                        pixelSize: 11
+                        horizontalPadding: 11
+                        iconName: "refresh"
+                        text: root.theme ? root.theme.tr("refresh_btn") : "Actualizar"
+                        onClicked: root.reloadContent()
+                    }
+
+                    GhostButton {
+                        visible: root.isPackKind
                         theme: root.theme
                         variant: "ghost"
                         buttonHeight: 32
@@ -367,7 +424,7 @@ Rectangle {
                                 id: modsMoreMenuCol
                                 spacing: 2
                                 GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 32; iconName: "upload"; text: root.theme ? root.theme.tr("mods_import_jar") : ""; onClicked: { root.moreMenuOpen = false; localModPicker.isOpen = true } }
-                                GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 32; iconName: "folder"; text: root.theme ? root.theme.tr("open_folder") : ""; onClicked: { root.moreMenuOpen = false; if (root.controller && root.instancesModel) root.controller.open_instance_folder(root.instancesModel.selected_id) } }
+                                GhostButton { visible: root.kind === "mods"; theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 32; iconName: "copy"; text: root.theme ? root.theme.tr("copy_modlist_btn") : ""; onClicked: { root.moreMenuOpen = false; if (root.controller && root.instancesModel) { modlistCopyHelper.text = root.controller.export_modlist_markdown(root.instancesModel.selected_id); modlistCopyHelper.selectAll(); modlistCopyHelper.copy() } } }
                             }
                         }
                     }
@@ -507,7 +564,7 @@ Rectangle {
             }
 
             GhosttyMascot {
-                visible: root.filteredMods.length === 0 && !(root.controller && (root.controller.is_auditing_mods || root.controller.is_checking_updates))
+                visible: root.isPackKind && root.filteredMods.length === 0 && !(root.controller && (root.controller.is_auditing_mods || root.controller.is_checking_updates))
                 anchors.centerIn: parent
                 theme: root.theme
                 size: "md"
@@ -515,9 +572,247 @@ Rectangle {
                 caption: root.theme ? root.theme.tr("mods_empty") : "No hay archivos en esta categoría todavía"
             }
 
+            // Empty states for Worlds / Screenshots
+            GhosttyMascot {
+                visible: root.kind === "worlds" && root.filteredWorlds.length === 0
+                anchors.centerIn: parent
+                theme: root.theme
+                size: "md"
+                mood: "idle"
+                caption: root.theme ? root.theme.tr("worlds_empty") : "No hay mundos en saves/ para esta instancia."
+            }
+
+            GhosttyMascot {
+                visible: root.kind === "screenshots" && root.filteredScreenshots.length === 0
+                anchors.centerIn: parent
+                theme: root.theme
+                size: "md"
+                mood: "idle"
+                caption: root.theme ? root.theme.tr("shots_empty") : "No hay capturas en screenshots/ todavía."
+            }
+
+            // Worlds ListView
+            ListView {
+                id: worldsListView
+                visible: root.kind === "worlds" && root.filteredWorlds.length > 0
+                anchors.fill: parent
+                anchors.margins: 16
+                spacing: 8
+                clip: true
+                model: root.filteredWorlds
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                delegate: Rectangle {
+                    id: worldCard
+                    required property var modelData
+                    width: worldsListView.width
+                    height: 68
+                    radius: 12
+                    color: worldHover.containsMouse ? "#12ffffff" : "#07ffffff"
+                    border.width: 1
+                    border.color: worldHover.containsMouse ? "#24ffffff" : "transparent"
+
+                    MouseArea {
+                        id: worldHover
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        z: -1
+                    }
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 12
+                        spacing: 12
+
+                        Rectangle {
+                            Layout.preferredWidth: 44
+                            Layout.preferredHeight: 44
+                            radius: 8
+                            color: "#33000000"
+                            border.width: 1
+                            border.color: "#1fffffff"
+                            clip: true
+
+                            Image {
+                                visible: (worldCard.modelData.icon_url || "").length > 0
+                                anchors.fill: parent
+                                source: worldCard.modelData.icon_url || ""
+                                fillMode: Image.PreserveAspectCrop
+                            }
+                            Icon {
+                                visible: !(worldCard.modelData.icon_url || "").length
+                                anchors.centerIn: parent
+                                width: 18; height: 18; name: "folder"; color: "#9ca3af"
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            Text {
+                                Layout.fillWidth: true
+                                text: worldCard.modelData.folder_name || ""
+                                color: "#f3f4f6"
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                                font.pixelSize: 13
+                                font.weight: Font.Medium
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: ((worldCard.modelData.size_bytes || 0) / (1024 * 1024)).toFixed(1) + " MB" + (worldCard.modelData.has_level_dat ? "" : (" · " + (root.theme ? root.theme.tr("worlds_no_level_dat") : "Sin level.dat")))
+                                color: "#9ca3af"
+                                font.family: root.theme ? root.theme.monoFont : "Monospace"
+                                font.pixelSize: 10
+                            }
+                        }
+
+                        GhostButton {
+                            theme: root.theme
+                            variant: "ghost"
+                            buttonHeight: 30
+                            cornerRadius: 8
+                            pixelSize: 11
+                            iconName: (root.controller && root.controller.is_exporting_world) ? "loader" : "download"
+                            spinning: !!(root.controller && root.controller.is_exporting_world)
+                            enabledButton: !(root.controller && root.controller.is_exporting_world)
+                            text: (root.controller && root.controller.is_exporting_world)
+                                ? (root.theme ? root.theme.tr("worlds_exporting") : "Exportando...")
+                                : (root.theme ? root.theme.tr("worlds_export_zip") : "Exportar .zip")
+                            onClicked: {
+                                if (root.controller && root.instancesModel) {
+                                    root.controller.export_world_zip(root.instancesModel.selected_id, worldCard.modelData.folder_name)
+                                }
+                            }
+                        }
+
+                        GhostButton {
+                            theme: root.theme
+                            variant: "accent_subtle"
+                            buttonHeight: 30
+                            cornerRadius: 8
+                            pixelSize: 11
+                            iconName: "play"
+                            text: root.theme ? root.theme.tr("worlds_quick_join") : "Entrar al mundo"
+                            onClicked: {
+                                if (root.controller && root.instancesModel) {
+                                    root.controller.launch_world(root.instancesModel.selected_id, worldCard.modelData.folder_name)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Screenshots GridView
+            GridView {
+                id: screenshotsGrid
+                visible: root.kind === "screenshots" && root.filteredScreenshots.length > 0
+                anchors.fill: parent
+                anchors.margins: 16
+                cellWidth: Math.max(210, Math.floor(width / Math.max(1, Math.floor(width / 228))))
+                cellHeight: 168
+                clip: true
+                model: root.filteredScreenshots
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                delegate: Item {
+                    id: shotSlot
+                    required property var modelData
+                    width: screenshotsGrid.cellWidth
+                    height: screenshotsGrid.cellHeight
+
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: 5
+                        radius: 12
+                        color: shotHover.containsMouse ? "#14ffffff" : "#08ffffff"
+                        border.width: 1
+                        border.color: shotHover.containsMouse ? "#28ffffff" : "#14ffffff"
+                        clip: true
+
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            spacing: 6
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                radius: 8
+                                color: "#22000000"
+                                clip: true
+
+                                Image {
+                                    anchors.fill: parent
+                                    source: shotSlot.modelData.file_url || ""
+                                    fillMode: Image.PreserveAspectCrop
+                                    asynchronous: true
+                                    sourceSize.width: 400
+                                    sourceSize.height: 240
+                                }
+
+                                MouseArea {
+                                    id: shotHover
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        root.previewShotUrl = shotSlot.modelData.file_url || ""
+                                        root.previewShotName = shotSlot.modelData.filename || ""
+                                    }
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 4
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: shotSlot.modelData.filename || ""
+                                    color: "#d1d5db"
+                                    font.family: root.theme ? root.theme.monoFont : "Monospace"
+                                    font.pixelSize: 10
+                                    elide: Text.ElideMiddle
+                                }
+                                GhostButton {
+                                    theme: root.theme
+                                    compact: true
+                                    variant: "subtle"
+                                    buttonHeight: 24
+                                    cornerRadius: 6
+                                    iconName: "copy"
+                                    tooltipText: root.theme ? root.theme.tr("shots_copy_btn") : "Copiar imagen"
+                                    onClicked: {
+                                        if (root.controller && root.instancesModel) {
+                                            root.controller.copy_screenshot_to_clipboard(root.instancesModel.selected_id, shotSlot.modelData.filename)
+                                        }
+                                    }
+                                }
+                                GhostButton {
+                                    theme: root.theme
+                                    compact: true
+                                    variant: "danger"
+                                    buttonHeight: 24
+                                    cornerRadius: 6
+                                    iconName: "trash"
+                                    tooltipText: root.theme ? root.theme.tr("shots_delete_btn") : "Eliminar"
+                                    onClicked: {
+                                        if (root.controller && root.instancesModel) {
+                                            root.controller.delete_screenshot(root.instancesModel.selected_id, shotSlot.modelData.filename)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             ListView {
                 id: modsListView
-                visible: root.filteredMods.length > 0
+                visible: root.isPackKind && root.filteredMods.length > 0
                 anchors.fill: parent
                 anchors.margins: 16
                 spacing: 6
@@ -725,6 +1020,74 @@ Rectangle {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // Lightbox Preview for Screenshots
+    Rectangle {
+        visible: root.previewShotUrl.length > 0
+        anchors.fill: parent
+        z: 50
+        color: "#d9080a0f"
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: {
+                root.previewShotUrl = ""
+                root.previewShotName = ""
+            }
+        }
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 24
+            spacing: 12
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                Text {
+                    Layout.fillWidth: true
+                    text: root.previewShotName
+                    color: "#f3f4f6"
+                    font.family: root.theme ? root.theme.monoFont : "Monospace"
+                    font.pixelSize: 13
+                    elide: Text.ElideMiddle
+                }
+                GhostButton {
+                    theme: root.theme
+                    variant: "accent_subtle"
+                    buttonHeight: 32
+                    cornerRadius: 8
+                    iconName: "copy"
+                    text: root.theme ? root.theme.tr("shots_copy_btn") : "Copiar imagen"
+                    onClicked: {
+                        if (root.controller && root.instancesModel) {
+                            root.controller.copy_screenshot_to_clipboard(root.instancesModel.selected_id, root.previewShotName)
+                        }
+                    }
+                }
+                GhostButton {
+                    theme: root.theme
+                    compact: true
+                    variant: "ghost"
+                    buttonHeight: 32
+                    cornerRadius: 8
+                    iconName: "x"
+                    onClicked: {
+                        root.previewShotUrl = ""
+                        root.previewShotName = ""
+                    }
+                }
+            }
+
+            Image {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                source: root.previewShotUrl
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
             }
         }
     }

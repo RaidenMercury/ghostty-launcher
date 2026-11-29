@@ -111,7 +111,7 @@ fn main() {
         files.push(QResourceFile::new(&src).alias(&alias));
     }
 
-    CxxQtBuilder::new_qml_module(
+    let builder = CxxQtBuilder::new_qml_module(
         QmlModule::new("com.ghostty.launcher")
             .version(1, 0)
             .qml_files([
@@ -160,6 +160,16 @@ fn main() {
             ]),
     )
     .qrc_resources(files)
-    .files(["src/controller.rs", "src/instances_model.rs"])
+    .files([
+        "src/controller.rs",
+        "src/instances_model.rs",
+        "src/clipboard.rs",
+    ]);
+    // SAFETY: cc_builder only registers a local C++ source file for Qt clipboard access.
+    unsafe {
+        builder.cc_builder(|cc| {
+            cc.file("src/clipboard_helper.cpp");
+        })
+    }
     .build();
 }

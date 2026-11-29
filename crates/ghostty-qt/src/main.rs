@@ -1,4 +1,5 @@
 mod bridge;
+mod clipboard;
 mod controller;
 mod handlers;
 mod instances_model;

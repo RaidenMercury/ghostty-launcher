@@ -9,12 +9,15 @@ Rectangle {
     property var controller
     property var instancesModel
     property string currentTab: "instances"
+    property string currentSubKind: "mods"
+    property bool manageExpanded: true
     property string mascotMood: "idle"
     property int sessionSeconds: 0
     property bool accountMenuOpen: false
     property bool debugForcePlaying: false
 
     signal tabSelected(string tabId)
+    signal subKindSelected(string kind)
     signal openCreateInstance()
     signal openAccountModal()
     signal openLogsModal(string instanceId)
@@ -136,83 +139,174 @@ Rectangle {
                 model: [
                     { id: "instances", icon: "gamepad",  label: root.theme ? root.theme.tr("nav_instances") : "Estancias", shortcut: "1" },
                     { id: "discover",  icon: "compass",  label: root.theme ? root.theme.tr("nav_discover") : "Explorar",   shortcut: "2" },
-                    { id: "mods",      icon: "package",  label: root.theme ? root.theme.tr("nav_mods") : "Contenido",      shortcut: "3" },
+                    { id: "mods",      icon: "layers",   label: root.theme ? root.theme.tr("nav_mods") : "Administrar",    shortcut: "3" },
                     { id: "settings",  icon: "settings", label: root.theme ? root.theme.tr("nav_settings") : "Ajustes",    shortcut: "4" }
                 ]
 
-                delegate: Rectangle {
-                    id: navRow
+                delegate: ColumnLayout {
+                    id: navGroup
                     required property var modelData
                     readonly property bool isSelected: root.currentTab === modelData.id
+                    readonly property bool isManageItem: modelData.id === "mods"
 
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 38
-                    radius: 10
-                    color: isSelected
-                        ? (root.theme ? root.theme.accentSoft : "#2210b981")
-                        : (navArea.containsMouse ? (root.theme ? root.theme.controlBg : "#0affffff") : "transparent")
-                    border.width: 1
-                    border.color: isSelected
-                        ? (root.theme ? root.theme.accentBorder : "#4410b981")
-                        : "transparent"
+                    spacing: 4
 
-                    scale: navArea.pressed ? 0.975 : 1.0
-                    Behavior on scale {
-                        NumberAnimation { duration: root.theme ? root.theme.durPress : 110; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] }
-                    }
-                    Behavior on color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
-
-                    // Left active indicator pill
                     Rectangle {
-                        visible: navRow.isSelected
-                        width: 3
-                        height: 18
-                        radius: 1.5
-                        anchors.left: parent.left
-                        anchors.leftMargin: 4
-                        anchors.verticalCenter: parent.verticalCenter
-                        color: root.theme ? root.theme.accent : "#10b981"
+                        id: navRow
+                        readonly property bool isSelected: navGroup.isSelected
+
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 38
+                        radius: 10
+                        color: isSelected
+                            ? (root.theme ? root.theme.accentSoft : "#2210b981")
+                            : (navArea.containsMouse ? (root.theme ? root.theme.controlBg : "#0affffff") : "transparent")
+                        border.width: 1
+                        border.color: isSelected
+                            ? (root.theme ? root.theme.accentBorder : "#4410b981")
+                            : "transparent"
+
+                        scale: navArea.pressed ? 0.975 : 1.0
+                        Behavior on scale {
+                            NumberAnimation { duration: root.theme ? root.theme.durPress : 110; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] }
+                        }
+                        Behavior on color { ColorAnimation { duration: root.theme ? root.theme.durFast : 140 } }
+
+                        // Left active indicator pill
+                        Rectangle {
+                            visible: navRow.isSelected
+                            width: 3
+                            height: 18
+                            radius: 1.5
+                            anchors.left: parent.left
+                            anchors.leftMargin: 4
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: root.theme ? root.theme.accent : "#10b981"
+                        }
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 13
+                            anchors.rightMargin: 10
+                            spacing: 10
+
+                            Icon {
+                                width: 16; height: 16
+                                name: navGroup.modelData.icon
+                                color: navRow.isSelected
+                                    ? (root.theme ? root.theme.accent : "#10b981")
+                                    : (navArea.containsMouse ? "#f4f6f9" : "#9ca3af")
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: navGroup.modelData.label
+                                color: navRow.isSelected ? "#ffffff" : (navArea.containsMouse ? "#e2e7ef" : "#9ca3af")
+                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                                font.pixelSize: 13
+                                font.weight: navRow.isSelected ? Font.Medium : Font.Normal
+                                elide: Text.ElideRight
+                            }
+
+                            Icon {
+                                visible: navGroup.isManageItem
+                                width: 12; height: 12
+                                name: root.manageExpanded ? "chevron-down" : "chevron-right"
+                                color: navRow.isSelected ? (root.theme ? root.theme.accent : "#10b981") : "#6b7280"
+                            }
+
+                            Text {
+                                visible: !navGroup.isManageItem && navArea.containsMouse && !navRow.isSelected
+                                text: "⌥" + navGroup.modelData.shortcut
+                                color: "#6b7280"
+                                font.family: root.theme ? root.theme.monoFont : "Monospace"
+                                font.pixelSize: 10
+                            }
+                        }
+
+                        MouseArea {
+                            id: navArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (navGroup.isManageItem) {
+                                    if (root.currentTab === "mods") {
+                                        root.manageExpanded = !root.manageExpanded
+                                    } else {
+                                        root.manageExpanded = true
+                                        root.tabSelected("mods")
+                                    }
+                                } else {
+                                    root.tabSelected(navGroup.modelData.id)
+                                }
+                            }
+                        }
                     }
 
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 13
-                        anchors.rightMargin: 10
-                        spacing: 10
+                    // 1-level collapsible sub-tabs under "Administrar"
+                    ColumnLayout {
+                        visible: navGroup.isManageItem && root.manageExpanded
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 18
+                        spacing: 2
 
-                        Icon {
-                            width: 16; height: 16
-                            name: navRow.modelData.icon
-                            color: navRow.isSelected
-                                ? (root.theme ? root.theme.accent : "#10b981")
-                                : (navArea.containsMouse ? "#f4f6f9" : "#9ca3af")
+                        Repeater {
+                            model: [
+                                { id: "mods",          icon: "package",  label: root.theme ? root.theme.tr("sub_mods") : "Mods" },
+                                { id: "resourcepacks", icon: "palette",  label: root.theme ? root.theme.tr("sub_resourcepacks") : "Texturas" },
+                                { id: "shaderpacks",   icon: "sparkles", label: root.theme ? root.theme.tr("sub_shaders") : "Shaders" },
+                                { id: "worlds",        icon: "folder",   label: root.theme ? root.theme.tr("sub_worlds") : "Mundos" },
+                                { id: "screenshots",   icon: "image",    label: root.theme ? root.theme.tr("sub_screenshots") : "Capturas" }
+                            ]
+
+                            delegate: Rectangle {
+                                id: subRow
+                                required property var modelData
+                                readonly property bool isSubSelected: root.currentTab === "mods" && root.currentSubKind === modelData.id
+
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 30
+                                radius: 8
+                                color: isSubSelected
+                                    ? (root.theme ? root.theme.rgba(root.theme.accent, 0.14) : "#2210b981")
+                                    : (subArea.containsMouse ? (root.theme ? root.theme.controlBg : "#0affffff") : "transparent")
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 10
+                                    anchors.rightMargin: 8
+                                    spacing: 8
+
+                                    Icon {
+                                        width: 13; height: 13
+                                        name: subRow.modelData.icon
+                                        color: subRow.isSubSelected
+                                            ? (root.theme ? root.theme.accent : "#10b981")
+                                            : (subArea.containsMouse ? "#e2e7ef" : "#7c8594")
+                                    }
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: subRow.modelData.label
+                                        color: subRow.isSubSelected ? "#ffffff" : (subArea.containsMouse ? "#e2e7ef" : "#9ca3af")
+                                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                                        font.pixelSize: 12
+                                        font.weight: subRow.isSubSelected ? Font.Medium : Font.Normal
+                                        elide: Text.ElideRight
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: subArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.subKindSelected(subRow.modelData.id)
+                                }
+                            }
                         }
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: navRow.modelData.label
-                            color: navRow.isSelected ? "#ffffff" : (navArea.containsMouse ? "#e2e7ef" : "#9ca3af")
-                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                            font.pixelSize: 13
-                            font.weight: navRow.isSelected ? Font.Medium : Font.Normal
-                            elide: Text.ElideRight
-                        }
-
-                        Text {
-                            visible: navArea.containsMouse && !navRow.isSelected
-                            text: "⌥" + navRow.modelData.shortcut
-                            color: "#6b7280"
-                            font.family: root.theme ? root.theme.monoFont : "Monospace"
-                            font.pixelSize: 10
-                        }
-                    }
-
-                    MouseArea {
-                        id: navArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.tabSelected(navRow.modelData.id)
                     }
                 }
             }

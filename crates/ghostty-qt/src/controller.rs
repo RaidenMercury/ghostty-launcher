@@ -53,6 +53,9 @@ pub mod qobject {
         #[qproperty(bool, is_loading_mods)]
         #[qproperty(bool, is_checking_updates)]
         #[qproperty(bool, is_auditing_mods)]
+        #[qproperty(QString, worlds_json)]
+        #[qproperty(QString, screenshots_json)]
+        #[qproperty(bool, is_exporting_world)]
         #[qproperty(QString, discover_hits_json)]
         #[qproperty(QString, discover_notice)]
         #[qproperty(i32, discover_total_hits)]
@@ -172,6 +175,34 @@ pub mod qobject {
             self: Pin<&mut LauncherController>,
             instance_id: &QString,
         ) -> QString;
+        #[qinvokable]
+        fn load_instance_worlds(self: Pin<&mut LauncherController>, instance_id: &QString);
+        #[qinvokable]
+        fn export_world_zip(
+            self: Pin<&mut LauncherController>,
+            instance_id: &QString,
+            world_folder: &QString,
+        );
+        #[qinvokable]
+        fn launch_world(
+            self: Pin<&mut LauncherController>,
+            instance_id: &QString,
+            world_folder: &QString,
+        );
+        #[qinvokable]
+        fn load_instance_screenshots(self: Pin<&mut LauncherController>, instance_id: &QString);
+        #[qinvokable]
+        fn copy_screenshot_to_clipboard(
+            self: Pin<&mut LauncherController>,
+            instance_id: &QString,
+            filename: &QString,
+        );
+        #[qinvokable]
+        fn delete_screenshot(
+            self: Pin<&mut LauncherController>,
+            instance_id: &QString,
+            filename: &QString,
+        );
         #[qinvokable]
         fn open_launcher_folder(self: Pin<&mut LauncherController>);
         #[qinvokable]
@@ -685,6 +716,15 @@ impl qobject::LauncherController {
             AsyncUiUpdate::Burst(kind) => {
                 self.as_mut().trigger_burst(&QString::from(&kind));
             }
+            AsyncUiUpdate::WorldsLoaded(json) => {
+                self.as_mut().set_worlds_json(QString::from(&json));
+            }
+            AsyncUiUpdate::ExportingWorld(b) => {
+                self.as_mut().set_is_exporting_world(b);
+            }
+            AsyncUiUpdate::ScreenshotsLoaded(json) => {
+                self.as_mut().set_screenshots_json(QString::from(&json));
+            }
         }
     }
 
@@ -1088,6 +1128,189 @@ impl qobject::LauncherController {
             }
         }
         QString::from("")
+    }
+
+    pub fn load_instance_worlds(mut self: Pin<&mut Self>, instance_id: &QString) {
+        let id = instance_id.to_string();
+        if id.is_empty() {
+            self.as_mut().set_worlds_json(QString::from("[]"));
+            return;
+        }
+        let queue = self.rust().queue.clone();
+        util::shared_runtime().spawn(async move {
+            let list = tokio::task::spawn_blocking(move || {
+                ghostty_core::worlds::list_worlds(&id).unwrap_or_default()
+            })
+            .await
+            .unwrap_or_default();
+            let json = serde_json::to_string(&list).unwrap_or_else(|_| "[]".to_string());
+            queue.push_ui(AsyncUiUpdate::WorldsLoaded(json));
+        });
+    }
+
+    pub fn export_world_zip(
+        mut self: Pin<&mut Self>,
+        instance_id: &QString,
+        world_folder: &QString,
+    ) {
+        let id = instance_id.to_string();
+        let world = world_folder.to_string();
+        if id.is_empty() || world.is_empty() || *self.is_exporting_world() {
+            return;
+        }
+        if self.playing_instance_id().to_string() == id
+            || self.launching_instance_id().to_string() == id
+        {
+            self.as_mut().show_toast(
+                &QString::from("error"),
+                &QString::from(tr_bi("Instancia en ejecución", "Instance running")),
+                &QString::from(tr_bi(
+                    "Cierra Minecraft antes de respaldar este mundo.",
+                    "Close Minecraft before backing up this world.",
+                )),
+            );
+            return;
+        }
+        self.as_mut().set_is_exporting_world(true);
+        let queue = self.rust().queue.clone();
+        util::shared_runtime().spawn(async move {
+            let res = ghostty_core::worlds::export_world_zip(&id, &world).await;
+            queue.push_ui(AsyncUiUpdate::ExportingWorld(false));
+            match res {
+                Ok(path) => {
+                    let fname = path
+                        .file_name()
+                        .map(|n| n.to_string_lossy().to_string())
+                        .unwrap_or_default();
+                    queue.push_ui(AsyncUiUpdate::Toast {
+                        kind: "success".to_string(),
+                        title: tr_bi("Mundo exportado", "World exported").to_string(),
+                        message: fname,
+                    });
+                }
+                Err(e) => {
+                    queue.push_ui(AsyncUiUpdate::Toast {
+                        kind: "error".to_string(),
+                        title: tr_bi("Error al exportar mundo", "World export failed").to_string(),
+                        message: e,
+                    });
+                }
+            }
+        });
+    }
+
+    pub fn launch_world(mut self: Pin<&mut Self>, instance_id: &QString, world_folder: &QString) {
+        if *self.is_launching()
+            || !self.launching_instance_id().to_string().is_empty()
+            || !self.playing_instance_id().to_string().is_empty()
+        {
+            return;
+        }
+        let target_id = instance_id.to_string();
+        let world = world_folder.to_string();
+        if target_id.is_empty() || world.is_empty() {
+            return;
+        }
+        let Some(instance) = game::find_instance_by_id(&target_id) else {
+            return;
+        };
+        if !ghostty_core::worlds::supports_quick_play_singleplayer(&instance.mc_version) {
+            self.as_mut().show_toast(
+                &QString::from("info"),
+                &QString::from(tr_bi(
+                    "Quick Join requiere 1.20+",
+                    "Quick Join requires 1.20+",
+                )),
+                &QString::from(tr_bi(
+                    "Iniciando Minecraft normalmente...",
+                    "Launching Minecraft normally...",
+                )),
+            );
+            self.as_mut().launch_instance(instance_id);
+            return;
+        }
+        let starting = tr_bi("Entrando a", "Joining");
+        self.as_mut().rust_mut().log_buffer.clear();
+        self.as_mut().set_logs_json(QString::from("[]"));
+        self.as_mut().set_is_launching(true);
+        self.as_mut()
+            .set_launching_instance_id(QString::from(&target_id));
+        self.as_mut().set_playing_instance_id(QString::from(""));
+        self.as_mut().set_launch_progress(2);
+        self.as_mut()
+            .set_launch_status(QString::from(&format!("{starting} {world}...")));
+        self.as_mut().trigger_burst(&QString::from("launch"));
+        game::launch_instance_with_args_async(
+            self.rust().queue.clone(),
+            instance,
+            vec!["--quickPlaySingleplayer".to_string(), world],
+        );
+    }
+
+    pub fn load_instance_screenshots(mut self: Pin<&mut Self>, instance_id: &QString) {
+        let id = instance_id.to_string();
+        if id.is_empty() {
+            self.as_mut().set_screenshots_json(QString::from("[]"));
+            return;
+        }
+        let queue = self.rust().queue.clone();
+        util::shared_runtime().spawn(async move {
+            let list = tokio::task::spawn_blocking(move || {
+                ghostty_core::worlds::list_screenshots(&id).unwrap_or_default()
+            })
+            .await
+            .unwrap_or_default();
+            let json = serde_json::to_string(&list).unwrap_or_else(|_| "[]".to_string());
+            queue.push_ui(AsyncUiUpdate::ScreenshotsLoaded(json));
+        });
+    }
+
+    pub fn copy_screenshot_to_clipboard(
+        mut self: Pin<&mut Self>,
+        instance_id: &QString,
+        filename: &QString,
+    ) {
+        let id = instance_id.to_string();
+        let name = filename.to_string();
+        if let Ok(list) = ghostty_core::worlds::list_screenshots(&id) {
+            if let Some(shot) = list.into_iter().find(|s| s.filename == name) {
+                if crate::clipboard::copy_image_to_clipboard(&shot.file_path) {
+                    self.as_mut().show_toast(
+                        &QString::from("success"),
+                        &QString::from(tr_bi("Captura copiada", "Screenshot copied")),
+                        &QString::from(&name),
+                    );
+                    return;
+                }
+            }
+        }
+        self.as_mut().show_toast(
+            &QString::from("error"),
+            &QString::from(tr_bi("No se pudo copiar", "Copy failed")),
+            &QString::from(&name),
+        );
+    }
+
+    pub fn delete_screenshot(mut self: Pin<&mut Self>, instance_id: &QString, filename: &QString) {
+        let id = instance_id.to_string();
+        let name = filename.to_string();
+        match ghostty_core::worlds::delete_screenshot(&id, &name) {
+            Ok(()) => {
+                self.as_mut().show_toast(
+                    &QString::from("success"),
+                    &QString::from(tr_bi("Captura eliminada", "Screenshot deleted")),
+                    &QString::from(&name),
+                );
+                self.as_mut().load_instance_screenshots(instance_id);
+            }
+            Err(e) => {
+                self.as_mut().show_toast(
+                    &QString::from("error"),
+                    &QString::from(tr_bi("Error al eliminar", "Delete failed")),
+                    &QString::from(&e),
+                );
+            }
+        }
     }
 
     pub fn open_launcher_folder(self: Pin<&mut Self>) {

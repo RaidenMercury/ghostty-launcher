@@ -6,7 +6,7 @@ QtObject {
         // Navigation & Header
         nav_instances: "Estancias",
         nav_discover: "Explorar",
-        nav_mods: "Contenido",
+        nav_mods: "Administrar",
         nav_settings: "Ajustes",
         new_instance: "Nueva Estancia",
         in_game_dot: "En partida · ",
@@ -554,13 +554,30 @@ QtObject {
         horizon_releases_sub: "Historial reciente publicado en horizon-rust/horizon",
         horizon_releases_empty: "Consultando releases recientes de horizon-rust/horizon...",
         horizon_prerelease_badge: "PRE-RELEASE",
-        horizon_open_release: "Ver release"
+        horizon_open_release: "Ver release",
+        sub_mods: "Mods",
+        sub_resourcepacks: "Texturas",
+        sub_shaders: "Shaders",
+        sub_worlds: "Mundos",
+        sub_screenshots: "Capturas",
+        worlds_empty: "No hay mundos en saves/ para esta instancia.",
+        worlds_quick_join: "Entrar al mundo",
+        worlds_export_zip: "Exportar .zip",
+        worlds_exporting: "Exportando...",
+        worlds_no_level_dat: "Sin level.dat",
+        worlds_count_caps: "MUNDOS",
+        shots_empty: "No hay capturas en screenshots/ todavía.",
+        shots_copy_btn: "Copiar imagen",
+        shots_delete_btn: "Eliminar",
+        shots_open_folder_btn: "Abrir carpeta",
+        shots_count_caps: "CAPTURAS",
+        refresh_btn: "Actualizar"
     })
 
     readonly property var _en: ({
         nav_instances: "Instances",
         nav_discover: "Discover",
-        nav_mods: "Content",
+        nav_mods: "Manage",
         nav_settings: "Settings",
         new_instance: "New Instance",
         in_game_dot: "In game · ",
@@ -1093,7 +1110,24 @@ QtObject {
         horizon_releases_sub: "Recent changelog published on horizon-rust/horizon",
         horizon_releases_empty: "Fetching recent releases from horizon-rust/horizon...",
         horizon_prerelease_badge: "PRE-RELEASE",
-        horizon_open_release: "View release"
+        horizon_open_release: "View release",
+        sub_mods: "Mods",
+        sub_resourcepacks: "Textures",
+        sub_shaders: "Shaders",
+        sub_worlds: "Worlds",
+        sub_screenshots: "Screenshots",
+        worlds_empty: "No worlds found in saves/ for this instance.",
+        worlds_quick_join: "Quick Join",
+        worlds_export_zip: "Export .zip",
+        worlds_exporting: "Exporting...",
+        worlds_no_level_dat: "No level.dat",
+        worlds_count_caps: "WORLDS",
+        shots_empty: "No screenshots in screenshots/ yet.",
+        shots_copy_btn: "Copy image",
+        shots_delete_btn: "Delete",
+        shots_open_folder_btn: "Open folder",
+        shots_count_caps: "SCREENSHOTS",
+        refresh_btn: "Refresh"
     })
 
     function tr(lang, key) {

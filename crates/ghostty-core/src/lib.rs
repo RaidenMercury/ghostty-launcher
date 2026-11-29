@@ -19,6 +19,7 @@ pub mod presets;
 pub mod security;
 pub mod thumbnails;
 pub mod versions;
+pub mod worlds;
 
 use std::sync::OnceLock;
 use std::time::Duration;
