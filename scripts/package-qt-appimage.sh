@@ -2,9 +2,14 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+APP_VERSION="${APP_VERSION:-$(awk -F'"' '/^version *= *"/ {print $2; exit}' "$ROOT_DIR/crates/ghostty-qt/Cargo.toml")}"
+if [[ -z "$APP_VERSION" ]]; then
+  echo "[error] No se pudo leer APP_VERSION desde crates/ghostty-qt/Cargo.toml" >&2
+  exit 1
+fi
 APPDIR="$ROOT_DIR/target/release/bundle/appimage/GhosttyLauncher-Qt.AppDir"
 OUT_DIR="$ROOT_DIR/target/release/bundle/appimage"
-OUT_APPIMAGE="$OUT_DIR/GhosttyLauncher-Qt_0.1.2_amd64.AppImage"
+OUT_APPIMAGE="$OUT_DIR/GhosttyLauncher-Qt_${APP_VERSION}_amd64.AppImage"
 BIN_SRC="$ROOT_DIR/target/release/ghostty-qt"
 
 LINUXDEPLOY="${LINUXDEPLOY_BIN:-$HOME/.cache/tauri/linuxdeploy-07333c6-x86_64.AppImage}"
@@ -69,8 +74,8 @@ find "$APPDIR/usr/plugins/platforms" -type f -name '*.so' \
   ! -name 'libqminimal.so' \
   -delete
 
-# Módulos QML usados por Ghostty Launcher (incluyendo Qt/labs/folderlistmodel para diálogos)
-for qmlmod in QtQml QtQuick QtCore Qt/labs/folderlistmodel; do
+# Módulos QML usados por Ghostty Launcher
+for qmlmod in QtQml QtQuick QtCore; do
   if [[ -d "$QT_QML/$qmlmod" ]]; then
     mkdir -p "$APPDIR/usr/qml/$(dirname "$qmlmod")"
     cp -r "$QT_QML/$qmlmod" "$APPDIR/usr/qml/$(dirname "$qmlmod")/"

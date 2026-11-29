@@ -158,7 +158,14 @@ Rectangle {
                         text: root.hasPendingChanges
                             ? (root.theme ? root.theme.tr("save_changes") : "Guardar")
                             : (root.theme ? root.theme.tr("settings_saved_state") : "Guardado")
-                        onClicked: { root.saveAll(); if (root.hasPendingChanges === false) root.closeRequested() }
+                        onClicked: {
+                            if (!root.hasPendingChanges) {
+                                root.closeRequested()
+                                return
+                            }
+                            root.saveAll()
+                            if (root.hasPendingChanges === false) root.closeRequested()
+                        }
                     }
                     GhostButton {
                         theme: root.theme; compact: true; buttonHeight: 34; cornerRadius: 9; iconName: "close"; pixelSize: 12
@@ -222,7 +229,6 @@ Rectangle {
                         discordEnabled: root.discordEnabled; discordDetails: root.discordDetails; discordState: root.discordState
                         concurrentDownloads: root.concurrentDownloads
                         onUpdateJavaPath: function(p) { root.selectedJavaPath = p; root.hasPendingChanges = true }
-                        onUpdateVendor: function(v) { root.selectedJavaVendor = v; root.hasPendingChanges = true }
                         onUpdateMinRam: function(mb) { root.minRamMb = mb; root.hasPendingChanges = true }
                         onUpdateMaxRam: function(mb) { root.maxRamMb = mb; root.hasPendingChanges = true }
                         onUpdateJvmArgs: function(a) { root.jvmArgs = a; root.hasPendingChanges = true }

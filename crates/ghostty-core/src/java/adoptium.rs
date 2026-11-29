@@ -106,21 +106,31 @@ async fn install_kind(
         .get("link")
         .and_then(|v| v.as_str())
         .ok_or("Paquete sin URL de descarga")?;
+    crate::security::validate_download_url(link, &[])?;
     let checksum = package
         .get("checksum")
         .and_then(|v| v.as_str())
         .ok_or("Paquete sin checksum")?
         .to_lowercase();
-    let name = package
+    let raw_name = package
         .get("name")
         .and_then(|v| v.as_str())
         .ok_or("Paquete sin nombre")?;
+    let name = crate::security::validate_single_segment(raw_name)?;
+
+    let mut dl_policy = crate::security::DownloadPolicy::public_https(1024 * 1024 * 1024);
+    dl_policy.timeout_secs = 600;
+    let dl_client = crate::security::build_policy_http_client(&dl_policy)?;
 
     let root = LauncherManager::get_root_dir()?.join("runtimes");
     fs::create_dir_all(&root).map_err(|e| e.to_string())?;
 
     let archive = root.join(format!(".download-{name}"));
-    download_verified(&client, link, &archive, &checksum, major, app).await?;
+    let _ = fs::remove_file(&archive);
+    if let Err(err) = download_verified(&dl_client, link, &archive, &checksum, major, app).await {
+        let _ = fs::remove_file(&archive);
+        return Err(err);
+    }
 
     if let Some(sink) = app {
         GameEngine::emit_progress(
@@ -136,7 +146,11 @@ async fn install_kind(
         fs::remove_dir_all(&dest).map_err(|e| e.to_string())?;
     }
     fs::create_dir_all(&dest).map_err(|e| e.to_string())?;
-    extract(&archive, &dest, name)?;
+    if let Err(err) = extract(&archive, &dest, name) {
+        let _ = fs::remove_file(&archive);
+        let _ = fs::remove_dir_all(&dest);
+        return Err(err);
+    }
     let _ = fs::remove_file(&archive);
 
     let binary = find_java_binary(&dest, 6).ok_or("El paquete no contiene bin/java")?;
@@ -166,6 +180,7 @@ async fn download_verified(
     if !response.status().is_success() {
         return Err(format!("HTTP {} descargando Java", response.status()));
     }
+    crate::security::validate_download_url(response.url().as_str(), &[])?;
 
     let total_bytes = response.content_length().unwrap_or(0);
     let mut downloaded_bytes: u64 = 0;

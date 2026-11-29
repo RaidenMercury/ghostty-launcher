@@ -108,12 +108,13 @@ pub async fn apply_fps_preset(
                 filename: format!("{} ({})", slug, preset.display_name()),
             }));
 
-            let versions = ModrinthClient::get_project_versions(
+            let mut versions = ModrinthClient::get_project_versions(
                 slug,
                 Some(&loader_lower),
                 Some(&instance.mc_version),
             )
             .await?;
+            crate::modrinth::sort_versions_by_stability_and_date(&mut versions);
 
             let Some(ver) = versions.into_iter().next() else {
                 return Err(format!(

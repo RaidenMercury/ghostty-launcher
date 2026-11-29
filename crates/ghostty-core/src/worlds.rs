@@ -523,9 +523,16 @@ pub fn import_schematic(instance_id: &str, src_path: &Path) -> Result<String, St
     if !is_valid_instance_id(instance_id) {
         return Err("ID de instancia inválido".to_string());
     }
+    const MAX_SCHEMATIC_BYTES: u64 = 64 * 1024 * 1024;
     let src_meta = fs::symlink_metadata(src_path).map_err(|e| e.to_string())?;
     if src_meta.file_type().is_symlink() || !src_meta.is_file() {
         return Err("Archivo schematic inválido".to_string());
+    }
+    if src_meta.len() > MAX_SCHEMATIC_BYTES {
+        return Err(format!(
+            "El archivo schematic excede el límite máximo permitido de 64 MiB ({} bytes)",
+            src_meta.len()
+        ));
     }
     let filename = src_path
         .file_name()

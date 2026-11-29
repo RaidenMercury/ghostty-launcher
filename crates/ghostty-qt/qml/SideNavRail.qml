@@ -432,8 +432,8 @@ Rectangle {
 
                 PlayerHead {
                     width: 30; height: 30
-                    username: root.controller ? root.controller.active_account_name : "GhostPlayer"
-                    skinUrl: root.activeAccountSkin
+                    username: root.accountsList.length > 0 && root.controller ? root.controller.active_account_name : ""
+                    skinUrl: root.accountsList.length > 0 ? root.activeAccountSkin : ""
                     theme: root.theme
                 }
 
@@ -442,8 +442,10 @@ Rectangle {
                     spacing: 1
                     Text {
                         Layout.fillWidth: true
-                        text: root.controller ? root.controller.active_account_name : "GhostPlayer"
-                        color: "#f4f6f9"
+                        text: root.accountsList.length > 0 && root.controller
+                            ? root.controller.active_account_name
+                            : (root.theme ? root.theme.tr("acc_setup_needed") : "Sin cuenta")
+                        color: root.accountsList.length > 0 ? "#f4f6f9" : "#d1d5db"
                         font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                         font.pixelSize: 12
                         font.weight: Font.DemiBold
@@ -451,8 +453,10 @@ Rectangle {
                     }
                     Text {
                         Layout.fillWidth: true
-                        text: root.controller ? root.controller.active_account_type : "Offline"
-                        color: (root.controller && root.controller.active_account_type === "Microsoft")
+                        text: root.accountsList.length > 0 && root.controller
+                            ? root.controller.active_account_type
+                            : (root.theme ? root.theme.tr("acc_setup_sub") : "Añadir cuenta")
+                        color: (root.accountsList.length > 0 && root.controller && root.controller.active_account_type === "Microsoft")
                             ? (root.theme ? root.theme.accent : "#10b981")
                             : "#9ca3af"
                         font.family: root.theme ? root.theme.bodyFont : "Sans Serif"

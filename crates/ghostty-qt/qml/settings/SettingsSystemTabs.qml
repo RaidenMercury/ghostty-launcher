@@ -21,7 +21,6 @@ ColumnLayout {
     property int quickJavaMajor: 21
 
     signal updateJavaPath(string p)
-    signal updateVendor(string v)
     signal updateMinRam(int mb)
     signal updateMaxRam(int mb)
     signal updateJvmArgs(string a)

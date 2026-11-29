@@ -262,6 +262,7 @@ ApplicationWindow {
         else if (instanceSettingsModal.isOpen) instanceSettingsModal.isOpen = false
         else if (createModal.isOpen) createModal.isOpen = false
         else if (accountModal.isOpen) accountModal.isOpen = false
+        else if (controller.active_tab === "discover" && discoverView.selectedHitForVersions !== null) discoverView.selectedHitForVersions = null
         else if (controller.active_tab !== "instances") window.switchTab("instances")
     }}
     Shortcut { sequence: "Alt+1"; onActivated: window.switchTab("instances") }
@@ -425,6 +426,7 @@ ApplicationWindow {
             }
 
             DiscoverView {
+                id: discoverView
                 anchors.fill: parent
                 anchors.margins: 16
                 visible: controller.active_tab === "discover"
@@ -499,7 +501,6 @@ ApplicationWindow {
         id: accountModal
         theme: theme
         controller: controller
-        blurSource: mainBodyArea
         onRequestSkinPicker: {
             modalFilePicker.pickerMode = "skin"
             modalFilePicker.initialKind = "skin"
@@ -515,7 +516,6 @@ ApplicationWindow {
         id: createModal
         theme: theme
         controller: controller
-        blurSource: mainBodyArea
     }
 
     InstanceSettingsModal {
@@ -523,7 +523,6 @@ ApplicationWindow {
         theme: theme
         controller: controller
         instancesModel: instancesModel
-        blurSource: mainBodyArea
         onRequestIconPicker: {
             modalFilePicker.pickerMode = "icon"
             modalFilePicker.initialKind = "icon"
@@ -549,14 +548,12 @@ ApplicationWindow {
         theme: theme
         controller: controller
         instancesModel: instancesModel
-        blurSource: mainBodyArea
     }
 
     JavaManagerModal {
         id: javaManagerModal
         theme: theme
         controller: controller
-        blurSource: mainBodyArea
     }
 
     FilePickerModal {
@@ -564,7 +561,6 @@ ApplicationWindow {
         property string pickerMode: ""
         theme: theme
         controller: controller
-        blurSource: mainBodyArea
         z: 140
         onFileSelected: function(filePath) {
             if (pickerMode === "skin") {
@@ -586,7 +582,6 @@ ApplicationWindow {
     ConfirmModal {
         id: confirmModal
         theme: theme
-        blurSource: mainBodyArea
     }
 
     ContextMenu {

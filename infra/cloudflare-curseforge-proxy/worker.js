@@ -21,6 +21,10 @@ const ALLOWED_FILES_PARAMS = new Set([
   "modLoaderType",
 ]);
 const NUMERIC_ID_RE = /^[1-9]\d{0,11}$/;
+const RATE_LIMIT_MAX = 60;
+const RATE_LIMIT_WINDOW_S = 60;
+const SEARCH_CACHE_TTL_S = 180;
+const FILES_CACHE_TTL_S = 180;
 
 function jsonResponse(body, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
@@ -31,6 +35,45 @@ function jsonResponse(body, status = 200, extraHeaders = {}) {
       ...extraHeaders,
     },
   });
+}
+
+async function checkRateLimit(request, ctx) {
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  const nowSec = Math.floor(Date.now() / 1000);
+  const windowId = Math.floor(nowSec / RATE_LIMIT_WINDOW_S);
+  const retryAfter = Math.max(1, (windowId + 1) * RATE_LIMIT_WINDOW_S - nowSec);
+  const cache = caches.default;
+  const cacheKey = new Request(
+    `https://ratelimit.internal/ip/${encodeURIComponent(ip)}/${windowId}`,
+    { method: "GET" }
+  );
+
+  const cached = await cache.match(cacheKey);
+  const current = cached ? Number.parseInt(await cached.text(), 10) || 0 : 0;
+  if (current >= RATE_LIMIT_MAX) {
+    return jsonResponse(
+      { error: "Rate limit exceeded" },
+      429,
+      {
+        "Retry-After": String(retryAfter),
+        "X-RateLimit-Limit": String(RATE_LIMIT_MAX),
+        "X-RateLimit-Remaining": "0",
+      }
+    );
+  }
+
+  const next = current + 1;
+  ctx.waitUntil(
+    cache.put(
+      cacheKey,
+      new Response(String(next), {
+        headers: {
+          "Cache-Control": `public, max-age=${RATE_LIMIT_WINDOW_S}`,
+        },
+      })
+    )
+  );
+  return null;
 }
 
 function clampInt(val, min, max, fallback) {
@@ -100,6 +143,11 @@ export default {
       });
     }
 
+    const rateLimited = await checkRateLimit(request, ctx);
+    if (rateLimited) {
+      return rateLimited;
+    }
+
     // 1. GET /v1/mods/search
     if (request.method === "GET" && path === "/v1/mods/search") {
       const out = new URLSearchParams();
@@ -115,7 +163,7 @@ export default {
         }
       }
       const target = `${UPSTREAM_BASE}/mods/search?${out.toString()}`;
-      return forwardGet(target, apiKey, 300, ctx);
+      return forwardGet(target, apiKey, SEARCH_CACHE_TTL_S, ctx);
     }
 
     // 2. GET /v1/mods/:modId/files
@@ -138,7 +186,7 @@ export default {
       }
       const qs = out.toString();
       const target = `${UPSTREAM_BASE}/mods/${modId}/files${qs ? `?${qs}` : ""}`;
-      return forwardGet(target, apiKey, 300, ctx);
+      return forwardGet(target, apiKey, FILES_CACHE_TTL_S, ctx);
     }
 
     // 3. GET /v1/mods/:modId/files/:fileId/download-url

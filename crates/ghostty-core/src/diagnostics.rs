@@ -291,6 +291,55 @@ fn detect_system_ram_mb() -> u32 {
             }
         }
     }
+    #[cfg(target_os = "macos")]
+    {
+        if let Ok(out) = std::process::Command::new("sysctl")
+            .args(["-n", "hw.memsize"])
+            .output()
+        {
+            if out.status.success() {
+                if let Ok(bytes) = String::from_utf8_lossy(&out.stdout).trim().parse::<u64>() {
+                    return (bytes / (1024 * 1024)).max(2048) as u32;
+                }
+            }
+        }
+    }
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        if let Ok(out) = std::process::Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-Command",
+                "(Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory",
+            ])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+        {
+            if out.status.success() {
+                if let Ok(bytes) = String::from_utf8_lossy(&out.stdout).trim().parse::<u64>() {
+                    return (bytes / (1024 * 1024)).max(2048) as u32;
+                }
+            }
+        }
+        if let Ok(out) = std::process::Command::new("wmic")
+            .args(["computersystem", "get", "TotalPhysicalMemory", "/value"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+        {
+            if out.status.success() {
+                let text = String::from_utf8_lossy(&out.stdout);
+                for line in text.lines() {
+                    if let Some(val) = line.trim().strip_prefix("TotalPhysicalMemory=") {
+                        if let Ok(bytes) = val.trim().parse::<u64>() {
+                            return (bytes / (1024 * 1024)).max(2048) as u32;
+                        }
+                    }
+                }
+            }
+        }
+    }
     16384
 }
 

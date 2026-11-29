@@ -51,12 +51,8 @@ jobs:
           modules: 'qtimageformats'
           cache: true
 
-      - name: Check i18n & QML lint
-        run: |
-          python3 scripts/check-qml-i18n.py
-          QMAKE_BIN="$(command -v qmake6 || command -v qmake)"
-          QML_LINT="$("$QMAKE_BIN" -query QT_INSTALL_BINS)/qmllint"
-          "$QML_LINT" crates/ghostty-qt/qml/*.qml crates/ghostty-qt/qml/atoms/*.qml crates/ghostty-qt/qml/settings/*.qml
+      - name: Check i18n
+        run: python3 scripts/check-qml-i18n.py
 
       - name: Formatting, Clippy & Tests
         run: |
@@ -68,6 +64,16 @@ jobs:
         env:
           CURSEFORGE_PROXY_URL: ${{ vars.CURSEFORGE_PROXY_URL }}
         run: cargo build -p ghostty-qt --release
+
+      - name: QML lint
+        run: |
+          QMAKE_BIN="$(command -v qmake6 || command -v qmake)"
+          QML_LINT="$("$QMAKE_BIN" -query QT_INSTALL_BINS)/qmllint"
+          QML_IMPORT_ARGS=()
+          if [[ -d target/cxxqt/qml_modules ]]; then
+            QML_IMPORT_ARGS+=(-I target/cxxqt/qml_modules)
+          fi
+          "$QML_LINT" "${QML_IMPORT_ARGS[@]}" crates/ghostty-qt/qml/*.qml crates/ghostty-qt/qml/atoms/*.qml crates/ghostty-qt/qml/settings/*.qml
 
       - name: Cache linuxdeploy tools
         id: cache-linuxdeploy
@@ -263,6 +269,9 @@ jobs:
           modules: 'qtimageformats'
           cache: true
 
+      - name: Run tests
+        run: cargo test -p ghostty-core
+
       - name: Build release binary
         env:
           CURSEFORGE_PROXY_URL: ${{ vars.CURSEFORGE_PROXY_URL }}
@@ -306,6 +315,10 @@ jobs:
           SectionEnd
           "@
           Set-Content -Path "installer.nsi" -Value $nsi -Encoding UTF8
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+            choco install nsis -y
+            $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
+          }
           makensis installer.nsi
 
       - name: Upload Windows packages
@@ -334,6 +347,9 @@ jobs:
           version: '6.8.*'
           modules: 'qtimageformats'
           cache: true
+
+      - name: Run tests
+        run: cargo test -p ghostty-core
 
       - name: Build release binary
         env:
@@ -366,6 +382,7 @@ jobs:
           EOF
 
           macdeployqt "$APP" -qmldir=crates/ghostty-qt/qml -always-overwrite
+          codesign --force --deep --sign - "$APP"
           hdiutil create -volname "Ghostty Launcher" \
             -srcfolder "$APP" \
             -ov -format UDZO \
@@ -397,6 +414,7 @@ jobs:
             -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.flatpak' \
             -o -name '*.exe' -o -name '*.zip' -o -name '*.dmg' \
           \) -exec cp {} release-assets/ \;
+          (cd release-assets && sha256sum * > SHA256SUMS.txt)
           ls -lh release-assets/
 
       - name: Publish Release

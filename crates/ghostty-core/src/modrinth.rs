@@ -317,7 +317,7 @@ fn validate_version_compatibility(
     Ok(())
 }
 
-fn sort_versions_by_stability_and_date(vers: &mut [ModrinthVersion]) {
+pub(crate) fn sort_versions_by_stability_and_date(vers: &mut [ModrinthVersion]) {
     vers.sort_by(|a, b| {
         let type_score = |v: &ModrinthVersion| match v.version_type.as_str() {
             "release" => 3,

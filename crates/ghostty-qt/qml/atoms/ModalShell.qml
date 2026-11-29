@@ -8,7 +8,6 @@ Item {
     anchors.fill: parent
     z: 120
     property var theme
-    property Item blurSource: null
     property bool isOpen: false
     property real modalWidth: 680
     property real modalMaxHeight: 620
@@ -35,7 +34,6 @@ Item {
     BackdropBlur {
         anchors.fill: parent
         theme: root.theme
-        sourceItem: root.blurSource
         active: root.visible
         scrimOpacity: 0.78
     }

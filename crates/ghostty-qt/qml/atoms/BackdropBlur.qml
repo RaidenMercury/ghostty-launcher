@@ -5,7 +5,6 @@ import QtQuick
 Item {
     id: root
     property var theme
-    property Item sourceItem: null
     property bool active: true
     property real blurAmount: 0.58
     property int blurMax: 28

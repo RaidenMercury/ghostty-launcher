@@ -281,6 +281,7 @@ fn find_java(min_major: u32) -> Result<std::path::PathBuf, String> {
 }
 
 async fn download(url: &str, dest: &Path) -> Result<(), String> {
+    crate::security::validate_download_url(url, &[])?;
     let policy = crate::security::DownloadPolicy::public_https(512 * 1024 * 1024);
     crate::security::download_verified_to_file(
         &policy,

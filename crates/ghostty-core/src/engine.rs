@@ -353,6 +353,7 @@ impl GameEngine {
                             );
                             let total_missing = missing.len();
                             let chunk_size = 24;
+                            let mut failed_assets: Vec<String> = Vec::new();
                             for (chunk_idx, chunk) in missing.chunks(chunk_size).enumerate() {
                                 let current_done =
                                     std::cmp::min((chunk_idx + 1) * chunk_size, total_missing);
@@ -374,13 +375,32 @@ impl GameEngine {
                                     );
                                     let dest = objects_dir.join(&prefix).join(&hash);
                                     let c = client.clone();
-                                    tasks.push(tokio::spawn(async move {
-                                        let _ = Self::download_if_needed(&c, &url, &dest, Some(&hash)).await;
-                                    }));
+                                    tasks.push((
+                                        hash.clone(),
+                                        tokio::spawn(async move {
+                                            Self::download_if_needed(&c, &url, &dest, Some(&hash)).await
+                                        }),
+                                    ));
                                 }
-                                for t in tasks {
-                                    let _ = t.await;
+                                for (hash, t) in tasks {
+                                    match t.await {
+                                        Ok(Ok(())) => {}
+                                        Ok(Err(e)) => failed_assets.push(format!("{hash}: {e}")),
+                                        Err(e) => failed_assets.push(format!("{hash}: tarea interrumpida ({e})")),
+                                    }
                                 }
+                            }
+                            if !failed_assets.is_empty() {
+                                let sample = failed_assets
+                                    .iter()
+                                    .take(3)
+                                    .cloned()
+                                    .collect::<Vec<_>>()
+                                    .join("; ");
+                                return Err(format!(
+                                    "Falló la descarga de {} asset(s) vanilla ({sample})",
+                                    failed_assets.len()
+                                ));
                             }
                         }
                     }
@@ -542,6 +562,8 @@ impl GameEngine {
                         .send()
                         .await
                         .map_err(|e| e.to_string())?
+                        .error_for_status()
+                        .map_err(|e| format!("Error HTTP consultando versiones de Fabric: {e}"))?
                         .json()
                         .await
                         .map_err(|e| e.to_string())?;
@@ -564,6 +586,8 @@ impl GameEngine {
                 .send()
                 .await
                 .map_err(|e| format!("Error descargando perfil Fabric: {}", e))?
+                .error_for_status()
+                .map_err(|e| format!("Error HTTP descargando perfil Fabric: {}", e))?
                 .json()
                 .await
                 .map_err(|e| e.to_string())?;
@@ -610,6 +634,8 @@ impl GameEngine {
                         .send()
                         .await
                         .map_err(|e| e.to_string())?
+                        .error_for_status()
+                        .map_err(|e| format!("Error HTTP consultando versiones de Quilt: {e}"))?
                         .json()
                         .await
                         .map_err(|e| e.to_string())?;
@@ -632,6 +658,8 @@ impl GameEngine {
                 .send()
                 .await
                 .map_err(|e| format!("Error descargando perfil Quilt: {}", e))?
+                .error_for_status()
+                .map_err(|e| format!("Error HTTP descargando perfil Quilt: {}", e))?
                 .json()
                 .await
                 .map_err(|e| e.to_string())?;

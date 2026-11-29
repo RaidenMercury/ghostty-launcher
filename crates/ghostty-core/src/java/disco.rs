@@ -563,6 +563,7 @@ pub async fn install_package(pkg: JavaBuildPackage) -> Result<SystemJavaInfo, St
         (uri, pkg.filename.clone(), pkg.checksum.clone(), pkg.checksum_type.clone())
     } else {
         let info_url = if !pkg.pkg_info_uri.is_empty() {
+            crate::security::validate_download_url(&pkg.pkg_info_uri, &[])?;
             pkg.pkg_info_uri.clone()
         } else {
             format!("https://api.foojay.io/disco/v3.0/ids/{}", pkg.id)
@@ -607,7 +608,11 @@ pub async fn install_package(pkg: JavaBuildPackage) -> Result<SystemJavaInfo, St
             .filter(|s| !s.is_empty());
 
         if csum.is_none() {
-            if let Some(csum_uri) = entry.get("checksum_uri").and_then(|v| v.as_str()).filter(|s| s.starts_with("https://")) {
+            if let Some(csum_uri) = entry
+                .get("checksum_uri")
+                .and_then(|v| v.as_str())
+                .filter(|s| crate::security::validate_download_url(s, &[]).is_ok())
+            {
                 if let Ok(resp) = client.get(csum_uri).send().await {
                     if let Ok(txt) = resp.text().await {
                         if let Some(hex) = parse_checksum_text(&txt) {
@@ -622,9 +627,12 @@ pub async fn install_package(pkg: JavaBuildPackage) -> Result<SystemJavaInfo, St
         (direct_uri, fname, csum, ctype)
     };
 
-    if !download_url.starts_with("https://") {
-        return Err("La URL de descarga Java debe usar HTTPS".to_string());
-    }
+    crate::security::validate_download_url(&download_url, &[])?;
+    let filename = crate::security::validate_single_segment(&filename)?.to_string();
+
+    let mut dl_policy = crate::security::DownloadPolicy::public_https(1024 * 1024 * 1024);
+    dl_policy.timeout_secs = 600;
+    let dl_client = crate::security::build_policy_http_client(&dl_policy)?;
 
     let root = LauncherManager::get_root_dir()?.join("runtimes");
     fs::create_dir_all(&root).map_err(|e| e.to_string())?;
@@ -633,7 +641,7 @@ pub async fn install_package(pkg: JavaBuildPackage) -> Result<SystemJavaInfo, St
     let _ = fs::remove_file(&part_file);
 
     let download_res = download_and_verify(
-        &client,
+        &dl_client,
         &download_url,
         &part_file,
         checksum.as_deref(),
@@ -737,6 +745,7 @@ async fn download_and_verify(
     if !response.status().is_success() {
         return Err(format!("HTTP {} descargando Java", response.status()));
     }
+    crate::security::validate_download_url(response.url().as_str(), &[])?;
 
     let mut file = fs::File::create(dest).map_err(|e| e.to_string())?;
     let mut hasher256 = Sha256::new();

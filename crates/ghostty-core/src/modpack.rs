@@ -409,6 +409,12 @@ fn extract_overrides(path: &Path, inst_dir: &Path, overrides_dir: &str) -> Resul
         if zip_entry.is_dir() {
             continue;
         }
+        if zip_entry.unix_mode().is_some_and(|m| (m & 0o170000) == 0o120000) {
+            return Err(format!(
+                "Entrada symlink no permitida en el modpack: {}",
+                zip_entry.name()
+            ));
+        }
 
         let entry_name = zip_entry.name().replace('\\', "/");
 
@@ -437,7 +443,8 @@ fn extract_overrides(path: &Path, inst_dir: &Path, overrides_dir: &str) -> Resul
                 continue;
             }
 
-            let out_path = inst_dir.join(rel_path);
+            let out_path = crate::security::safe_join(inst_dir, clean_rel)
+                .map_err(|e| format!("Ruta insegura en overrides '{clean_rel}': {e}"))?;
             if !out_path.starts_with(inst_dir) {
                 continue;
             }
@@ -451,6 +458,16 @@ fn extract_overrides(path: &Path, inst_dir: &Path, overrides_dir: &str) -> Resul
             if let Some(parent) = out_path.parent() {
                 fs::create_dir_all(parent)
                     .map_err(|e| format!("Error creando directorio {:?}: {}", parent, e))?;
+                let parent_meta = fs::symlink_metadata(parent)
+                    .map_err(|e| format!("Error verificando directorio padre {:?}: {}", parent, e))?;
+                if parent_meta.file_type().is_symlink() {
+                    return Err(format!("Directorio padre symlink no permitido: {:?}", parent));
+                }
+            }
+            if let Ok(meta) = fs::symlink_metadata(&out_path) {
+                if meta.file_type().is_symlink() {
+                    return Err(format!("Destino symlink no permitido: {:?}", out_path));
+                }
             }
             let mut out_file = File::create(&out_path)
                 .map_err(|e| format!("Error creando archivo {:?}: {}", out_path, e))?;
@@ -645,12 +662,10 @@ impl ModpackEngine {
                 total: 100,
                 filename: "Resolviendo mods desde CurseForge...".to_string(),
             }));
-            if let Ok(resolved) =
+            let resolved =
                 crate::curseforge::CurseForgeClient::resolve_modpack_files(&scan.curseforge_file_ids)
-                    .await
-            {
-                scan.files_to_download.extend(resolved);
-            }
+                    .await?;
+            scan.files_to_download.extend(resolved);
         }
 
         let mut loader_version = scan.loader_version;

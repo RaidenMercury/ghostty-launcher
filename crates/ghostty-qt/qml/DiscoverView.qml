@@ -45,6 +45,20 @@ Rectangle {
         return "" + v
     }
 
+    function installItem(projectId, title, projectType, iconUrl, versionId) {
+        if (!root.controller) return
+        var targetType = projectType || root.projectType
+        var selectedId = root.instancesModel ? root.instancesModel.selected_id : ""
+        if (targetType !== "modpack" && selectedId.length === 0) {
+            root.controller.show_toast(
+                root.theme ? root.theme.tr("disc_no_instance_title") : "Selecciona una estancia",
+                root.theme ? root.theme.tr("disc_no_instance_msg") : "Crea o selecciona una estancia antes de instalar contenido."
+            )
+            return
+        }
+        root.controller.install_discover_item(selectedId, projectId, title, targetType, iconUrl || "", root.loaderFilter, root.versionFilter, versionId || "")
+    }
+
     Component.onCompleted: if (visible) runSearch()
     onVisibleChanged: if (visible && hits.length === 0) runSearch()
 
@@ -108,6 +122,13 @@ Rectangle {
                 onClicked: root.runSearch()
             }
             Item { Layout.fillWidth: true }
+            Text {
+                visible: root.provider === "curseforge"
+                text: root.theme ? root.theme.tr("disc_powered_cf") : "Powered by CurseForge"
+                color: "#9ca3af"
+                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                font.pixelSize: 11
+            }
         }
 
         // Row 3: GlassSelect Filters + Count
@@ -351,7 +372,7 @@ Rectangle {
                             GhostButton {
                                 theme: root.theme; variant: "accent_subtle"; buttonHeight: 30; cornerRadius: 8; iconName: "download"; pixelSize: 11; horizontalPadding: 12
                                 text: hitRowCard.modelData.project_type === "modpack" ? (root.theme ? root.theme.tr("new_instance") : "") : (root.theme ? root.theme.tr("disc_install") : "")
-                                onClicked: if (root.controller) root.controller.install_discover_item(root.instancesModel ? root.instancesModel.selected_id : "", hitRowCard.modelData.project_id, hitRowCard.modelData.title, hitRowCard.modelData.project_type || root.projectType, hitRowCard.modelData.icon_url || "", root.loaderFilter, root.versionFilter, "")
+                                onClicked: root.installItem(hitRowCard.modelData.project_id, hitRowCard.modelData.title, hitRowCard.modelData.project_type, hitRowCard.modelData.icon_url, "")
                             }
                         }
                     }
@@ -394,8 +415,8 @@ Rectangle {
                         theme: root.theme; variant: "primary"; buttonHeight: 30; cornerRadius: 8; pixelSize: 11
                         text: root.theme ? root.theme.tr("disc_install") : "Instalar"
                         onClicked: {
-                            if (root.controller && root.selectedHitForVersions) {
-                                root.controller.install_discover_item(root.instancesModel ? root.instancesModel.selected_id : "", root.selectedHitForVersions.project_id, root.selectedHitForVersions.title, root.selectedHitForVersions.project_type || root.projectType, root.selectedHitForVersions.icon_url || "", root.loaderFilter, root.versionFilter, modelData.id || "")
+                            if (root.selectedHitForVersions) {
+                                root.installItem(root.selectedHitForVersions.project_id, root.selectedHitForVersions.title, root.selectedHitForVersions.project_type, root.selectedHitForVersions.icon_url, modelData.id || "")
                             }
                             root.selectedHitForVersions = null
                         }

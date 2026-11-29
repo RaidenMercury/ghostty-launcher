@@ -268,6 +268,7 @@ ModalShell {
             Layout.fillHeight: true
             Layout.alignment: Qt.AlignTop
             spacing: 14
+            readonly property bool hasActiveAccount: !!(root.controller && root.controller.active_account_id && root.controller.active_account_id.length > 0)
 
             RowLayout {
                 Layout.fillWidth: true
@@ -277,14 +278,43 @@ ModalShell {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     elide: Text.ElideRight
-                    text: root.theme ? root.theme.trFmt("acc_skin_studio_fmt", root.controller ? root.controller.active_account_name : "GhostPlayer") : ""
+                    text: parent.parent.hasActiveAccount
+                        ? (root.theme ? root.theme.trFmt("acc_skin_studio_fmt", root.controller.active_account_name) : "")
+                        : (root.theme ? root.theme.tr("acc_skin_studio") : "ESTUDIO DE SKIN")
                     color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.Bold
+                }
+            }
+
+            Rectangle {
+                visible: !parent.hasActiveAccount
+                Layout.fillWidth: true
+                Layout.preferredHeight: noAccRow.implicitHeight + 18
+                radius: 10
+                color: "#1cf59e0b"
+                border.width: 1
+                border.color: "#55f59e0b"
+
+                RowLayout {
+                    id: noAccRow
+                    anchors.fill: parent
+                    anchors.margins: 9
+                    spacing: 10
+                    Icon { Layout.preferredWidth: 16; Layout.preferredHeight: 16; size: 16; name: "alert"; color: "#fbbf24" }
+                    Text {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        text: root.theme ? root.theme.tr("acc_skin_need_account") : "Añade o inicia sesión en una cuenta a la izquierda para personalizar tu skin y capas."
+                        color: "#fde68a"
+                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                        font.pixelSize: 11
+                    }
                 }
             }
 
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 16
+                readonly property bool hasActiveAccount: parent.hasActiveAccount
 
                 // Visor 3D limpio (Steve por defecto cuando no hay skin)
                 Rectangle {
@@ -313,6 +343,8 @@ ModalShell {
                         fillWidth: true
                         controlHeight: 34
                         theme: root.theme
+                        enabled: parent.parent.hasActiveAccount
+                        opacity: parent.parent.hasActiveAccount ? 1.0 : 0.5
                         currentValue: root.controller ? root.controller.active_account_model : "classic"
                         options: [
                             { id: "classic", label: root.theme ? root.theme.tr("acc_classic_4px") : "" },
@@ -328,9 +360,10 @@ ModalShell {
                     Text { text: root.theme ? root.theme.tr("acc_local_file") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: Font.Bold }
                     RowLayout {
                         Layout.fillWidth: true; spacing: 6
-                        GhostButton { theme: root.theme; fillWidth: true; buttonHeight: 34; iconName: "upload"; text: root.theme ? root.theme.tr("acc_upload_skin") : ""; onClicked: root.requestSkinPicker() }
+                        GhostButton { theme: root.theme; fillWidth: true; buttonHeight: 34; iconName: "upload"; enabledButton: parent.parent.parent.hasActiveAccount; text: root.theme ? root.theme.tr("acc_upload_skin") : ""; onClicked: root.requestSkinPicker() }
                         GhostButton {
                             theme: root.theme; compact: true; buttonHeight: 34; iconName: "refresh"
+                            enabledButton: parent.parent.parent.hasActiveAccount
                             tooltipText: root.theme ? root.theme.tr("acc_restore_skin_tip") : ""
                             onClicked: if (root.controller && root.controller.active_account_id.length > 0) root.controller.update_account_skin(root.controller.active_account_id, root.controller.active_account_name, root.controller.active_account_model)
                         }
@@ -339,9 +372,9 @@ ModalShell {
                     Text { text: root.theme ? root.theme.tr("acc_import_nick") : ""; color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: Font.Bold }
                     RowLayout {
                         Layout.fillWidth: true; spacing: 6
-                        GlassInput { Layout.fillWidth: true; boxHeight: 36; theme: root.theme; placeholderText: root.theme ? root.theme.tr("acc_import_ph") : ""; text: root.skinInput; onEdited: function(v) { root.skinInput = v } }
+                        GlassInput { Layout.fillWidth: true; boxHeight: 36; theme: root.theme; enabled: parent.parent.parent.hasActiveAccount; opacity: parent.parent.parent.hasActiveAccount ? 1.0 : 0.5; placeholderText: root.theme ? root.theme.tr("acc_import_ph") : ""; text: root.skinInput; onEdited: function(v) { root.skinInput = v } }
                         GhostButton {
-                            theme: root.theme; variant: "accent_subtle"; buttonHeight: 36; text: root.theme ? root.theme.tr("acc_apply") : ""
+                            theme: root.theme; variant: "accent_subtle"; buttonHeight: 36; enabledButton: parent.parent.parent.hasActiveAccount; text: root.theme ? root.theme.tr("acc_apply") : ""
                             onClicked: if (root.controller && root.controller.active_account_id.length > 0) root.controller.update_account_skin(root.controller.active_account_id, root.skinInput, root.controller.active_account_model)
                         }
                     }

@@ -17,7 +17,6 @@ Rectangle {
     property bool fillWidth: false
 
     signal clicked()
-    signal rightClicked(real gx, real gy)
 
     implicitHeight: pillHeight
     implicitWidth: innerRow.implicitWidth + horizontalPadding * 2
@@ -107,15 +106,8 @@ Rectangle {
         id: pillArea
         anchors.fill: parent
         hoverEnabled: true
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        acceptedButtons: Qt.LeftButton
         cursorShape: Qt.PointingHandCursor
-        onClicked: function(mouse) {
-            if (mouse.button === Qt.RightButton) {
-                var pt = mapToItem(null, mouse.x, mouse.y)
-                root.rightClicked(pt.x, pt.y)
-            } else {
-                root.clicked()
-            }
-        }
+        onClicked: root.clicked()
     }
 }
