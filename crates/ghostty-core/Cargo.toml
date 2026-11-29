@@ -20,3 +20,4 @@ chrono = { version = "0.4", features = ["serde"] }
 walkdir = "2.5"
 zip = { version = "2.2", default-features = false, features = ["deflate"] }
 futures-util = "0.3"
+image = { version = "0.25", default-features = false, features = ["webp", "png", "jpeg"] }

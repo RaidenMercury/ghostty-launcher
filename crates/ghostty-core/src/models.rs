@@ -37,6 +37,8 @@ pub struct Instance {
     pub favorite: bool,
     #[serde(default)]
     pub group: Option<String>,
+    #[serde(default)]
+    pub creator_mode: bool,
 }
 
 fn default_java_path() -> String {

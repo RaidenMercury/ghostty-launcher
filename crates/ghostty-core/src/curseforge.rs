@@ -3,8 +3,8 @@ use crate::models::ModFileInfo;
 use crate::modpack::ModpackFile;
 use crate::modrinth::{ModrinthFile, ModrinthSearchHit, ModrinthSearchResponse, ModrinthVersion};
 use crate::security::{
-    download_verified_to_file, validate_download_url, validate_single_segment, DownloadPolicy,
-    ExpectedHash,
+    download_verified_to_file, send_with_backoff, validate_download_url, validate_single_segment,
+    DownloadPolicy, ExpectedHash,
 };
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
@@ -371,8 +371,7 @@ impl CurseForgeClient {
             }
         }
 
-        let res = Self::apply_auth(client.get(&url), key.as_deref())
-            .send()
+        let res = send_with_backoff(|| Self::apply_auth(client.get(&url), key.as_deref()))
             .await
             .map_err(|e| format!("Error conectando con CurseForge: {}", e))?;
 
@@ -475,8 +474,7 @@ impl CurseForgeClient {
             url.push_str(&format!("&modLoaderType={}", loader_id));
         }
 
-        let res = Self::apply_auth(client.get(&url), key.as_deref())
-            .send()
+        let res = send_with_backoff(|| Self::apply_auth(client.get(&url), key.as_deref()))
             .await
             .map_err(|e| format!("Error consultando versiones en CurseForge: {}", e))?;
 

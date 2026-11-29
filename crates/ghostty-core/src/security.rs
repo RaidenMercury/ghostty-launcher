@@ -644,6 +644,58 @@ pub fn filter_safe_launch_env(raw: &HashMap<String, String>) -> Vec<(String, Str
         .collect()
 }
 
+/// Sends an HTTP request built by `build_req` with bounded exponential backoff
+/// on `429 Too Many Requests` (honoring `Retry-After` up to 10s) and `502`/`503`.
+pub async fn send_with_backoff<F>(build_req: F) -> Result<reqwest::Response, String>
+where
+    F: Fn() -> reqwest::RequestBuilder,
+{
+    const MAX_ATTEMPTS: usize = 3;
+    let mut attempt = 0;
+    loop {
+        attempt += 1;
+        let resp = build_req()
+            .send()
+            .await
+            .map_err(|e| format!("Error de red: {e}"))?;
+        let status = resp.status();
+        if (status == reqwest::StatusCode::TOO_MANY_REQUESTS
+            || status == reqwest::StatusCode::SERVICE_UNAVAILABLE
+            || status == reqwest::StatusCode::BAD_GATEWAY)
+            && attempt < MAX_ATTEMPTS
+        {
+            let retry_after_secs = resp
+                .headers()
+                .get(reqwest::header::RETRY_AFTER)
+                .and_then(|v| v.to_str().ok())
+                .and_then(|s| s.trim().parse::<u64>().ok())
+                .unwrap_or((1u64 << attempt).min(8))
+                .clamp(1, 10);
+            tokio::time::sleep(Duration::from_secs(retry_after_secs)).await;
+            continue;
+        }
+        return Ok(resp);
+    }
+}
+
+/// Acquires an exclusive per-instance async mutex to prevent launching while
+/// mods/presets are being modified, or vice-versa.
+pub async fn acquire_instance_lock(
+    instance_id: &str,
+) -> tokio::sync::OwnedMutexGuard<()> {
+    static LOCKS: std::sync::OnceLock<
+        std::sync::Mutex<HashMap<String, std::sync::Arc<tokio::sync::Mutex<()>>>>,
+    > = std::sync::OnceLock::new();
+    let map_lock = LOCKS.get_or_init(|| std::sync::Mutex::new(HashMap::new()));
+    let mutex = {
+        let mut map = map_lock.lock().unwrap_or_else(|e| e.into_inner());
+        map.entry(instance_id.to_string())
+            .or_insert_with(|| std::sync::Arc::new(tokio::sync::Mutex::new(())))
+            .clone()
+    };
+    mutex.lock_owned().await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -91,6 +91,7 @@ impl LauncherManager {
                     server_auto_connect: None,
                     favorite: false,
                     group: None,
+                    creator_mode: false,
                 },
                 Instance {
                     id: "fabric-sodium".to_string(),
@@ -114,6 +115,7 @@ impl LauncherManager {
                     server_auto_connect: None,
                     favorite: false,
                     group: None,
+                    creator_mode: false,
                 },
             ];
             Self::save_instances(&demo_instances)?;

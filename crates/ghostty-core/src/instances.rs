@@ -195,6 +195,7 @@ impl InstanceManager {
             server_auto_connect: None,
             favorite: false,
             group: None,
+            creator_mode: false,
         };
 
         let inst_dir = Self::get_instance_dir(&id)?;
@@ -651,6 +652,7 @@ mod tests {
             server_auto_connect: None,
             favorite: false,
             group: None,
+            creator_mode: false,
         });
 
         let second = allocate_instance_id("Cherry Blossom", &existing, None, None);

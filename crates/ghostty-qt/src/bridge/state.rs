@@ -67,6 +67,7 @@ pub struct LauncherControllerRust {
     pub(crate) burst_kind: QString,
     pub(crate) log_buffer: Vec<String>,
     pub(crate) logs_dirty_pending: bool,
+    pub(crate) last_launched_instance_id: String,
     pub(crate) queue: Arc<QtEventQueue>,
 }
 
@@ -170,6 +171,7 @@ impl Default for LauncherControllerRust {
             burst_kind: QString::from("preview"),
             log_buffer: Vec::new(),
             logs_dirty_pending: false,
+            last_launched_instance_id: String::new(),
             queue: Arc::new(QtEventQueue::new()),
         }
     }

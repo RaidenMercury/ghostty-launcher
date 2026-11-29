@@ -34,6 +34,8 @@ Item {
     property bool exportMenuOpen: false
 
     function triggerImportDialog() { mrpackPickerModal.isOpen = true }
+    TextEdit { id: modlistCopyHelper; visible: false }
+
     function resetDragState() { draggingId = ""; dragStartIndex = -1; dragHoverIndex = -1; dragOffsetY = 0 }
     function syncModelFilter() {
         if (root.instancesModel) {
@@ -641,7 +643,13 @@ Item {
                                             id: heroMoreCol
                                             spacing: 2
                                             GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 30; iconName: "folder"; text: root.theme ? root.theme.tr("open_folder") : ""; onClicked: { root.exportMenuOpen = false; if (root.controller && root.instancesModel) root.controller.open_instance_folder(root.instancesModel.selected_id) } }
+                                            GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 30; iconName: "image"; text: root.theme ? root.theme.tr("open_screenshots_btn") : ""; onClicked: { root.exportMenuOpen = false; if (root.controller && root.instancesModel) root.controller.open_screenshots_folder(root.instancesModel.selected_id) } }
                                             GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 30; iconName: "copy"; text: root.theme ? root.theme.tr("duplicate_label") : ""; onClicked: { root.exportMenuOpen = false; if (root.controller && root.instancesModel) root.controller.duplicate_instance_by_id(root.instancesModel.selected_id) } }
+                                            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; Layout.topMargin: 3; Layout.bottomMargin: 3; color: "#18ffffff" }
+                                            GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 28; iconName: "zap"; text: root.theme ? root.theme.tr("preset_fps_btn") : ""; onClicked: { root.exportMenuOpen = false; if (root.controller && root.instancesModel) root.controller.apply_fps_preset(root.instancesModel.selected_id, "competitive_fps") } }
+                                            GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 28; iconName: "sparkles"; text: root.theme ? root.theme.tr("preset_shaders_btn") : ""; onClicked: { root.exportMenuOpen = false; if (root.controller && root.instancesModel) root.controller.apply_fps_preset(root.instancesModel.selected_id, "shaders_ready") } }
+                                            GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 28; iconName: "video"; text: root.theme ? root.theme.tr("creator_mode_btn") : ""; onClicked: { root.exportMenuOpen = false; if (root.controller && root.instancesModel) root.controller.toggle_creator_mode(root.instancesModel.selected_id) } }
+                                            GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 28; iconName: "copy"; text: root.theme ? root.theme.tr("copy_modlist_btn") : ""; onClicked: { root.exportMenuOpen = false; if (root.controller && root.instancesModel) { modlistCopyHelper.text = root.controller.export_modlist_markdown(root.instancesModel.selected_id); modlistCopyHelper.selectAll(); modlistCopyHelper.copy() } } }
                                             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; Layout.topMargin: 3; Layout.bottomMargin: 3; color: "#18ffffff" }
                                             Text { Layout.leftMargin: 10; Layout.bottomMargin: 2; text: root.theme ? root.theme.tr("export_submenu_label") : ""; color: "#6b7280"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: Font.Medium }
                                             GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 28; iconName: "share"; text: root.theme ? root.theme.tr("export_mrpack") : ""; onClicked: { root.exportMenuOpen = false; if (root.controller && root.instancesModel) root.controller.export_instance_async(root.instancesModel.selected_id, "mrpack") } }

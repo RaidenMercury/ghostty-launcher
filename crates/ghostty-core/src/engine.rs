@@ -967,7 +967,12 @@ impl GameEngine {
             Command::new(&java_bin)
         };
 
+        let _instance_lock = crate::security::acquire_instance_lock(&instance.id).await;
+
         let safe_env = crate::security::filter_safe_launch_env(&instance.env_vars);
+        if instance.creator_mode {
+            let _ = crate::presets::apply_creator_mode_options(&instance_dir);
+        }
         cmd.args(&jvm_args)
             .args(&game_args)
             .envs(safe_env)

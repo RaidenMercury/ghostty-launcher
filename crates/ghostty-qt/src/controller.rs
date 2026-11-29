@@ -158,6 +158,21 @@ pub mod qobject {
         #[qinvokable]
         fn open_instance_folder(self: Pin<&mut LauncherController>, instance_id: &QString);
         #[qinvokable]
+        fn open_screenshots_folder(self: Pin<&mut LauncherController>, instance_id: &QString);
+        #[qinvokable]
+        fn apply_fps_preset(
+            self: Pin<&mut LauncherController>,
+            instance_id: &QString,
+            preset_id: &QString,
+        );
+        #[qinvokable]
+        fn toggle_creator_mode(self: Pin<&mut LauncherController>, instance_id: &QString);
+        #[qinvokable]
+        fn export_modlist_markdown(
+            self: Pin<&mut LauncherController>,
+            instance_id: &QString,
+        ) -> QString;
+        #[qinvokable]
         fn open_launcher_folder(self: Pin<&mut LauncherController>);
         #[qinvokable]
         fn open_runtimes_folder(self: Pin<&mut LauncherController>);
@@ -465,6 +480,7 @@ impl qobject::LauncherController {
             }
             CoreEvent::GameStarted { instance_id } => {
                 if self.launching_instance_id().to_string() == instance_id {
+                    self.as_mut().rust_mut().last_launched_instance_id = instance_id.clone();
                     self.as_mut().set_is_launching(false);
                     self.as_mut().set_launching_instance_id(QString::from(""));
                     self.as_mut()
@@ -475,6 +491,22 @@ impl qobject::LauncherController {
                 }
             }
             CoreEvent::GameExited => {
+                let crashed_id = self.rust().last_launched_instance_id.clone();
+                let crash_hint = !crashed_id.is_empty()
+                    && self.rust().log_buffer.iter().any(|l| {
+                        l.contains("UnsupportedClassVersionError")
+                            || l.contains("OutOfMemoryError")
+                            || l.contains("MixinApplyError")
+                            || l.contains("ModResolutionException")
+                            || l.contains("Process crashed")
+                            || l.contains("Exception in thread")
+                    });
+                let live_snapshot = if crash_hint {
+                    self.rust().log_buffer.clone()
+                } else {
+                    Vec::new()
+                };
+                self.as_mut().rust_mut().last_launched_instance_id.clear();
                 self.as_mut().set_is_launching(false);
                 self.as_mut().set_launching_instance_id(QString::from(""));
                 self.as_mut().set_playing_instance_id(QString::from(""));
@@ -483,6 +515,29 @@ impl qobject::LauncherController {
                     "Sesión finalizada",
                     "Session finished",
                 )));
+                if crash_hint {
+                    let q = self.rust().queue.clone();
+                    crate::bridge::util::shared_runtime().spawn_blocking(move || {
+                        if let Ok(res) =
+                            ghostty_core::diagnostics::analyze_instance_crash_with_live(
+                                &crashed_id,
+                                &live_snapshot,
+                            )
+                        {
+                            if let Some(first) = res.diagnoses.first() {
+                                q.push_ui(AsyncUiUpdate::Toast {
+                                    kind: "warning".to_string(),
+                                    title: tr_bi(
+                                        "Posible crash detectado",
+                                        "Possible crash detected",
+                                    )
+                                    .to_string(),
+                                    message: format!("{} — {}", first.title, first.summary),
+                                });
+                            }
+                        }
+                    });
+                }
             }
         }
     }
@@ -942,6 +997,97 @@ impl qobject::LauncherController {
 
     pub fn open_instance_folder(self: Pin<&mut Self>, instance_id: &QString) {
         shell::open_instance_folder(&instance_id.to_string());
+    }
+
+    pub fn open_screenshots_folder(self: Pin<&mut Self>, instance_id: &QString) {
+        if let Ok(dir) =
+            ghostty_core::instances::InstanceManager::get_instance_dir(&instance_id.to_string())
+        {
+            let shots = dir.join("screenshots");
+            let _ = std::fs::create_dir_all(&shots);
+            crate::bridge::util::spawn_host_open(&shots.to_string_lossy());
+        }
+    }
+
+    pub fn apply_fps_preset(mut self: Pin<&mut Self>, instance_id: &QString, preset_id: &QString) {
+        let id = instance_id.to_string();
+        let pid = preset_id.to_string();
+        if id.is_empty() || pid.is_empty() {
+            return;
+        }
+        let queue = self.rust().queue.clone();
+        self.as_mut().set_is_launching(true);
+        self.as_mut().set_launch_progress(5);
+        self.as_mut().set_launch_status(QString::from(tr_bi(
+            "Aplicando preset de optimización...",
+            "Applying optimization preset...",
+        )));
+        crate::bridge::util::shared_runtime().spawn(async move {
+            let sink: ghostty_core::events::SharedEventSink = queue.clone();
+            match ghostty_core::presets::apply_fps_preset(sink.as_ref(), &id, &pid).await {
+                Ok(files) => {
+                    queue.push_ui(AsyncUiUpdate::InstancesChanged { select_id: None });
+                    queue.push_ui(AsyncUiUpdate::Toast {
+                        kind: "success".to_string(),
+                        title: tr_bi("Preset aplicado", "Preset applied").to_string(),
+                        message: format!("{} mods instalados.", files.len()),
+                    });
+                }
+                Err(e) => {
+                    queue.push_ui(AsyncUiUpdate::InstancesChanged { select_id: None });
+                    queue.push_ui(AsyncUiUpdate::Toast {
+                        kind: "error".to_string(),
+                        title: tr_bi("No se pudo aplicar preset", "Preset failed").to_string(),
+                        message: e,
+                    });
+                }
+            }
+        });
+    }
+
+    pub fn toggle_creator_mode(mut self: Pin<&mut Self>, instance_id: &QString) {
+        let id = instance_id.to_string();
+        if let Ok(mut instances) = ghostty_core::launcher::LauncherManager::load_instances() {
+            if let Some(inst) = instances.iter_mut().find(|i| i.id == id) {
+                inst.creator_mode = !inst.creator_mode;
+                let enabled = inst.creator_mode;
+                let updated = inst.clone();
+                if ghostty_core::instances::InstanceManager::update_instance(updated).is_ok() {
+                    let rev = self.instances_revision().wrapping_add(1);
+                    self.as_mut().set_instances_revision(rev);
+                    self.as_mut().show_toast(
+                        &QString::from("info"),
+                        &QString::from("Creator Mode"),
+                        &QString::from(if enabled {
+                            tr_bi(
+                                "Activado: sin pausa al perder foco al lanzar.",
+                                "Enabled: pause-on-lost-focus disabled on launch.",
+                            )
+                        } else {
+                            tr_bi("Desactivado.", "Disabled.")
+                        }),
+                    );
+                }
+            }
+        }
+    }
+
+    pub fn export_modlist_markdown(mut self: Pin<&mut Self>, instance_id: &QString) -> QString {
+        let id = instance_id.to_string();
+        if let Some(inst) = game::find_instance_by_id(&id) {
+            if let Ok(md) = ghostty_core::presets::build_modlist_markdown(&inst) {
+                self.as_mut().show_toast(
+                    &QString::from("success"),
+                    &QString::from(tr_bi("Modlist lista", "Modlist ready")),
+                    &QString::from(tr_bi(
+                        "Lista Markdown generada.",
+                        "Markdown modlist generated.",
+                    )),
+                );
+                return QString::from(&md);
+            }
+        }
+        QString::from("")
     }
 
     pub fn open_launcher_folder(self: Pin<&mut Self>) {

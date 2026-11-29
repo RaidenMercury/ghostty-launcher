@@ -108,7 +108,36 @@ pub fn search_discover(
             .await
         };
         match search_res {
-            Ok(res) => {
+            Ok(mut res) => {
+                // Transcodifica miniaturas .webp (Modrinth) a PNG cacheado en paralelo para que Qt las renderice sin plugin WebP.
+                let sem = Arc::new(tokio::sync::Semaphore::new(8));
+                let mut icon_tasks = Vec::new();
+                for (idx, hit) in res.hits.iter().enumerate() {
+                    if let Some(ref icon_url) = hit.icon_url {
+                        let lower = icon_url.to_ascii_lowercase();
+                        if lower.contains(".webp") {
+                            let url = icon_url.clone();
+                            let permit_sem = sem.clone();
+                            icon_tasks.push(tokio::spawn(async move {
+                                let Ok(_permit) = permit_sem.acquire().await else {
+                                    return (idx, None);
+                                };
+                                let cached = ghostty_core::thumbnails::cache_thumbnail_as_png(&url)
+                                    .await
+                                    .ok();
+                                (idx, cached)
+                            }));
+                        }
+                    }
+                }
+                for task in icon_tasks {
+                    if let Ok((idx, Some(local_png))) = task.await {
+                        if let Some(hit) = res.hits.get_mut(idx) {
+                            hit.icon_url = Some(local_png);
+                        }
+                    }
+                }
+
                 let hits_json =
                     serde_json::to_string(&res.hits).unwrap_or_else(|_| "[]".to_string());
                 queue.push_ui(AsyncUiUpdate::DiscoverHits {

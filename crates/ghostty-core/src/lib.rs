@@ -15,7 +15,9 @@ pub mod launcher;
 pub mod models;
 pub mod modpack;
 pub mod modrinth;
+pub mod presets;
 pub mod security;
+pub mod thumbnails;
 pub mod versions;
 
 use std::sync::OnceLock;
