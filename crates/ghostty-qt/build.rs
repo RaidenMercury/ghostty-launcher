@@ -140,6 +140,7 @@ fn main() {
                 "qml/PlayerHead.qml",
                 "qml/MinecraftParticlesCanvas.qml",
                 "qml/HeroMovingCanvas.qml",
+                "qml/SideNavRail.qml",
                 "qml/DynamicIslandHeader.qml",
                 "qml/StatusFooterDock.qml",
                 "qml/InstancesView.qml",

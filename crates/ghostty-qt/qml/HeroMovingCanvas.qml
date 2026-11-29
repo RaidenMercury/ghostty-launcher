@@ -1,6 +1,6 @@
 import QtQuick
 
-// Fondo animado GPU 100% declarativo (cero repintados Canvas en CPU cada 34 ms)
+// Fondo atmosférico GPU: resplandor neón radial real + iconos de instancia animados (sin línea superior ni círculos duros)
 Item {
     id: root
     property var theme
@@ -42,12 +42,11 @@ Item {
     readonly property bool animRunning: root.visible && root.active && ambientOn && (!root.theme || !root.theme.isReducedMotion)
 
     readonly property var orbs: [
-        { bx: 0.14, by: 0.25, vx:  0.026, vy:  0.017, size: 66, alpha: 0.12, phase: 0.2, vrot:  0.022 },
-        { bx: 0.34, by: 0.62, vx: -0.021, vy:  0.024, size: 88, alpha: 0.15, phase: 1.4, vrot: -0.019 },
-        { bx: 0.52, by: 0.28, vx:  0.023, vy: -0.020, size: 60, alpha: 0.11, phase: 2.7, vrot:  0.026 },
-        { bx: 0.68, by: 0.72, vx: -0.025, vy: -0.018, size: 94, alpha: 0.16, phase: 3.9, vrot: -0.020 },
-        { bx: 0.85, by: 0.22, vx: -0.019, vy:  0.022, size: 72, alpha: 0.13, phase: 5.1, vrot:  0.024 },
-        { bx: 0.24, by: 0.78, vx:  0.028, vy: -0.016, size: 76, alpha: 0.14, phase: 6.2, vrot: -0.025 }
+        { bx: 0.12, by: 0.24, vx:  0.030, vy:  0.020, size: 78,  alpha: 0.11, phase: 0.2, vrot:  0.026 },
+        { bx: 0.34, by: 0.66, vx: -0.024, vy:  0.026, size: 102, alpha: 0.13, phase: 1.5, vrot: -0.022 },
+        { bx: 0.56, by: 0.28, vx:  0.026, vy: -0.022, size: 70,  alpha: 0.10, phase: 2.8, vrot:  0.028 },
+        { bx: 0.78, by: 0.70, vx: -0.028, vy: -0.019, size: 112, alpha: 0.14, phase: 4.1, vrot: -0.021 },
+        { bx: 0.24, by: 0.78, vx:  0.031, vy: -0.018, size: 86,  alpha: 0.12, phase: 5.7, vrot: -0.025 }
     ]
 
     FrameAnimation {
@@ -62,45 +61,72 @@ Item {
         onTriggered: root.phase += 0.039
     }
 
-    // Fondo base redondeado en top
+    // Base oscura del Hero
     Rectangle {
         anchors.fill: parent
         radius: 14
         color: root.theme ? root.theme.bgSurface : "#12151b"
     }
 
-    // Dos glows suaves puramente GPU contenidos dentro del alto del banner (cero cortes horizontales)
-    Rectangle {
+    // Resplandor neón radial suave a la izquierda
+    Canvas {
+        id: heroNeonLeft
+        visible: root.ambientOn
+        width: Math.max(380, root.width * 0.74)
+        height: Math.max(340, root.height * 1.2)
         readonly property real t: root.phase * 0.85
-        width: Math.min(root.width * 0.72, root.height * 0.96)
-        height: width
-        radius: width * 0.5
-        x: root.width * (0.24 + Math.sin(t * 0.7) * 0.07) - width * 0.5
-        y: root.height * (0.28 + Math.cos(t * 0.5) * 0.07) - height * 0.5
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: root.theme ? root.theme.rgba(root.theme.accent, 0.25) : "#4010b981" }
-            GradientStop { position: 0.52; color: root.theme ? root.theme.rgba(root.theme.accent, 0.07) : "#1210b981" }
-            GradientStop { position: 0.92; color: "transparent" }
-            GradientStop { position: 1.0; color: "transparent" }
+        x: root.width * (0.20 + Math.sin(t * 0.65) * 0.05) - width * 0.5
+        y: root.height * (0.20 + Math.cos(t * 0.45) * 0.06) - height * 0.5
+        property color accentCol: root.theme ? root.theme.accent : "#10b981"
+        onAccentColChanged: requestPaint()
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        onPaint: {
+            var ctx = getContext("2d")
+            ctx.reset()
+            var cx = width * 0.5
+            var cy = height * 0.5
+            var r = Math.min(width, height) * 0.5
+            var g = ctx.createRadialGradient(cx, cy, 4, cx, cy, r)
+            var c = Qt.color(accentCol)
+            g.addColorStop(0.0, Qt.rgba(c.r, c.g, c.b, 0.26))
+            g.addColorStop(0.45, Qt.rgba(c.r, c.g, c.b, 0.09))
+            g.addColorStop(1.0, "transparent")
+            ctx.fillStyle = g
+            ctx.fillRect(0, 0, width, height)
         }
     }
 
-    Rectangle {
+    // Segundo resplandor asimétrico a la derecha (detrás del personaje 3D)
+    Canvas {
+        id: heroNeonRight
+        visible: root.ambientOn
+        width: Math.max(340, root.width * 0.52)
+        height: Math.max(320, root.height * 1.15)
         readonly property real t: root.phase * 0.85
-        width: Math.min(260, root.height * 0.88)
-        height: width
-        radius: width * 0.5
-        x: root.width * (0.78 + Math.cos(t * 0.6) * 0.06) - width * 0.5
-        y: root.height * (0.38 + Math.sin(t * 0.8) * 0.06) - height * 0.5
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: root.theme ? root.theme.rgba(root.theme.accent, 0.19) : "#3010b981" }
-            GradientStop { position: 0.55; color: root.theme ? root.theme.rgba(root.theme.accent, 0.05) : "#0d10b981" }
-            GradientStop { position: 0.92; color: "transparent" }
-            GradientStop { position: 1.0; color: "transparent" }
+        x: root.width * (0.82 + Math.cos(t * 0.55) * 0.04) - width * 0.5
+        y: root.height * (0.38 + Math.sin(t * 0.70) * 0.05) - height * 0.5
+        property color accentCol: root.theme ? root.theme.accentHover : "#34d399"
+        onAccentColChanged: requestPaint()
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        onPaint: {
+            var ctx = getContext("2d")
+            ctx.reset()
+            var cx = width * 0.5
+            var cy = height * 0.5
+            var r = Math.min(width, height) * 0.5
+            var g = ctx.createRadialGradient(cx, cy, 2, cx, cy, r)
+            var c = Qt.color(accentCol)
+            g.addColorStop(0.0, Qt.rgba(c.r, c.g, c.b, 0.22))
+            g.addColorStop(0.50, Qt.rgba(c.r, c.g, c.b, 0.06))
+            g.addColorStop(1.0, "transparent")
+            ctx.fillStyle = g
+            ctx.fillRect(0, 0, width, height)
         }
     }
 
-    // 6 copias flotantes de icono gestionadas directamente por SceneGraph GPU
+    // Iconos de instancia flotando en movimiento continuo (estilo WebKit)
     Repeater {
         model: root.orbs
         delegate: Image {
@@ -115,39 +141,20 @@ Item {
             cache: true
             opacity: modelData.alpha
             readonly property real t: root.phase * 0.85
-            readonly property real ox: ((modelData.bx + t * modelData.vx + Math.sin(t + modelData.phase) * 0.06) % 1.08 + 1.08) % 1.08 - 0.04
-            readonly property real oy: ((modelData.by + t * modelData.vy + Math.cos(t * 0.85 + modelData.phase) * 0.07) % 1.12 + 1.12) % 1.12 - 0.06
+            readonly property real ox: ((modelData.bx + t * modelData.vx + Math.sin(t + modelData.phase) * 0.07) % 1.08 + 1.08) % 1.08 - 0.04
+            readonly property real oy: ((modelData.by + t * modelData.vy + Math.cos(t * 0.85 + modelData.phase) * 0.08) % 1.12 + 1.12) % 1.12 - 0.06
             x: ox * root.width - width * 0.5
             y: oy * root.height - height * 0.5
-            rotation: (modelData.phase * 0.4 + root.phase * modelData.vrot * 16) * 57.29578
+            rotation: (modelData.phase * 0.4 + root.phase * modelData.vrot * 18) * 57.29578
         }
     }
 
-    // Artwork focal grande a la derecha
-    Image {
-        visible: root.ambientOn && status === Image.Ready
-        source: root.resolvedIconUrl
-        readonly property real heroSize: Math.min(240, Math.max(170, root.height * 0.94))
-        readonly property real t: root.phase * 0.85
-        width: heroSize
-        height: heroSize
-        fillMode: Image.PreserveAspectFit
-        smooth: true
-        asynchronous: true
-        cache: true
-        opacity: 0.16
-        x: root.width * 0.82 - width * 0.5
-        y: root.height * 0.48 + Math.sin(t * 1.15) * 9 - height * 0.5
-        rotation: Math.sin(t * 0.75) * 4.2
-    }
-
-    // Degradado vertical final hacia bgSurface 100% opaco antes del borde inferior
+    // Degradado vertical suave hacia bgSurface
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
-            GradientStop { position: 0.0; color: root.theme ? root.theme.rgba(root.theme.bgSurface, 0.06) : "#0f12151b" }
-            GradientStop { position: 0.52; color: root.theme ? root.theme.rgba(root.theme.bgSurface, 0.50) : "#8012151b" }
-            GradientStop { position: 0.84; color: root.theme ? root.theme.rgba(root.theme.bgSurface, 0.90) : "#e612151b" }
+            GradientStop { position: 0.0; color: "transparent" }
+            GradientStop { position: 0.62; color: root.theme ? root.theme.rgba(root.theme.bgSurface, 0.50) : "#8012151b" }
             GradientStop { position: 1.0; color: root.theme ? root.theme.bgSurface : "#12151b" }
         }
     }

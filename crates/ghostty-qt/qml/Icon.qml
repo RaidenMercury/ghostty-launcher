@@ -318,6 +318,12 @@ Canvas {
             ctx.stroke()
             ctx.beginPath(); ctx.arc(12, 16.5, 0.8, 0, Math.PI * 2); ctx.fill()
             ctx.beginPath(); ctx.moveTo(9.8, 9.2); ctx.bezierCurveTo(9.8, 7.2, 14.5, 7.2, 14.2, 10.2); ctx.lineTo(12, 12); ctx.lineTo(12, 13.5); ctx.stroke()
+        } else if (n === "microsoft") {
+            ctx.fillStyle = root.color
+            ctx.fillRect(3, 3, 8.2, 8.2)
+            ctx.fillRect(12.8, 3, 8.2, 8.2)
+            ctx.fillRect(3, 12.8, 8.2, 8.2)
+            ctx.fillRect(12.8, 12.8, 8.2, 8.2)
         } else if (n === "more" || n === "more-horizontal") {
             ctx.beginPath(); ctx.arc(5.5, 12, 1.55, 0, Math.PI * 2); ctx.fill()
             ctx.beginPath(); ctx.arc(12, 12, 1.55, 0, Math.PI * 2); ctx.fill()

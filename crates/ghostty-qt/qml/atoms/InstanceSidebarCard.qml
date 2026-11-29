@@ -99,8 +99,18 @@ Item {
         }
 
         SoftGlow {
-            visible: root.isDragging
-            anchors.fill: parent; z: -1; radius: 11; shadowOnly: true; shadowColor: "#99000000"; shadowBlur: 0.68; shadowOffsetY: 6
+            visible: root.isSelected || root.isDragging
+            anchors.fill: parent
+            z: -1
+            radius: 11
+            shadowOnly: !root.isSelected
+            glowColor: root.theme ? root.theme.accent : "#10b981"
+            glowOpacity: root.isSelected ? 0.13 : 0.0
+            blurMax: 28
+            blurAmount: 0.95
+            shadowColor: "#50000000"
+            shadowBlur: 0.52
+            shadowOffsetY: 4
         }
 
         RowLayout {

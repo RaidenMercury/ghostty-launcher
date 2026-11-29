@@ -28,15 +28,11 @@ ApplicationWindow {
         id: instancesModel
     }
 
-    property bool isIslandExpanded: false
-    property real islandCustomWidth: 960
-    property real islandCustomHeight: 656
     property string activeGroupTarget: ""
     property string contextModFilename: ""
     property string contextModUpdateVer: ""
 
     readonly property real effectiveScale: Math.max(0.85, Math.min(1.25, theme ? theme.uiScale : 1.0))
-    readonly property bool isExpandedIslandActive: window.isIslandExpanded && controller.active_tab !== "instances"
     readonly property bool isAnyModalOpen: accountModal.isOpen
         || createModal.isOpen
         || instanceSettingsModal.isOpen
@@ -48,7 +44,7 @@ ApplicationWindow {
         || appSceneRoot.GraphicsInfo.api === GraphicsInfo.Vulkan
         || appSceneRoot.GraphicsInfo.api === GraphicsInfo.Metal
     // Do NOT include contextMenu.isOpen so right-click menus keep the background crisp without full-screen blur
-    readonly property bool isAnyOverlayOpen: isExpandedIslandActive || isAnyModalOpen
+    readonly property bool isAnyOverlayOpen: isAnyModalOpen
     // Track actual modal fade opacity so background blur opens and closes 1:1 with the modal card
     readonly property real modalBlurFactor: Math.max(
         accountModal.opacity,
@@ -62,11 +58,6 @@ ApplicationWindow {
 
     function switchTab(tabId) {
         controller.active_tab = tabId
-        if (tabId === "instances") {
-            window.isIslandExpanded = false
-        } else {
-            window.isIslandExpanded = true
-        }
     }
 
     Component.onCompleted: {
@@ -254,7 +245,7 @@ ApplicationWindow {
         else if (instanceSettingsModal.isOpen) instanceSettingsModal.isOpen = false
         else if (createModal.isOpen) createModal.isOpen = false
         else if (accountModal.isOpen) accountModal.isOpen = false
-        else if (window.isIslandExpanded) window.switchTab("instances")
+        else if (controller.active_tab !== "instances") window.switchTab("instances")
     }}
     Shortcut { sequence: "Alt+1"; onActivated: window.switchTab("instances") }
     Shortcut { sequence: "Alt+2"; onActivated: window.switchTab("discover") }
@@ -267,6 +258,34 @@ ApplicationWindow {
         anchors.fill: parent
         clip: true
         color: theme.bgVoid
+
+        // Resplandor neón ambiental de fondo (distinto al del Hero: diagonal inferior-izquierda a superior-derecha)
+        Canvas {
+            id: bgAmbientGlow
+            anchors.fill: parent
+            z: 0
+            property color accentCol: theme ? theme.accent : "#10b981"
+            onAccentColChanged: requestPaint()
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onPaint: {
+                var ctx = getContext("2d")
+                ctx.reset()
+                var c = Qt.color(accentCol)
+                var g1 = ctx.createRadialGradient(width * 0.12, height * 0.88, 10, width * 0.12, height * 0.88, Math.max(width, height) * 0.45)
+                g1.addColorStop(0.0, Qt.rgba(c.r, c.g, c.b, 0.12))
+                g1.addColorStop(0.5, Qt.rgba(c.r, c.g, c.b, 0.035))
+                g1.addColorStop(1.0, "transparent")
+                ctx.fillStyle = g1
+                ctx.fillRect(0, 0, width, height)
+
+                var g2 = ctx.createRadialGradient(width * 0.92, height * 0.08, 10, width * 0.92, height * 0.08, Math.max(width, height) * 0.36)
+                g2.addColorStop(0.0, Qt.rgba(c.r, c.g, c.b, 0.09))
+                g2.addColorStop(1.0, "transparent")
+                ctx.fillStyle = g2
+                ctx.fillRect(0, 0, width, height)
+            }
+        }
 
         // LAYER 1 (z: 1): Flujo continuo en reposo en el fondo (1:1 nativo)
         MinecraftParticlesCanvas {
@@ -303,283 +322,133 @@ ApplicationWindow {
             blur: window.modalBlurFactor * 0.54
         }
 
-    // LAYER 2 (z: 40): Top Dynamic Island Header
-    DynamicIslandHeader {
-        id: headerBar
+    // LAYER 2 & 3: Option A — Compact SideNavRail + Full-Canvas Workspace
+    RowLayout {
         anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        z: 40
-        theme: theme
-        controller: controller
-        instancesModel: instancesModel
-        currentTab: controller.active_tab
-        isIslandExpanded: window.isIslandExpanded
-
-        onTabSelected: function(tabId) {
-            if (tabId === controller.active_tab && tabId !== "instances") {
-                window.switchTab("instances")
-            } else {
-                window.switchTab(tabId)
-            }
-        }
-        onCloseIsland: window.switchTab("instances")
-        onOpenCreateInstance: createModal.isOpen = true
-        onOpenAccountModal: accountModal.isOpen = true
-        onOpenLogsModal: function(instId) {
-            logsModal.targetInstanceId = (instId && instId.length > 0) ? instId : (instancesModel ? instancesModel.selected_id : "")
-            logsModal.isOpen = true
-        }
-        onMascotClicked: burstParticles.burst("mascot")
-    }
-
-    // LAYER 3 (z: 10): Base Main Content (InstancesView always rendered underneath)
-    Item {
-        id: mainBodyArea
-        anchors.top: headerBar.bottom
         anchors.bottom: footerDock.top
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.leftMargin: 24
-        anchors.rightMargin: 24
-        anchors.topMargin: 4
-        anchors.bottomMargin: 12
-        z: 10
+        spacing: 0
+        z: 20
 
-        InstancesView {
-            id: instancesView
-            anchors.fill: parent
-            enabled: !window.isAnyOverlayOpen
-            heroPaused: window.isAnyOverlayOpen || !window.active
+        SideNavRail {
+            id: headerBar
+            Layout.fillHeight: true
+            Layout.preferredWidth: 214
+            z: 40
             theme: theme
             controller: controller
             instancesModel: instancesModel
+            currentTab: controller.active_tab
 
-            opacity: (islandScrim.visible && window.modalBlurFactor <= 0.01 && (!window.hardwareBlurSupported || theme.backdropMode === "translucent"))
-                ? (1.0 - islandScrim.opacity * 0.66)
-                : 1.0
-
-            layer.enabled: islandScrim.visible && window.modalBlurFactor <= 0.01 && window.hardwareBlurSupported && theme && theme.backdropMode !== "translucent"
-            layer.effect: MultiEffect {
-                autoPaddingEnabled: false
-                blurEnabled: true
-                blurMax: 20
-                blur: islandScrim.opacity * 0.56
+            onTabSelected: function(tabId) {
+                window.switchTab(tabId)
             }
-
             onOpenCreateInstance: createModal.isOpen = true
-            onOpenInstanceSettings: function(initialTab) {
-                instanceSettingsModal.activeTab = initialTab || "general"
-                instanceSettingsModal.isOpen = true
-            }
-            onOpenModsTab: window.switchTab("mods")
-            onOpenDiscoverTab: window.switchTab("discover")
+            onOpenAccountModal: accountModal.isOpen = true
             onOpenLogsModal: function(instId) {
                 logsModal.targetInstanceId = (instId && instId.length > 0) ? instId : (instancesModel ? instancesModel.selected_id : "")
                 logsModal.isOpen = true
             }
-            onHeroPlayBoom: function(mx, my) {
-                var pt = instancesView.mapToItem(windowBg, mx, my)
-                burstParticles.burstAt("launch", pt.x, pt.y)
-            }
-            onRequestContextMenu: function(mx, my, kind, name, meta, fav, playing, extraGroup) {
-                window.activeGroupTarget = extraGroup || ""
-                var pt = instancesView.mapToItem(rootViewport, mx, my)
-                contextMenu.openAt(pt.x, pt.y, kind, name, meta, fav, playing)
-            }
-            onRequestDeleteInstance: function(instId, instName) {
-                confirmModal.openConfirm(
-                    theme.tr("delete_instance_title"),
-                    theme.trFmt("delete_instance_confirm", instName),
-                    theme.tr("delete_label"),
-                    true,
-                    function() { controller.delete_instance_by_id(instId) }
-                )
-            }
+            onMascotClicked: burstParticles.burst("mascot")
         }
 
-        // Expanded Dynamic Island Floating Overlay Window (Discover / Mods / Settings)
-        Rectangle {
-            id: islandScrim
-            anchors.fill: parent
-            anchors.leftMargin: -24
-            anchors.rightMargin: -24
-            anchors.topMargin: -4
-            anchors.bottomMargin: -12
-            visible: opacity > 0.01
-            opacity: window.isExpandedIslandActive ? 1.0 : 0.0
-            color: "#8805070c"
-            z: 20
+        // Full-Canvas Stage (Instances / Discover / Content / Settings)
+        Item {
+            id: mainBodyArea
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            z: 10
 
-            Behavior on opacity {
-                NumberAnimation { duration: theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.easeOut }
-            }
-
-            MouseArea {
+            InstancesView {
+                id: instancesView
                 anchors.fill: parent
-                onClicked: window.switchTab("instances")
+                anchors.margins: 16
+                visible: controller.active_tab === "instances"
+                enabled: !window.isAnyOverlayOpen && visible
+                heroPaused: window.isAnyOverlayOpen || !window.active || !visible
+                theme: theme
+                controller: controller
+                instancesModel: instancesModel
+
+                onOpenCreateInstance: createModal.isOpen = true
+                onOpenInstanceSettings: function(initialTab) {
+                    instanceSettingsModal.activeTab = initialTab || "general"
+                    instanceSettingsModal.isOpen = true
+                }
+                onOpenModsTab: window.switchTab("mods")
+                onOpenDiscoverTab: window.switchTab("discover")
+                onOpenLogsModal: function(instId) {
+                    logsModal.targetInstanceId = (instId && instId.length > 0) ? instId : (instancesModel ? instancesModel.selected_id : "")
+                    logsModal.isOpen = true
+                }
+                onHeroPlayBoom: function(mx, my) {
+                    var pt = instancesView.mapToItem(windowBg, mx, my)
+                    burstParticles.burstAt("launch", pt.x, pt.y)
+                }
+                onRequestContextMenu: function(mx, my, kind, name, meta, fav, playing, extraGroup) {
+                    window.activeGroupTarget = extraGroup || ""
+                    var pt = instancesView.mapToItem(rootViewport, mx, my)
+                    contextMenu.openAt(pt.x, pt.y, kind, name, meta, fav, playing)
+                }
+                onRequestDeleteInstance: function(instId, instName) {
+                    confirmModal.openConfirm(
+                        theme.tr("delete_instance_title"),
+                        theme.trFmt("delete_instance_confirm", instName),
+                        theme.tr("delete_label"),
+                        true,
+                        function() { controller.delete_instance_by_id(instId) }
+                    )
+                }
             }
 
-            Item {
-                id: floatingIslandBox
-                width: Math.min(parent.width - 36, Math.max(660, window.islandCustomWidth))
-                height: Math.min(parent.height - 18, Math.max(460, window.islandCustomHeight))
-                x: Math.round((parent.width - width) / 2)
-                y: window.isExpandedIslandActive ? 8 : -8
-                transformOrigin: Item.Top
-                scale: window.isExpandedIslandActive ? 1.0 : 0.955
+            DiscoverView {
+                anchors.fill: parent
+                anchors.margins: 16
+                visible: controller.active_tab === "discover"
+                theme: theme
+                controller: controller
+                instancesModel: instancesModel
+            }
 
-                // Sombra acoplada directamente a floatingIslandBox + base sólida para que jamás exista agujero transparente
-                SoftGlow {
-                    anchors.fill: parent
-                    z: -2
-                    shadowOnly: true
-                    radius: 14
-                    shadowBlur: 0.78
-                    shadowColor: "#d6000000"
-                    shadowOffsetY: 12
+            ModsManagerView {
+                id: modsView
+                anchors.fill: parent
+                anchors.margins: 16
+                visible: controller.active_tab === "mods"
+                theme: theme
+                controller: controller
+                instancesModel: instancesModel
+                onOpenDiscoverTab: window.switchTab("discover")
+                onRequestContentMenu: function(mx, my, fname, enabled, pinned, updVer) {
+                    window.contextModFilename = fname
+                    window.contextModUpdateVer = updVer || ""
+                    contextMenu.isEnabledMod = enabled
+                    contextMenu.isPinnedMod = pinned
+                    contextMenu.updateVersion = updVer || ""
+                    var pt = modsView.mapToItem(rootViewport, mx, my)
+                    contextMenu.openAt(pt.x, pt.y, "content", fname, modsView.kind.toUpperCase(), false, false)
                 }
+            }
 
-                Rectangle {
-                    anchors.fill: parent
-                    z: -1
-                    radius: 14
-                    color: theme.bgSurface
-                    border.width: 1
-                    border.color: theme.borderStrong
-                }
-
-                Behavior on scale {
-                    NumberAnimation { duration: theme.durDrawer; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.easeDrawer }
-                }
-                Behavior on y {
-                    NumberAnimation { duration: theme.durDrawer; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.easeDrawer }
-                }
-                Behavior on width {
-                    enabled: !islandRightResize.pressed && !islandCornerResize.pressed
-                    SpringAnimation { spring: theme.islandSpring; damping: 0.62; epsilon: 0.5 }
-                }
-                Behavior on height {
-                    enabled: !islandBottomResize.pressed && !islandCornerResize.pressed
-                    SpringAnimation { spring: theme.islandSpring; damping: 0.62; epsilon: 0.5 }
-                }
-
-                MouseArea { anchors.fill: parent }
-
-                DiscoverView {
-                    anchors.fill: parent
-                    visible: controller.active_tab === "discover"
-                    theme: theme
-                    controller: controller
-                    instancesModel: instancesModel
-                }
-
-                ModsManagerView {
-                    id: modsView
-                    anchors.fill: parent
-                    visible: controller.active_tab === "mods"
-                    theme: theme
-                    controller: controller
-                    instancesModel: instancesModel
-                    onOpenDiscoverTab: window.switchTab("discover")
-                    onRequestContentMenu: function(mx, my, fname, enabled, pinned, updVer) {
-                        window.contextModFilename = fname
-                        window.contextModUpdateVer = updVer || ""
-                        contextMenu.isEnabledMod = enabled
-                        contextMenu.isPinnedMod = pinned
-                        contextMenu.updateVersion = updVer || ""
-                        var pt = modsView.mapToItem(rootViewport, mx, my)
-                        contextMenu.openAt(pt.x, pt.y, "content", fname, modsView.kind.toUpperCase(), false, false)
-                    }
-                }
-
-                SettingsView {
-                    id: settingsView
-                    anchors.fill: parent
-                    visible: controller.active_tab === "settings"
-                    theme: theme
-                    controller: controller
-                    instancesModel: instancesModel
-                    onCloseRequested: window.switchTab("instances")
-                    onOpenJavaManagerRequested: javaManagerModal.isOpen = true
-                    onBrowseJavaRequested: {
-                        modalFilePicker.pickerMode = "java_bin"
-                        modalFilePicker.initialKind = "java_bin"
-                        modalFilePicker.extensionsCsv = ""
-                        modalFilePicker.title = theme.tr("java_picker_title")
-                        modalFilePicker.subtitle = theme.tr("java_picker_sub")
-                        modalFilePicker.acceptLabel = theme.tr("java_picker_accept")
-                        modalFilePicker.isOpen = true
-                    }
-                }
-
-                // Interactive Resize Handles (Right, Bottom, Bottom-Right Corner)
-                MouseArea {
-                    id: islandRightResize
-                    width: 8
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 16
-                    cursorShape: Qt.SizeHorCursor
-                    property real startX: 0
-                    property real startW: 0
-                    onPressed: function(mouse) {
-                        startX = mapToItem(islandScrim, mouse.x, mouse.y).x
-                        startW = floatingIslandBox.width
-                    }
-                    onPositionChanged: function(mouse) {
-                        if (!pressed) return
-                        var curX = mapToItem(islandScrim, mouse.x, mouse.y).x
-                        window.islandCustomWidth = Math.max(760, Math.min(islandScrim.width - 48, startW + (curX - startX) * 2))
-                    }
-                }
-
-                MouseArea {
-                    id: islandBottomResize
-                    height: 8
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    anchors.rightMargin: 16
-                    cursorShape: Qt.SizeVerCursor
-                    property real startY: 0
-                    property real startH: 0
-                    onPressed: function(mouse) {
-                        startY = mapToItem(islandScrim, mouse.x, mouse.y).y
-                        startH = floatingIslandBox.height
-                    }
-                    onPositionChanged: function(mouse) {
-                        if (!pressed) return
-                        var curY = mapToItem(islandScrim, mouse.x, mouse.y).y
-                        window.islandCustomHeight = Math.max(480, Math.min(islandScrim.height - 20, startH + (curY - startY)))
-                    }
-                }
-
-                MouseArea {
-                    id: islandCornerResize
-                    width: 16
-                    height: 16
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    cursorShape: Qt.SizeFDiagCursor
-                    property real startX: 0
-                    property real startY: 0
-                    property real startW: 0
-                    property real startH: 0
-                    onPressed: function(mouse) {
-                        var pt = mapToItem(islandScrim, mouse.x, mouse.y)
-                        startX = pt.x
-                        startY = pt.y
-                        startW = floatingIslandBox.width
-                        startH = floatingIslandBox.height
-                    }
-                    onPositionChanged: function(mouse) {
-                        if (!pressed) return
-                        var pt = mapToItem(islandScrim, mouse.x, mouse.y)
-                        window.islandCustomWidth = Math.max(760, Math.min(islandScrim.width - 48, startW + (pt.x - startX) * 2))
-                        window.islandCustomHeight = Math.max(480, Math.min(islandScrim.height - 20, startH + (pt.y - startY)))
-                    }
+            SettingsView {
+                id: settingsView
+                anchors.fill: parent
+                anchors.margins: 16
+                visible: controller.active_tab === "settings"
+                theme: theme
+                controller: controller
+                instancesModel: instancesModel
+                onCloseRequested: window.switchTab("instances")
+                onOpenJavaManagerRequested: javaManagerModal.isOpen = true
+                onBrowseJavaRequested: {
+                    modalFilePicker.pickerMode = "java_bin"
+                    modalFilePicker.initialKind = "java_bin"
+                    modalFilePicker.extensionsCsv = ""
+                    modalFilePicker.title = theme.tr("java_picker_title")
+                    modalFilePicker.subtitle = theme.tr("java_picker_sub")
+                    modalFilePicker.acceptLabel = theme.tr("java_picker_accept")
+                    modalFilePicker.isOpen = true
                 }
             }
         }

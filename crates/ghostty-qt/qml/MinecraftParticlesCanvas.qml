@@ -174,7 +174,7 @@ Item {
         st.vRotDeg = (Math.random() - 0.5) * (isBurst ? 210 : 34)
         st.phase = Math.random() * Math.PI * 2
         st.swayAmp = isBurst ? (14 + Math.random() * 20) : (10 + Math.random() * 16)
-        st.baseAlpha = isBurst ? 0.94 : (0.36 + Math.random() * 0.34)
+        st.baseAlpha = isBurst ? 0.94 : (0.18 + Math.random() * 0.20)
         st.life = 0.0
         st.maxLife = isBurst ? (1.05 + Math.random() * 0.72) : 0.0
         st.drag = isBurst ? (1.75 + Math.random() * 0.85) : 0.0

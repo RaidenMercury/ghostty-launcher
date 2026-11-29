@@ -49,17 +49,29 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
 
-        // Aura circular GPU sin Canvas Cairo (0 FBOs extra)
-        Rectangle {
+        // Resplandor neón radial real (Canvas estático pintado una sola vez, cero bordes circulares duros)
+        Canvas {
             id: haloRing
             anchors.centerIn: parent
-            width: root.boxSize + 20
-            height: root.boxSize + 20
-            radius: width * 0.5
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: root.theme ? root.theme.rgba(root.auraColor, root.isBusyMood ? 0.30 : 0.22) : "#3810b981" }
-                GradientStop { position: 0.55; color: root.theme ? root.theme.rgba(root.auraColor, 0.08) : "#1410b981" }
-                GradientStop { position: 1.0; color: "transparent" }
+            width: root.boxSize + 34
+            height: root.boxSize + 34
+            property color glowCol: root.auraColor
+            property real glowAlpha: root.isBusyMood ? 0.42 : 0.30
+            onGlowColChanged: requestPaint()
+            onGlowAlphaChanged: requestPaint()
+            onPaint: {
+                var ctx = getContext("2d")
+                ctx.reset()
+                var cx = width * 0.5
+                var cy = height * 0.5
+                var r = width * 0.5
+                var g = ctx.createRadialGradient(cx, cy, 2, cx, cy, r)
+                var c = Qt.color(glowCol)
+                g.addColorStop(0.0, Qt.rgba(c.r, c.g, c.b, glowAlpha))
+                g.addColorStop(0.45, Qt.rgba(c.r, c.g, c.b, glowAlpha * 0.35))
+                g.addColorStop(1.0, "transparent")
+                ctx.fillStyle = g
+                ctx.fillRect(0, 0, width, height)
             }
 
             SequentialAnimation on scale {

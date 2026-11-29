@@ -449,7 +449,7 @@ Item {
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: 290
+                height: 330
                 theme: root.theme
                 iconSource: root.instancesModel ? root.instancesModel.selected_icon : "minecraft"
                 active: root.visible && !root.heroPaused
@@ -475,142 +475,247 @@ Item {
                     // Espaciador superior atmosférico del Hero (matching 01_wk_instances.png)
                     Item { Layout.preferredHeight: 28 }
 
-                    // Bloque Principal Hero: Flow wrap para que JUGAR AHORA pase limpio abajo a 115%!
+                    // Hero Principal: Izquierda (título, play y acciones) + Derecha (Personaje 3D grande)
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 18
-
-                        Rectangle {
-                            Layout.preferredWidth: 66
-                            Layout.preferredHeight: 66
-                            Layout.alignment: Qt.AlignVCenter
-                            radius: 14
-                            color: "#77090b0f"
-                            border.width: 1
-                            border.color: "#14ffffff"
-                            InstanceIcon {
-                                anchors.centerIn: parent
-                                width: 48; height: 48
-                                iconSource: root.instancesModel ? root.instancesModel.selected_icon : "minecraft"
-                            }
-                        }
+                        spacing: 20
 
                         ColumnLayout {
                             Layout.fillWidth: true
-                            Layout.minimumWidth: 180
-                            spacing: 6
+                            Layout.alignment: Qt.AlignVCenter
+                            spacing: 16
 
-                            Row {
-                                spacing: 7
-                                Rectangle {
-                                    height: 22; width: badgeLoader.implicitWidth + 14; radius: 6
-                                    color: root.theme ? root.theme.accentSoft : "#2210b981"
-                                    border.width: 1; border.color: root.theme ? root.theme.accentBorder : "#4410b981"
-                                    Text {
-                                        id: badgeLoader; anchors.centerIn: parent
-                                        text: root.instancesModel ? (root.instancesModel.selected_loader.toUpperCase() + " · " + root.instancesModel.selected_version) : ""
-                                        color: root.theme ? root.theme.accent : "#10b981"
-                                        font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: Font.Bold
-                                    }
-                                }
-                                Rectangle {
-                                    visible: root.selectedGroup.length > 0 || !root.isHorizon
-                                    height: 22; width: badgeCat.implicitWidth + 14; radius: 6
-                                    color: "#0affffff"; border.width: 1; border.color: "#12ffffff"
-                                    Text {
-                                        id: badgeCat; anchors.centerIn: parent
-                                        text: root.selectedGroup.length > 0 ? root.selectedGroup : ((root.instancesModel && (root.instancesModel.selected_loader || "").toLowerCase() === "vanilla") ? "Vanilla" : "Modpacks")
-                                        color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: Font.Medium
-                                    }
-                                }
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: root.formatPlaytime(root.instancesModel ? root.instancesModel.selected_playtime * 60 : 0)
-                                    color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                    font.features: root.theme ? root.theme.tnumFeatures : ({}); font.pixelSize: 11
-                                }
-                            }
-
-                            Text {
+                            RowLayout {
                                 Layout.fillWidth: true
-                                text: root.instancesModel ? root.instancesModel.selected_name : ""
-                                color: "#f4f6f9"
-                                font.family: root.theme ? root.theme.displayFont : "Sans Serif"
-                                font.pixelSize: 27
-                                font.weight: Font.Bold
-                                elide: Text.ElideRight
+                                spacing: 16
+
+                                Rectangle {
+                                    Layout.preferredWidth: 64
+                                    Layout.preferredHeight: 64
+                                    Layout.alignment: Qt.AlignVCenter
+                                    radius: 14
+                                    color: "#77090b0f"
+                                    border.width: 1
+                                    border.color: "#14ffffff"
+                                    InstanceIcon {
+                                        anchors.centerIn: parent
+                                        width: 46; height: 46
+                                        iconSource: root.instancesModel ? root.instancesModel.selected_icon : "minecraft"
+                                    }
+                                }
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 160
+                                    spacing: 6
+
+                                    Row {
+                                        spacing: 7
+                                        Rectangle {
+                                            height: 22; width: badgeLoader.implicitWidth + 14; radius: 6
+                                            color: root.theme ? root.theme.accentSoft : "#2210b981"
+                                            border.width: 1; border.color: root.theme ? root.theme.accentBorder : "#4410b981"
+                                            Text {
+                                                id: badgeLoader; anchors.centerIn: parent
+                                                text: root.instancesModel ? (root.instancesModel.selected_loader.toUpperCase() + " · " + root.instancesModel.selected_version) : ""
+                                                color: root.theme ? root.theme.accent : "#10b981"
+                                                font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: Font.Medium
+                                            }
+                                        }
+                                        Rectangle {
+                                            visible: root.selectedGroup.length > 0 || !root.isHorizon
+                                            height: 22; width: badgeCat.implicitWidth + 14; radius: 6
+                                            color: "#0affffff"; border.width: 1; border.color: "#12ffffff"
+                                            Text {
+                                                id: badgeCat; anchors.centerIn: parent
+                                                text: root.selectedGroup.length > 0 ? root.selectedGroup : ((root.instancesModel && (root.instancesModel.selected_loader || "").toLowerCase() === "vanilla") ? "Vanilla" : "Modpacks")
+                                                color: "#d1d5db"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: Font.Medium
+                                            }
+                                        }
+                                        Text {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: root.formatPlaytime(root.instancesModel ? root.instancesModel.selected_playtime * 60 : 0)
+                                            color: "#9ca3af"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                                            font.features: root.theme ? root.theme.tnumFeatures : ({}); font.pixelSize: 11
+                                        }
+                                    }
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: root.instancesModel ? root.instancesModel.selected_name : ""
+                                        color: "#f4f6f9"
+                                        font.family: root.theme ? root.theme.displayFont : "Sans Serif"
+                                        font.pixelSize: 25
+                                        font.weight: Font.DemiBold
+                                        elide: Text.ElideRight
+                                    }
+
+                                    Row {
+                                        spacing: 7
+                                        Icon {
+                                            width: 13; height: 13; name: "clock"
+                                            color: root.isPlayingSelected ? "#34d399" : (root.theme ? root.theme.accent : "#10b981")
+                                            anchors.verticalCenter: parent.verticalCenter
+                                        }
+                                        Text {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: root.isPlayingSelected ? (root.theme ? root.theme.tr("session_running") : "En partida") : (root.theme ? root.theme.tr("ready_to_play") : "Listo para jugar")
+                                            color: root.theme ? root.theme.accent : "#10b981"
+                                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.Medium
+                                        }
+                                    }
+                                }
                             }
 
-                            Row {
-                                spacing: 7
-                                Icon {
-                                    width: 13; height: 13; name: "clock"
-                                    color: root.isPlayingSelected ? "#34d399" : (root.theme ? root.theme.accent : "#10b981")
-                                    anchors.verticalCenter: parent.verticalCenter
+                            // Botón Play difuminado suave + acciones de instancia
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: 8
+
+                                Item {
+                                    implicitWidth: desktopHeroPlayBtn.implicitWidth
+                                    implicitHeight: desktopHeroPlayBtn.implicitHeight
+
+                                    SoftGlow {
+                                        anchors.fill: desktopHeroPlayBtn
+                                        radius: 12
+                                        shadowOnly: false
+                                        glowColor: root.theme ? root.theme.accent : "#10b981"
+                                        glowOpacity: 0.16
+                                        blurMax: 34
+                                        blurAmount: 1.0
+                                        spread: 4
+                                    }
+
+                                    GhostButton {
+                                        id: desktopHeroPlayBtn
+                                        theme: root.theme
+                                        variant: "primary"
+                                        buttonHeight: 40
+                                        cornerRadius: 11
+                                        pixelSize: 13
+                                        horizontalPadding: 22
+                                        iconName: (root.isBusySelectedHero || root.isPlayingSelected) ? "loader" : "play"
+                                        iconFilled: !root.isPlayingSelected && !root.isBusySelectedHero
+                                        spinning: root.isBusySelectedHero || root.isPlayingSelected
+                                        text: root.isPlayingSelected ? (root.theme ? root.theme.tr("in_game_caps") : "EN PARTIDA") : ((root.isHorizon && root.isPreparingHorizon) ? (root.theme ? root.theme.tr("preparing_caps") : "PREPARANDO...") : ((root.isLaunchingSelected || root.isLaunchingAny) ? (root.theme ? root.theme.tr("starting_game") : "INICIANDO...") : (root.theme ? root.theme.tr("play_now") : "JUGAR AHORA")))
+                                        onClicked: {
+                                            if (!root.controller || !root.instancesModel) return
+                                            if (!root.isPlayingSelected && !root.isBusySelectedHero) {
+                                                var c = desktopHeroPlayBtn.mapToItem(root, desktopHeroPlayBtn.width * 0.5, desktopHeroPlayBtn.height * 0.5)
+                                                root.heroPlayBoom(c.x, c.y)
+                                                root.controller.launch_instance(root.instancesModel.selected_id)
+                                            }
+                                        }
+                                    }
                                 }
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: root.isPlayingSelected ? (root.theme ? root.theme.tr("session_running") : "En partida") : (root.theme ? root.theme.tr("ready_to_play") : "Listo para jugar")
-                                    color: root.theme ? root.theme.accent : "#10b981"
-                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; font.weight: Font.Medium
+
+                                GhostButton { theme: root.theme; buttonHeight: 40; iconName: "package"; text: root.theme ? root.theme.tr("mods_manager") : "Gestor de Mods"; onClicked: root.openModsTab() }
+                                GhostButton { theme: root.theme; buttonHeight: 40; iconName: "sliders"; text: root.theme ? root.theme.tr("instance_settings") : "Ajustes de la Instancia"; onClicked: root.openInstanceSettings("general") }
+                                GhostButton { theme: root.theme; buttonHeight: 40; iconName: "terminal"; text: root.theme ? root.theme.tr("console") : "Consola"; onClicked: root.openLogsModal("") }
+
+                                Item {
+                                    width: moreActionsBtn.implicitWidth; height: 40
+                                    GhostButton {
+                                        id: moreActionsBtn
+                                        theme: root.theme
+                                        compact: true
+                                        buttonHeight: 40
+                                        iconName: "more"
+                                        tooltipText: root.theme ? root.theme.tr("inst_more_actions") : ""
+                                        onClicked: root.exportMenuOpen = !root.exportMenuOpen
+                                    }
+                                    Popup {
+                                        visible: root.exportMenuOpen
+                                        onClosed: root.exportMenuOpen = false
+                                        width: Math.max(236, Math.ceil(heroMoreCol.implicitWidth) + 22)
+                                        y: 44; padding: 6
+                                        enter: Transition {
+                                            ParallelAnimation {
+                                                NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: root.theme ? root.theme.durFast : 140; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] }
+                                                NumberAnimation { property: "scale"; from: 0.95; to: 1.0; duration: root.theme ? root.theme.durFast : 140; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] }
+                                            }
+                                        }
+                                        background: Rectangle { radius: 12; color: root.theme ? root.theme.bgElevated : "#1d222c"; border.width: 1; border.color: root.theme ? root.theme.borderStrong : "#1fffffff" }
+                                        contentItem: ColumnLayout {
+                                            id: heroMoreCol
+                                            spacing: 2
+                                            GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 30; iconName: "folder"; text: root.theme ? root.theme.tr("open_folder") : ""; onClicked: { root.exportMenuOpen = false; if (root.controller && root.instancesModel) root.controller.open_instance_folder(root.instancesModel.selected_id) } }
+                                            GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 30; iconName: "copy"; text: root.theme ? root.theme.tr("duplicate_label") : ""; onClicked: { root.exportMenuOpen = false; if (root.controller && root.instancesModel) root.controller.duplicate_instance_by_id(root.instancesModel.selected_id) } }
+                                            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; Layout.topMargin: 3; Layout.bottomMargin: 3; color: "#18ffffff" }
+                                            Text { Layout.leftMargin: 10; Layout.bottomMargin: 2; text: root.theme ? root.theme.tr("export_submenu_label") : ""; color: "#6b7280"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: Font.Medium }
+                                            GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 28; iconName: "share"; text: root.theme ? root.theme.tr("export_mrpack") : ""; onClicked: { root.exportMenuOpen = false; if (root.controller && root.instancesModel) root.controller.export_instance_async(root.instancesModel.selected_id, "mrpack") } }
+                                            GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 28; iconName: "share"; text: root.theme ? root.theme.tr("export_prism") : ""; onClicked: { root.exportMenuOpen = false; if (root.controller && root.instancesModel) root.controller.export_instance_async(root.instancesModel.selected_id, "prism") } }
+                                            GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 28; iconName: "share"; text: root.theme ? root.theme.tr("export_curseforge") : ""; onClicked: { root.exportMenuOpen = false; if (root.controller && root.instancesModel) root.controller.export_instance_async(root.instancesModel.selected_id, "curseforge") } }
+                                            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; Layout.topMargin: 3; Layout.bottomMargin: 3; color: "#18ffffff" }
+                                            GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "danger"; buttonHeight: 30; iconName: "trash"; text: root.theme ? root.theme.tr("delete_label") : ""; onClicked: { root.exportMenuOpen = false; if (root.instancesModel) root.requestDeleteInstance(root.instancesModel.selected_id, root.instancesModel.selected_name) } }
+                                        }
+                                    }
                                 }
+                            }
+                        }
+
+                        // Personaje 3D protagonista a la derecha del Hero (mucho más grande y sin caja)
+                        ColumnLayout {
+                            visible: detailCol.width >= 540
+                            Layout.preferredWidth: 162
+                            Layout.alignment: Qt.AlignVCenter
+                            spacing: 4
+
+                            Item {
+                                Layout.preferredWidth: 162
+                                Layout.preferredHeight: 196
+
+                                Canvas {
+                                    anchors.centerIn: parent
+                                    width: 176
+                                    height: 176
+                                    property color accentCol: root.theme ? root.theme.accent : "#10b981"
+                                    onAccentColChanged: requestPaint()
+                                    onPaint: {
+                                        var ctx = getContext("2d")
+                                        ctx.reset()
+                                        var g = ctx.createRadialGradient(88, 102, 4, 88, 102, 82)
+                                        var c = Qt.color(accentCol)
+                                        g.addColorStop(0.0, Qt.rgba(c.r, c.g, c.b, 0.22))
+                                        g.addColorStop(0.55, Qt.rgba(c.r, c.g, c.b, 0.05))
+                                        g.addColorStop(1.0, "transparent")
+                                        ctx.fillStyle = g
+                                        ctx.fillRect(0, 0, 176, 176)
+                                    }
+                                }
+
+                                SkinViewer3D {
+                                    anchors.fill: parent
+                                    theme: root.theme
+                                    skinUrl: root.controller ? root.controller.active_account_skin : ""
+                                    slim: root.controller ? (root.controller.active_account_model === "slim") : false
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.alignment: Qt.AlignHCenter
+                                spacing: 6
                                 Text {
-                                    visible: !root.isHorizon
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: root.instancesModel ? ("  ·  RAM: " + (root.instancesModel.selected_ram_mb / 1024).toFixed(1) + " GB  ·  " + root.selectedResolutionText) : ""
-                                    color: "#9ca3af"
-                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
-                                    font.features: root.theme ? root.theme.tnumFeatures : ({})
+                                    text: root.controller ? root.controller.active_account_name : "GhostPlayer"
+                                    color: "#f4f6f9"
+                                    font.family: root.theme ? root.theme.displayFont : "Sans Serif"
                                     font.pixelSize: 12
+                                    font.weight: Font.Medium
                                 }
-                            }
-                        }
-
-                        // Botón Hero Principal (en desktop a la derecha; si el ancho baja, lo mostramos en la fila inferior)
-                        GhostButton {
-                            id: desktopHeroPlayBtn
-                            visible: detailCol.width >= 630
-                            theme: root.theme
-                            variant: "primary"
-                            buttonHeight: 46
-                            cornerRadius: 12
-                            pixelSize: 14
-                            horizontalPadding: 26
-                            iconName: (root.isBusySelectedHero || root.isPlayingSelected) ? "loader" : "play"
-                            iconFilled: !root.isPlayingSelected && !root.isBusySelectedHero
-                            spinning: root.isBusySelectedHero || root.isPlayingSelected
-                            text: root.isPlayingSelected ? (root.theme ? root.theme.tr("in_game_caps") : "EN PARTIDA") : ((root.isHorizon && root.isPreparingHorizon) ? (root.theme ? root.theme.tr("preparing_caps") : "PREPARANDO...") : ((root.isLaunchingSelected || root.isLaunchingAny) ? (root.theme ? root.theme.tr("starting_game") : "INICIANDO...") : (root.theme ? root.theme.tr("play_now") : "JUGAR AHORA")))
-                            onClicked: {
-                                if (!root.controller || !root.instancesModel) return
-                                if (!root.isPlayingSelected && !root.isBusySelectedHero) {
-                                    var c = desktopHeroPlayBtn.mapToItem(root, desktopHeroPlayBtn.width * 0.5, desktopHeroPlayBtn.height * 0.5)
-                                    root.heroPlayBoom(c.x, c.y)
-                                    root.controller.launch_instance(root.instancesModel.selected_id)
+                                Icon {
+                                    visible: root.controller && root.controller.active_account_type === "Microsoft"
+                                    width: 12; height: 12; size: 12
+                                    name: "microsoft"
+                                    color: "#ffffff"
                                 }
-                            }
-                        }
-                    }
-
-                    // Versión compacta del botón Hero a 115% / ventana angosta (matching 10_wk_scale115.png!)
-                    GhostButton {
-                        id: compactHeroPlayBtn
-                        visible: detailCol.width < 630
-                        theme: root.theme
-                        variant: "primary"
-                        buttonHeight: 44
-                        cornerRadius: 12
-                        pixelSize: 14
-                        horizontalPadding: 24
-                        iconName: (root.isBusySelectedHero || root.isPlayingSelected) ? "loader" : "play"
-                        iconFilled: !root.isPlayingSelected && !root.isBusySelectedHero
-                        spinning: root.isBusySelectedHero || root.isPlayingSelected
-                        text: root.isPlayingSelected ? (root.theme ? root.theme.tr("in_game_caps") : "EN PARTIDA") : ((root.isHorizon && root.isPreparingHorizon) ? (root.theme ? root.theme.tr("preparing_caps") : "PREPARANDO...") : ((root.isLaunchingSelected || root.isLaunchingAny) ? (root.theme ? root.theme.tr("starting_game") : "INICIANDO...") : (root.theme ? root.theme.tr("play_now") : "JUGAR AHORA")))
-                        onClicked: {
-                            if (!root.controller || !root.instancesModel) return
-                            if (!root.isPlayingSelected && !root.isBusySelectedHero) {
-                                var c = compactHeroPlayBtn.mapToItem(root, compactHeroPlayBtn.width * 0.5, compactHeroPlayBtn.height * 0.5)
-                                root.heroPlayBoom(c.x, c.y)
-                                root.controller.launch_instance(root.instancesModel.selected_id)
+                                Text {
+                                    visible: !root.controller || root.controller.active_account_type !== "Microsoft"
+                                    text: root.controller ? root.controller.active_account_type : "Offline"
+                                    color: "#6b7280"
+                                    font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                                    font.pixelSize: 10
+                                }
                             }
                         }
                     }
@@ -633,7 +738,7 @@ Item {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     Text { Layout.fillWidth: true; text: root.controller ? root.controller.launch_status : ""; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 12; elide: Text.ElideRight }
-                                    Text { text: (root.controller ? root.controller.launch_progress : 0) + "%"; color: root.theme ? root.theme.accent : "#10b981"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.features: root.theme ? root.theme.tnumFeatures : ({}); font.pixelSize: 12; font.weight: Font.Bold }
+                                    Text { text: (root.controller ? root.controller.launch_progress : 0) + "%"; color: root.theme ? root.theme.accent : "#10b981"; font.family: root.theme ? root.theme.monoFont : "Monospace"; font.features: root.theme ? root.theme.tnumFeatures : ({}); font.pixelSize: 12; font.weight: Font.Medium }
                                 }
                                 Rectangle {
                                     Layout.fillWidth: true; Layout.preferredHeight: 5; radius: 2.5; color: "#1affffff"
@@ -647,55 +752,78 @@ Item {
                         }
                     }
 
-                    // Barra secundaria limpia: Mods / Ajustes / Consola + Menú unificado [···] (sin fila de 6 botones compitiendo)
-                    Flow {
+                    // Tira de telemetría plana (4 columnas tipográficas, cero tarjetas)
+                    Item {
                         Layout.fillWidth: true
-                        spacing: 8
+                        Layout.preferredHeight: 56
 
-                        GhostButton { theme: root.theme; iconName: "package"; text: root.theme ? root.theme.tr("mods_manager") : "Gestor de Mods"; onClicked: root.openModsTab() }
-                        GhostButton { theme: root.theme; iconName: "sliders"; text: root.theme ? root.theme.tr("instance_settings") : "Ajustes de la Instancia"; onClicked: root.openInstanceSettings("general") }
-                        GhostButton { theme: root.theme; iconName: "terminal"; text: root.theme ? root.theme.tr("console") : "Consola"; onClicked: root.openLogsModal("") }
+                        Rectangle {
+                            anchors.top: parent.top
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            height: 1
+                            color: root.theme ? root.theme.borderHairline : "#0fffffff"
+                        }
 
-                        Item {
-                            width: moreActionsBtn.implicitWidth; height: 36
-                            GhostButton {
-                                id: moreActionsBtn
-                                theme: root.theme
-                                compact: true
-                                iconName: "more"
-                                tooltipText: root.theme ? root.theme.tr("inst_more_actions") : ""
-                                onClicked: root.exportMenuOpen = !root.exportMenuOpen
-                            }
-                            Popup {
-                                visible: root.exportMenuOpen
-                                onClosed: root.exportMenuOpen = false
-                                width: Math.max(236, Math.ceil(heroMoreCol.implicitWidth) + 22)
-                                y: 42; padding: 6
-                                enter: Transition {
-                                    ParallelAnimation {
-                                        NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: root.theme ? root.theme.durFast : 140; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] }
-                                        NumberAnimation { property: "scale"; from: 0.95; to: 1.0; duration: root.theme ? root.theme.durFast : 140; easing.type: Easing.BezierSpline; easing.bezierCurve: root.theme ? root.theme.easeOut : [0.23, 1.0, 0.32, 1.0] }
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.topMargin: 10
+                            spacing: 0
+
+                            Repeater {
+                                model: [
+                                    { label: "LOADER", value: root.instancesModel ? (root.instancesModel.selected_loader.toUpperCase() + " " + root.instancesModel.selected_version) : "VANILLA" },
+                                    { label: "RAM", value: root.instancesModel ? ((root.instancesModel.selected_ram_mb / 1024).toFixed(1) + " GB") : "4.0 GB" },
+                                    { label: "DISPLAY", value: root.selectedResolutionText },
+                                    { label: "PLAYTIME", value: root.formatPlaytime(root.instancesModel ? root.instancesModel.selected_playtime * 60 : 0) }
+                                ]
+                                delegate: Item {
+                                    required property var modelData
+                                    required property int index
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+
+                                    Rectangle {
+                                        visible: index > 0
+                                        width: 1
+                                        anchors.left: parent.left
+                                        anchors.top: parent.top
+                                        anchors.bottom: parent.bottom
+                                        anchors.topMargin: 2
+                                        anchors.bottomMargin: 4
+                                        color: root.theme ? root.theme.borderHairline : "#0fffffff"
                                     }
-                                }
-                                background: Rectangle { radius: 12; color: root.theme ? root.theme.bgElevated : "#1d222c"; border.width: 1; border.color: root.theme ? root.theme.borderStrong : "#1fffffff" }
-                                contentItem: ColumnLayout {
-                                    id: heroMoreCol
-                                    spacing: 2
-                                    GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 30; iconName: "folder"; text: root.theme ? root.theme.tr("open_folder") : ""; onClicked: { root.exportMenuOpen = false; if (root.controller && root.instancesModel) root.controller.open_instance_folder(root.instancesModel.selected_id) } }
-                                    GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 30; iconName: "copy"; text: root.theme ? root.theme.tr("duplicate_label") : ""; onClicked: { root.exportMenuOpen = false; if (root.controller && root.instancesModel) root.controller.duplicate_instance_by_id(root.instancesModel.selected_id) } }
-                                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; Layout.topMargin: 3; Layout.bottomMargin: 3; color: "#18ffffff" }
-                                    Text { Layout.leftMargin: 10; Layout.bottomMargin: 2; text: root.theme ? root.theme.tr("export_submenu_label") : ""; color: "#6b7280"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 10; font.weight: Font.Bold }
-                                    GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 28; iconName: "share"; text: root.theme ? root.theme.tr("export_mrpack") : ""; onClicked: { root.exportMenuOpen = false; if (root.controller && root.instancesModel) root.controller.export_instance_async(root.instancesModel.selected_id, "mrpack") } }
-                                    GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 28; iconName: "share"; text: root.theme ? root.theme.tr("export_prism") : ""; onClicked: { root.exportMenuOpen = false; if (root.controller && root.instancesModel) root.controller.export_instance_async(root.instancesModel.selected_id, "prism") } }
-                                    GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "subtle"; buttonHeight: 28; iconName: "share"; text: root.theme ? root.theme.tr("export_curseforge") : ""; onClicked: { root.exportMenuOpen = false; if (root.controller && root.instancesModel) root.controller.export_instance_async(root.instancesModel.selected_id, "curseforge") } }
-                                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; Layout.topMargin: 3; Layout.bottomMargin: 3; color: "#18ffffff" }
-                                    GhostButton { theme: root.theme; fillWidth: true; alignLeft: true; variant: "danger"; buttonHeight: 30; iconName: "trash"; text: root.theme ? root.theme.tr("delete_label") : ""; onClicked: { root.exportMenuOpen = false; if (root.instancesModel) root.requestDeleteInstance(root.instancesModel.selected_id, root.instancesModel.selected_name) } }
+
+                                    ColumnLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: index > 0 ? 16 : 0
+                                        anchors.rightMargin: 8
+                                        spacing: 3
+                                        Text {
+                                            text: modelData.label
+                                            color: "#6b7280"
+                                            font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
+                                            font.pixelSize: 9
+                                            font.weight: Font.Medium
+                                        }
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: modelData.value
+                                            color: "#e2e7ef"
+                                            font.family: root.theme ? root.theme.monoFont : "Monospace"
+                                            font.features: root.theme ? root.theme.tnumFeatures : ({})
+                                            font.pixelSize: 12
+                                            font.weight: Font.Normal
+                                            elide: Text.ElideRight
+                                        }
+                                        Item { Layout.fillHeight: true }
+                                    }
                                 }
                             }
                         }
                     }
 
-                    // Acordeón 1: Memoria & JVM (3 columnas limpias sin cajas pesadas)
+                    // Acordeón 1: Memoria & JVM (colapsado por defecto para mantener portada limpia)
                     AccordionSection {
                         visible: !root.isHorizon
                         theme: root.theme
@@ -703,7 +831,7 @@ Item {
                         title: root.theme ? root.theme.tr("mem_java_title") : "Parámetros de Memoria y Máquina Virtual Java"
                         subtitle: root.theme ? root.theme.tr("mem_java_sub") : "Configuración activa de ejecución para este perfil"
                         badge: root.instancesModel ? ((root.instancesModel.selected_ram_mb / 1024).toFixed(1) + "G RAM") : "4.0G"
-                        expanded: true
+                        expanded: false
 
                         RowLayout {
                             Layout.fillWidth: true

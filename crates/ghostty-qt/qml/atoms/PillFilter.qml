@@ -63,7 +63,7 @@ Rectangle {
     Row {
         id: innerRow
         anchors.centerIn: parent
-        spacing: 5
+        spacing: 6
 
         Icon {
             visible: root.iconName.length > 0
@@ -85,21 +85,21 @@ Rectangle {
                 : (root.active ? (root.theme ? root.theme.accent : "#10b981") : "#e2e7ef")
             font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
             font.pixelSize: 11
-            // Peso constante: evita que el texto crezca/salte al activar y se solape con botones vecinos
-            font.weight: Font.DemiBold
+            font.weight: Font.Medium
         }
 
         Text {
             visible: root.count >= 0
             anchors.verticalCenter: parent.verticalCenter
             verticalAlignment: Text.AlignVCenter
-            text: "(" + root.count + ")"
+            text: "" + root.count
             color: (root.active && root.filledAccent)
                 ? (root.theme ? root.theme.accentFg : "#ffffff")
-                : (root.active ? (root.theme ? root.theme.accent : "#10b981") : "#6b7280")
+                : (root.active ? (root.theme ? root.theme.accent : "#10b981") : "#9ca3af")
             font.family: root.theme ? root.theme.monoFont : "Monospace"
             font.features: root.theme ? root.theme.tnumFeatures : ({})
             font.pixelSize: 10
+            font.weight: Font.Normal
         }
     }
 

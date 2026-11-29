@@ -273,16 +273,33 @@ Rectangle {
                         RowLayout {
                             anchors.fill: parent; anchors.leftMargin: 13; anchors.rightMargin: 13; spacing: 12
                             Rectangle {
-                                Layout.preferredWidth: 42; Layout.preferredHeight: 42; radius: 9; color: "#0c0e12"; border.width: 1; border.color: "#14ffffff"; clip: true
-                                Image { anchors.fill: parent; anchors.margins: 2; source: hitRowCard.modelData.icon_url || ""; fillMode: Image.PreserveAspectFit; smooth: true; visible: status === Image.Ready }
-                                Icon { anchors.centerIn: parent; width: 18; height: 18; name: "package"; color: "#6b7280"; visible: !(hitRowCard.modelData.icon_url || "").length }
+                                Layout.preferredWidth: 42; Layout.preferredHeight: 42; radius: 10
+                                color: root.theme ? root.theme.bgElevated : "#1d222c"
+                                border.width: 1; border.color: root.theme ? root.theme.borderSubtle : "#14ffffff"
+                                clip: true
+                                Image {
+                                    id: discHitImg
+                                    anchors.fill: parent; anchors.margins: 2
+                                    source: hitRowCard.modelData.icon_url || ""
+                                    fillMode: Image.PreserveAspectFit
+                                    smooth: true
+                                    asynchronous: true
+                                    visible: status === Image.Ready
+                                }
+                                Icon {
+                                    anchors.centerIn: parent; width: 18; height: 18
+                                    name: (hitRowCard.modelData.project_type === "shader") ? "sparkles" : ((hitRowCard.modelData.project_type === "resourcepack") ? "image" : ((hitRowCard.modelData.project_type === "modpack") ? "layers" : "package"))
+                                    color: root.theme ? root.theme.accent : "#10b981"
+                                    opacity: 0.72
+                                    visible: discHitImg.status !== Image.Ready
+                                }
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 2
                                 RowLayout {
                                     Layout.fillWidth: true
                                     spacing: 8
-                                    Text { text: hitRowCard.modelData.title || ""; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Bold; elide: Text.ElideRight }
+                                    Text { text: hitRowCard.modelData.title || ""; color: "#f4f6f9"; font.family: root.theme ? root.theme.bodyFont : "Sans Serif"; font.pixelSize: 13; font.weight: Font.Medium; elide: Text.ElideRight }
                                     Rectangle {
                                         visible: hitRowCard.index < 3 && root.query.trim().length === 0
                                         Layout.preferredHeight: 18

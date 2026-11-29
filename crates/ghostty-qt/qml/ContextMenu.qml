@@ -58,9 +58,9 @@ Item {
             anchors.fill: parent
             shadowOnly: true
             radius: 14
-            shadowBlur: 0.9
-            shadowColor: "#e8000000"
-            shadowOffsetY: 12
+            shadowBlur: 0.55
+            shadowColor: "#58000000"
+            shadowOffsetY: 6
         }
 
         Rectangle {
