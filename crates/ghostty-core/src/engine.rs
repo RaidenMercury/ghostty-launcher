@@ -352,7 +352,12 @@ impl GameEngine {
                                 "INFO",
                             );
                             let total_missing = missing.len();
-                            let chunk_size = 24;
+                            let chunk_size = LauncherManager::load_config()
+                                .ok()
+                                .map(|c| c.max_concurrent_downloads)
+                                .filter(|&n| n >= 2)
+                                .unwrap_or(10)
+                                .clamp(2, 32) as usize;
                             let mut failed_assets: Vec<String> = Vec::new();
                             for (chunk_idx, chunk) in missing.chunks(chunk_size).enumerate() {
                                 let current_done =

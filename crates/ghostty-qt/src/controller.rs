@@ -58,6 +58,7 @@ pub mod qobject {
         #[qproperty(bool, is_exporting_world)]
         #[qproperty(bool, has_schematics_support)]
         #[qproperty(QString, schematics_json)]
+        #[qproperty(QString, latest_update_json)]
         #[qproperty(QString, discover_hits_json)]
         #[qproperty(QString, discover_notice)]
         #[qproperty(i32, discover_total_hits)]
@@ -236,6 +237,8 @@ pub mod qobject {
             proxy_url: &QString,
             api_key: &QString,
         );
+        #[qinvokable]
+        fn check_for_updates(self: Pin<&mut LauncherController>);
         #[qinvokable]
         fn open_launcher_folder(self: Pin<&mut LauncherController>);
         #[qinvokable]
@@ -752,20 +755,29 @@ impl qobject::LauncherController {
             AsyncUiUpdate::Burst(kind) => {
                 self.as_mut().trigger_burst(&QString::from(&kind));
             }
-            AsyncUiUpdate::WorldsLoaded(json) => {
-                self.as_mut().set_worlds_json(QString::from(&json));
+            AsyncUiUpdate::WorldsLoaded { req_id, json } => {
+                if req_id == self.rust().worlds_req_seq {
+                    self.as_mut().set_worlds_json(QString::from(&json));
+                }
             }
             AsyncUiUpdate::ExportingWorld(b) => {
                 self.as_mut().set_is_exporting_world(b);
             }
-            AsyncUiUpdate::ScreenshotsLoaded(json) => {
-                self.as_mut().set_screenshots_json(QString::from(&json));
+            AsyncUiUpdate::ScreenshotsLoaded { req_id, json } => {
+                if req_id == self.rust().shots_req_seq {
+                    self.as_mut().set_screenshots_json(QString::from(&json));
+                }
             }
             AsyncUiUpdate::SchematicsSupport(supported) => {
                 self.as_mut().set_has_schematics_support(supported);
             }
-            AsyncUiUpdate::SchematicsLoaded(json) => {
-                self.as_mut().set_schematics_json(QString::from(&json));
+            AsyncUiUpdate::SchematicsLoaded { req_id, json } => {
+                if req_id == self.rust().schem_req_seq {
+                    self.as_mut().set_schematics_json(QString::from(&json));
+                }
+            }
+            AsyncUiUpdate::UpdateCheckReady(json) => {
+                self.as_mut().set_latest_update_json(QString::from(&json));
             }
         }
     }
@@ -780,6 +792,7 @@ impl qobject::LauncherController {
         self.as_mut().detect_java();
         self.as_mut().fetch_java_releases();
         self.as_mut().fetch_java_catalog();
+        self.as_mut().check_for_updates();
     }
 
     pub fn poll_events(mut self: Pin<&mut Self>) {
@@ -1019,47 +1032,54 @@ impl qobject::LauncherController {
         }
     }
 
-    pub fn duplicate_instance_by_id(mut self: Pin<&mut Self>, id: &QString) {
-        match instances::duplicate_instance_by_id(&id.to_string()) {
-            Ok(dup) => {
-                self.as_mut()
-                    .set_last_created_instance_id(QString::from(&dup.id));
-                let rev = self.instances_revision().wrapping_add(1);
-                self.as_mut().set_instances_revision(rev);
-                self.as_mut().show_toast(
-                    &QString::from("success"),
-                    &QString::from(tr_bi("Instancia duplicada", "Instance duplicated")),
-                    &QString::from(&dup.name),
-                );
+    pub fn duplicate_instance_by_id(self: Pin<&mut Self>, id: &QString) {
+        let target = id.to_string();
+        let queue = self.rust().queue.clone();
+        util::shared_runtime().spawn_blocking(move || {
+            match instances::duplicate_instance_by_id(&target) {
+                Ok(dup) => {
+                    queue.push_ui(AsyncUiUpdate::InstancesChanged {
+                        select_id: Some(dup.id),
+                    });
+                    queue.push_ui(AsyncUiUpdate::Toast {
+                        kind: "success".to_string(),
+                        title: tr_bi("Instancia duplicada", "Instance duplicated").to_string(),
+                        message: dup.name,
+                    });
+                }
+                Err(e) => queue.push_ui(AsyncUiUpdate::Toast {
+                    kind: "error".to_string(),
+                    title: tr_bi("Error al duplicar", "Failed to duplicate").to_string(),
+                    message: e,
+                }),
             }
-            Err(e) => self.as_mut().show_toast(
-                &QString::from("error"),
-                &QString::from(tr_bi("Error al duplicar", "Failed to duplicate")),
-                &QString::from(&e),
-            ),
-        }
+        });
     }
 
-    pub fn delete_instance_by_id(mut self: Pin<&mut Self>, id: &QString) {
-        match instances::delete_instance_by_id(&id.to_string()) {
-            Ok(_) => {
-                let rev = self.instances_revision().wrapping_add(1);
-                self.as_mut().set_instances_revision(rev);
-                self.as_mut().show_toast(
-                    &QString::from("info"),
-                    &QString::from(tr_bi("Instancia eliminada", "Instance deleted")),
-                    &QString::from(tr_bi(
-                        "Los archivos de la estancia fueron eliminados.",
-                        "The instance files were removed.",
-                    )),
-                );
+    pub fn delete_instance_by_id(self: Pin<&mut Self>, id: &QString) {
+        let target = id.to_string();
+        let queue = self.rust().queue.clone();
+        util::shared_runtime().spawn_blocking(move || {
+            match instances::delete_instance_by_id(&target) {
+                Ok(_) => {
+                    queue.push_ui(AsyncUiUpdate::InstancesChanged { select_id: None });
+                    queue.push_ui(AsyncUiUpdate::Toast {
+                        kind: "info".to_string(),
+                        title: tr_bi("Instancia eliminada", "Instance deleted").to_string(),
+                        message: tr_bi(
+                            "Los archivos de la estancia fueron eliminados.",
+                            "The instance files were removed.",
+                        )
+                        .to_string(),
+                    });
+                }
+                Err(e) => queue.push_ui(AsyncUiUpdate::Toast {
+                    kind: "error".to_string(),
+                    title: tr_bi("Error al eliminar", "Delete failed").to_string(),
+                    message: e,
+                }),
             }
-            Err(e) => self.as_mut().show_toast(
-                &QString::from("error"),
-                &QString::from(tr_bi("Error al eliminar", "Delete failed")),
-                &QString::from(&e),
-            ),
-        }
+        });
     }
 
     pub fn export_instance_async(self: Pin<&mut Self>, instance_id: &QString, format: &QString) {
@@ -1182,6 +1202,8 @@ impl qobject::LauncherController {
             self.as_mut().set_worlds_json(QString::from("[]"));
             return;
         }
+        let next_seq = self.rust().worlds_req_seq.wrapping_add(1);
+        self.as_mut().rust_mut().worlds_req_seq = next_seq;
         let queue = self.rust().queue.clone();
         util::shared_runtime().spawn(async move {
             let list = tokio::task::spawn_blocking(move || {
@@ -1190,7 +1212,10 @@ impl qobject::LauncherController {
             .await
             .unwrap_or_default();
             let json = serde_json::to_string(&list).unwrap_or_else(|_| "[]".to_string());
-            queue.push_ui(AsyncUiUpdate::WorldsLoaded(json));
+            queue.push_ui(AsyncUiUpdate::WorldsLoaded {
+                req_id: next_seq,
+                json,
+            });
         });
     }
 
@@ -1299,6 +1324,8 @@ impl qobject::LauncherController {
             self.as_mut().set_screenshots_json(QString::from("[]"));
             return;
         }
+        let next_seq = self.rust().shots_req_seq.wrapping_add(1);
+        self.as_mut().rust_mut().shots_req_seq = next_seq;
         let queue = self.rust().queue.clone();
         util::shared_runtime().spawn(async move {
             let list = tokio::task::spawn_blocking(move || {
@@ -1307,7 +1334,10 @@ impl qobject::LauncherController {
             .await
             .unwrap_or_default();
             let json = serde_json::to_string(&list).unwrap_or_else(|_| "[]".to_string());
-            queue.push_ui(AsyncUiUpdate::ScreenshotsLoaded(json));
+            queue.push_ui(AsyncUiUpdate::ScreenshotsLoaded {
+                req_id: next_seq,
+                json,
+            });
         });
     }
 
@@ -1382,6 +1412,8 @@ impl qobject::LauncherController {
             self.as_mut().set_schematics_json(QString::from("[]"));
             return;
         }
+        let next_seq = self.rust().schem_req_seq.wrapping_add(1);
+        self.as_mut().rust_mut().schem_req_seq = next_seq;
         let queue = self.rust().queue.clone();
         util::shared_runtime().spawn(async move {
             let list = tokio::task::spawn_blocking(move || {
@@ -1390,7 +1422,10 @@ impl qobject::LauncherController {
             .await
             .unwrap_or_default();
             let json = serde_json::to_string(&list).unwrap_or_else(|_| "[]".to_string());
-            queue.push_ui(AsyncUiUpdate::SchematicsLoaded(json));
+            queue.push_ui(AsyncUiUpdate::SchematicsLoaded {
+                req_id: next_seq,
+                json,
+            });
         });
     }
 
@@ -1505,6 +1540,26 @@ impl qobject::LauncherController {
                 "API/Proxy configuration saved.",
             )),
         );
+    }
+
+    pub fn check_for_updates(self: Pin<&mut Self>) {
+        let queue = self.rust().queue.clone();
+        util::shared_runtime().spawn(async move {
+            if let Ok(info) = ghostty_core::updater::check_latest_release().await {
+                let json = serde_json::to_string(&info).unwrap_or_else(|_| "null".to_string());
+                queue.push_ui(AsyncUiUpdate::UpdateCheckReady(json));
+                if info.available {
+                    queue.push_ui(AsyncUiUpdate::Toast {
+                        kind: "info".to_string(),
+                        title: tr_bi("Actualización disponible", "Update available").to_string(),
+                        message: format!(
+                            "GhosttyLauncher v{} -> v{}",
+                            info.current_version, info.latest_version
+                        ),
+                    });
+                }
+            }
+        });
     }
 
     pub fn open_launcher_folder(self: Pin<&mut Self>) {

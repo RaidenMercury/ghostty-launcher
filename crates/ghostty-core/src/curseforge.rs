@@ -650,6 +650,28 @@ impl CurseForgeClient {
         )
         .await?;
 
+        if let (Ok(mod_id_num), Some(fid_str)) = (strip_cf_prefix(project_id), file_id) {
+            if let Ok(fid_num) = strip_cf_prefix(fid_str) {
+                if let Ok(inst_dir) = InstanceManager::get_instance_dir(instance_id) {
+                    let manifest_path = inst_dir.join(".ghostty-cf-manifest.json");
+                    let mut entries: Vec<serde_json::Value> = fs::read_to_string(&manifest_path)
+                        .ok()
+                        .and_then(|raw| serde_json::from_str(&raw).ok())
+                        .unwrap_or_default();
+                    entries.retain(|e| {
+                        e.get("filename").and_then(|v| v.as_str()) != Some(clean_filename)
+                    });
+                    entries.push(serde_json::json!({
+                        "projectID": mod_id_num,
+                        "fileID": fid_num,
+                        "filename": clean_filename,
+                        "required": true
+                    }));
+                    let _ = crate::security::atomic_write_json(&manifest_path, &entries, None);
+                }
+            }
+        }
+
         Ok(ModFileInfo {
             filename: clean_filename.to_string(),
             enabled: true,

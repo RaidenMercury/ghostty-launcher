@@ -18,6 +18,7 @@ pub mod modrinth;
 pub mod presets;
 pub mod security;
 pub mod thumbnails;
+pub mod updater;
 pub mod versions;
 pub mod worlds;
 

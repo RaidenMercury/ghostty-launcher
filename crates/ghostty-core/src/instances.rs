@@ -129,6 +129,17 @@ pub(crate) fn safe_content_path(mods_dir: &Path, filename: &str) -> Result<PathB
 
 impl InstanceManager {
     fn get_instances_root() -> Result<PathBuf, String> {
+        if let Ok(cfg) = LauncherManager::load_config() {
+            if let Some(ref custom) = cfg.custom_instances_dir {
+                let trimmed = custom.trim();
+                if !trimmed.is_empty() {
+                    let p = PathBuf::from(trimmed);
+                    if p.is_absolute() {
+                        return Ok(p);
+                    }
+                }
+            }
+        }
         Ok(LauncherManager::get_root_dir()?.join("instances"))
     }
 

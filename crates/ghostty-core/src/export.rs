@@ -199,6 +199,29 @@ fn export_curseforge(instance: &Instance, dir: &Path) -> Result<String, String> 
         mod_loaders.push(json!({ "id": format!("{prefix}{version}"), "primary": true }));
     }
 
+    let cf_manifest_path = dir.join(".ghostty-cf-manifest.json");
+    let cf_entries: Vec<Value> = fs::read_to_string(&cf_manifest_path)
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or_default();
+    let mut tracked_filenames = std::collections::HashSet::new();
+    let mut files = Vec::new();
+    for entry in &cf_entries {
+        if let (Some(pid), Some(fid)) = (
+            entry.get("projectID").and_then(|v| v.as_u64()),
+            entry.get("fileID").and_then(|v| v.as_u64()),
+        ) {
+            files.push(json!({
+                "projectID": pid,
+                "fileID": fid,
+                "required": entry.get("required").and_then(|v| v.as_bool()).unwrap_or(true)
+            }));
+            if let Some(fname) = entry.get("filename").and_then(|v| v.as_str()) {
+                tracked_filenames.insert(format!("mods/{fname}"));
+            }
+        }
+    }
+
     let manifest = json!({
         "minecraft": {
             "version": instance.mc_version,
@@ -209,14 +232,18 @@ fn export_curseforge(instance: &Instance, dir: &Path) -> Result<String, String> 
         "name": instance.name,
         "version": "1.0.0",
         "author": "GhosttyLauncher",
-        "files": [],
+        "files": files,
         "overrides": "overrides"
     });
     add_bytes(&mut zip, "manifest.json", manifest.to_string().as_bytes())?;
 
     for path in collect_files(dir) {
         let rel = path.strip_prefix(dir).map_err(|e| e.to_string())?;
-        add_file(&mut zip, &format!("overrides/{}", to_slash(rel)), &path)?;
+        let rel_slash = to_slash(rel);
+        if rel_slash == ".ghostty-cf-manifest.json" || tracked_filenames.contains(&rel_slash) {
+            continue;
+        }
+        add_file(&mut zip, &format!("overrides/{rel_slash}"), &path)?;
     }
 
     zip.finish().map_err(|e| e.to_string())?;
