@@ -285,6 +285,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path $stage, $outDir | Out-Null
           Copy-Item "target/release/ghostty-qt.exe" "$stage/GhosttyLauncher.exe"
           windeployqt --release --no-translations --qmldir "crates/ghostty-qt/qml" "$stage/GhosttyLauncher.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           Compress-Archive -Path "$stage/*" -DestinationPath "$outDir/GhosttyLauncher-Qt_${{ env.APP_VERSION }}_x64-portable.zip" -Force
 
@@ -317,9 +318,10 @@ jobs:
           Set-Content -Path "installer.nsi" -Value $nsi -Encoding UTF8
           if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
             choco install nsis -y
-            $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
+            $env:Path = "C:\Program Files (x86)\NSIS;C:\Program Files\NSIS;" + [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
           }
           makensis installer.nsi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload Windows packages
         uses: actions/upload-artifact@v4

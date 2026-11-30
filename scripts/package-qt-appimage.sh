@@ -25,6 +25,7 @@ if [[ ! -x "$LINUXDEPLOY" ]] || [[ ! -x "$APPIMAGE_PLUGIN" ]]; then
 fi
 
 QMAKE_BIN="$(command -v qmake6 || command -v qmake)"
+QT_LIBS="$("$QMAKE_BIN" -query QT_INSTALL_LIBS)"
 QT_PLUGINS="$("$QMAKE_BIN" -query QT_INSTALL_PLUGINS)"
 QT_QML="$("$QMAKE_BIN" -query QT_INSTALL_QML)"
 
@@ -115,7 +116,7 @@ while IFS= read -r -d '' so; do
   DEPLOY_ARGS+=(--deploy-deps-only="$so")
 done < <(find "$APPDIR/usr/plugins" "$APPDIR/usr/qml" -type f -name '*.so' -print0)
 
-LD_LIBRARY_PATH="/usr/lib/x86_64-linux-gnu:/lib/x86_64-linux-gnu" \
+LD_LIBRARY_PATH="${QT_LIBS}:/usr/lib/x86_64-linux-gnu:/lib/x86_64-linux-gnu" \
 "$LINUXDEPLOY" --appimage-extract-and-run \
   --appdir "$APPDIR" \
   -e "$APPDIR/usr/bin/ghostty-qt" \
