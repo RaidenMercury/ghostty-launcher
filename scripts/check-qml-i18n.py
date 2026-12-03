@@ -12,7 +12,7 @@ SKIP_FILES = {"I18n.qml", "Theme.qml", "Icon.qml", "SkinViewer3D.qml", "SoftGlow
 
 ALLOWED_EXACT = {
     "", " ", "×", "✓", "✗", "★", "☆", "+", "-", "•", "...", "*", "/", "|", "·",
-    "GHOSTTY", "LAUNCHER", "Ghostty Launcher", "Ghostty v0.1.2",
+    "GHOSTTY", "LAUNCHER", "Ghostty Launcher", "Ghostty v0.1.3",
     "Minecraft", "Java", "Horizon", "Horizon Rust", "Horizon (Rust)", "Discord RPC",
     "Modrinth", "CurseForge", "FTB", "Ely.by", "Offline", "Vanilla", "Fabric", "NeoForge", "Forge", "Quilt",
     "JDK", "JRE", "EA", "LTS", "STS", "GA", "REC", "JIT", "GB", "MB", "KB", "px",

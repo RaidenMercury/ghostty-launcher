@@ -230,7 +230,7 @@ Rectangle {
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: "Ghostty v0.1.2"
+                text: "Ghostty v0.1.3"
                 color: "#6b7280"
                 font.family: root.theme ? root.theme.bodyFont : "Sans Serif"
                 font.features: root.theme ? root.theme.tnumFeatures : ({})
